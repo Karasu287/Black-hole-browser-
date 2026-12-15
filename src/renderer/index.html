@@ -602,6 +602,33 @@
                 </select>
               </div>
 
+              <div class="setting-item" id="setting-clock-scale-row">
+                <div>
+                  <div class="setting-label">Размер часов на главной странице</div>
+                  <div class="setting-desc">Масштаб виджета часов от 50% до 180%</div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                  <input type="range" id="setting-clock-scale" min="50" max="180" step="5" value="100" style="width: 120px; accent-color: var(--accent-primary);">
+                  <span id="setting-clock-scale-badge" style="min-width: 44px; text-align: right; font-size: 13px; color: var(--text-secondary);">100%</span>
+                </div>
+              </div>
+
+              <div class="setting-item" id="setting-clock-position-row">
+                <div>
+                  <div class="setting-label">Положение часов на главной странице</div>
+                  <div class="setting-desc">Фиксированное расположение или свободное перетаскивание мышью</div>
+                </div>
+                <select id="setting-clock-position" class="form-select">
+                  <option value="default">Над поиском (по центру)</option>
+                  <option value="top-left">Вверху слева</option>
+                  <option value="top-center">Вверху по центру</option>
+                  <option value="top-right">Вверху справа</option>
+                  <option value="bottom-left">Внизу слева</option>
+                  <option value="bottom-right">Внизу справа</option>
+                  <option value="custom">Свободно (перетаскивание / X-Y)</option>
+                </select>
+              </div>
+
               <div class="setting-item">
                 <div>
                   <div class="setting-label">Фон главной страницы (New Tab)</div>

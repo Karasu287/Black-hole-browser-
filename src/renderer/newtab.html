@@ -80,9 +80,70 @@
       display: flex;
       flex-direction: column;
       align-items: center;
+      transition: opacity 0.2s ease;
+    }
+    .clock-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
     }
     .clock-widget.clock-hidden {
       display: none !important;
+    }
+    .clock-widget.clock-pos-floating {
+      position: fixed;
+      z-index: 15;
+    }
+    .clock-widget.clock-pos-top-left {
+      top: 22px;
+      left: 26px;
+      align-items: flex-start;
+      text-align: left;
+    }
+    .clock-widget.clock-pos-top-left .clock-inner { align-items: flex-start; }
+    .clock-widget.clock-pos-top-center {
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    .clock-widget.clock-pos-top-right {
+      top: 66px;
+      right: 22px;
+      align-items: flex-end;
+      text-align: right;
+    }
+    .clock-widget.clock-pos-top-right .clock-inner { align-items: flex-end; }
+    .clock-widget.clock-pos-bottom-left {
+      bottom: 66px;
+      left: 26px;
+      align-items: flex-start;
+      text-align: left;
+    }
+    .clock-widget.clock-pos-bottom-left .clock-inner { align-items: flex-start; }
+    .clock-widget.clock-pos-bottom-right {
+      bottom: 66px;
+      right: 22px;
+      align-items: flex-end;
+      text-align: right;
+    }
+    .clock-widget.clock-pos-bottom-right .clock-inner { align-items: flex-end; }
+    .clock-widget.clock-pos-custom {
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      padding: 8px 12px;
+      border-radius: 14px;
+      border: 1px dashed transparent;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+    .clock-widget.clock-pos-custom:hover {
+      border-color: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .clock-widget.clock-pos-custom.is-dragging {
+      cursor: grabbing;
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.06);
+      z-index: 25;
     }
     .clock-time {
       font-size: 64px;
@@ -1720,15 +1781,16 @@
         </div>
       </div>
 
-      <!-- Section: Clock Style -->
+      <!-- Section: Clock Style, Size & Position -->
       <div class="customize-section">
         <div class="customize-section-header">
-          <span class="customize-section-title">🕒 Стиль часов</span>
+          <span class="customize-section-title">🕒 Часы: вид, размер и положение</span>
+          <span class="customize-section-badge" id="newtab-clock-scale-badge">100%</span>
         </div>
-        <div class="customize-desc">Выберите вид часов на главном экране или полностью отключите их</div>
-        <div class="we-control-row" style="margin-top: 8px;">
+        <div class="customize-desc">Настройте оформление часов, масштаб и место на экране (включая перетаскивание)</div>
+        <div class="we-control-row" style="margin-top: 6px;">
           <div class="we-control-label">
-            <span>Оформление</span>
+            <span>Стиль часов</span>
           </div>
           <select id="newtab-clock-style-select" class="we-select" style="min-width: 175px;">
             <option value="default">Стандартные</option>
@@ -1739,6 +1801,61 @@
             <option value="minimal">Компактная строка</option>
             <option value="none">Отключены</option>
           </select>
+        </div>
+
+        <div id="newtab-clock-layout-controls">
+          <div class="we-control-row" style="margin-top: 6px;">
+            <div class="we-control-label">
+              <span>Размер</span>
+            </div>
+            <div class="we-slider-wrap">
+              <input type="range" id="newtab-clock-scale" class="we-range" min="50" max="180" step="5" value="100">
+              <span class="we-val" id="newtab-clock-scale-val" style="width: 38px;">100%</span>
+            </div>
+          </div>
+
+          <div class="we-control-row" style="margin-top: 4px;">
+            <div class="we-control-label">
+              <span>Положение</span>
+            </div>
+            <select id="newtab-clock-position-select" class="we-select" style="min-width: 175px;">
+              <option value="default">Над поиском (по центру)</option>
+              <option value="top-left">Вверху слева</option>
+              <option value="top-center">Вверху по центру</option>
+              <option value="top-right">Вверху справа</option>
+              <option value="bottom-left">Внизу слева</option>
+              <option value="bottom-right">Внизу справа</option>
+              <option value="custom">Свободно (X / Y)</option>
+            </select>
+          </div>
+
+          <div id="newtab-clock-custom-coords" style="display: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
+            <div class="we-control-row">
+              <div class="we-control-label">
+                <span>По горизонтали (X)</span>
+              </div>
+              <div class="we-slider-wrap">
+                <input type="range" id="newtab-clock-pos-x" class="we-range" min="3" max="97" step="1" value="50">
+                <span class="we-val" id="newtab-clock-pos-x-val" style="width: 34px;">50%</span>
+              </div>
+            </div>
+            <div class="we-control-row">
+              <div class="we-control-label">
+                <span>По вертикали (Y)</span>
+              </div>
+              <div class="we-slider-wrap">
+                <input type="range" id="newtab-clock-pos-y" class="we-range" min="4" max="96" step="1" value="18">
+                <span class="we-val" id="newtab-clock-pos-y-val" style="width: 34px;">18%</span>
+              </div>
+            </div>
+            <div class="bg-status-text" style="margin-top: 4px;">Совет: часы можно перетаскивать мышкой прямо по экрану</div>
+          </div>
+
+          <div style="margin-top: 10px; display: flex;">
+            <button type="button" class="btn-customize-action" id="btn-reset-clock-layout" title="Вернуть стандартный размер 100% и центр над поиском">
+              <span>Сбросить размер и положение</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1899,8 +2016,10 @@
 
   <div class="container">
     <div class="clock-widget" id="clock-widget">
-      <div class="clock-time" id="clock-time">12:00</div>
-      <div class="clock-date" id="clock-date">Понедельник, 1 января</div>
+      <div class="clock-inner" id="clock-inner">
+        <div class="clock-time" id="clock-time">12:00</div>
+        <div class="clock-date" id="clock-date">Понедельник, 1 января</div>
+      </div>
     </div>
 
     <form class="search-box" id="search-form">
@@ -2943,18 +3062,136 @@
   </div>
 
   <script>
+    const mainContainerEl = document.querySelector('.container');
+    const searchFormAnchorEl = document.getElementById('search-form');
     const clockWidgetEl = document.getElementById('clock-widget');
+    const clockInnerEl = document.getElementById('clock-inner');
     let currentClockStyle = localStorage.getItem('blackhole_clock_style') || 'default';
+    let currentClockScale = Math.min(180, Math.max(50, parseInt(localStorage.getItem('blackhole_clock_scale') || '100', 10) || 100));
+    let currentClockPosition = localStorage.getItem('blackhole_clock_position') || 'default';
+    let currentClockPosX = Math.min(97, Math.max(3, parseInt(localStorage.getItem('blackhole_clock_pos_x') || '50', 10) || 50));
+    let currentClockPosY = Math.min(96, Math.max(4, parseInt(localStorage.getItem('blackhole_clock_pos_y') || '18', 10) || 18));
     let lastTimeStr = '';
     let lastDateStr = '';
 
     function padClock(n) { return String(n).padStart(2, '0'); }
+
+    const CLOCK_POS_CLASSES = [
+      'clock-pos-floating',
+      'clock-pos-default',
+      'clock-pos-top-left',
+      'clock-pos-top-center',
+      'clock-pos-top-right',
+      'clock-pos-bottom-left',
+      'clock-pos-bottom-right',
+      'clock-pos-custom'
+    ];
+
+    function applyClockLayout(cfg = {}, save = false) {
+      if (cfg.clockScale !== undefined) {
+        currentClockScale = Math.min(180, Math.max(50, parseInt(cfg.clockScale, 10) || 100));
+      }
+      if (cfg.clockPosition !== undefined) {
+        currentClockPosition = cfg.clockPosition || 'default';
+      }
+      if (cfg.clockPosX !== undefined) {
+        currentClockPosX = Math.min(97, Math.max(3, Math.round(Number(cfg.clockPosX))));
+      }
+      if (cfg.clockPosY !== undefined) {
+        currentClockPosY = Math.min(96, Math.max(4, Math.round(Number(cfg.clockPosY))));
+      }
+
+      if (clockInnerEl) {
+        clockInnerEl.style.zoom = (currentClockScale / 100).toFixed(2);
+      }
+
+      if (clockWidgetEl) {
+        CLOCK_POS_CLASSES.forEach(cls => clockWidgetEl.classList.remove(cls));
+
+        if (currentClockPosition === 'default') {
+          clockWidgetEl.classList.add('clock-pos-default');
+          clockWidgetEl.style.left = '';
+          clockWidgetEl.style.top = '';
+          clockWidgetEl.title = '';
+          if (mainContainerEl && clockWidgetEl.parentElement !== mainContainerEl) {
+            if (searchFormAnchorEl && searchFormAnchorEl.parentElement === mainContainerEl) {
+              mainContainerEl.insertBefore(clockWidgetEl, searchFormAnchorEl);
+            } else {
+              mainContainerEl.prepend(clockWidgetEl);
+            }
+          }
+        } else {
+          if (mainContainerEl && clockWidgetEl.parentElement !== document.body) {
+            document.body.insertBefore(clockWidgetEl, mainContainerEl);
+          }
+          clockWidgetEl.classList.add('clock-pos-floating', `clock-pos-${currentClockPosition}`);
+          if (currentClockPosition === 'custom') {
+            clockWidgetEl.style.left = `${currentClockPosX}%`;
+            clockWidgetEl.style.top = `${currentClockPosY}%`;
+            clockWidgetEl.title = 'Перетащите часы мышкой в любое место';
+          } else {
+            clockWidgetEl.style.left = '';
+            clockWidgetEl.style.top = '';
+            clockWidgetEl.title = '';
+          }
+        }
+      }
+
+      const scaleSlider = document.getElementById('newtab-clock-scale');
+      const scaleVal = document.getElementById('newtab-clock-scale-val');
+      const scaleBadge = document.getElementById('newtab-clock-scale-badge');
+      if (scaleSlider) scaleSlider.value = currentClockScale;
+      if (scaleVal) scaleVal.textContent = `${currentClockScale}%`;
+      if (scaleBadge) scaleBadge.textContent = currentClockStyle === 'none' ? 'Откл.' : `${currentClockScale}%`;
+
+      const posSelect = document.getElementById('newtab-clock-position-select');
+      if (posSelect && posSelect.value !== currentClockPosition) posSelect.value = currentClockPosition;
+
+      const customCoordsEl = document.getElementById('newtab-clock-custom-coords');
+      if (customCoordsEl) {
+        customCoordsEl.style.display = currentClockPosition === 'custom' ? 'block' : 'none';
+      }
+
+      const posXSlider = document.getElementById('newtab-clock-pos-x');
+      const posXVal = document.getElementById('newtab-clock-pos-x-val');
+      if (posXSlider) posXSlider.value = currentClockPosX;
+      if (posXVal) posXVal.textContent = `${currentClockPosX}%`;
+
+      const posYSlider = document.getElementById('newtab-clock-pos-y');
+      const posYVal = document.getElementById('newtab-clock-pos-y-val');
+      if (posYSlider) posYSlider.value = currentClockPosY;
+      if (posYVal) posYVal.textContent = `${currentClockPosY}%`;
+
+      try {
+        localStorage.setItem('blackhole_clock_scale', String(currentClockScale));
+        localStorage.setItem('blackhole_clock_position', currentClockPosition);
+        localStorage.setItem('blackhole_clock_pos_x', String(currentClockPosX));
+        localStorage.setItem('blackhole_clock_pos_y', String(currentClockPosY));
+      } catch (e) {}
+
+      if (save && window.electronAPI && window.electronAPI.updateSettings) {
+        window.electronAPI.updateSettings({
+          clockScale: currentClockScale,
+          clockPosition: currentClockPosition,
+          clockPosX: currentClockPosX,
+          clockPosY: currentClockPosY
+        });
+      }
+    }
 
     function setClockStyle(style, save = false) {
       currentClockStyle = style || 'default';
       try { localStorage.setItem('blackhole_clock_style', currentClockStyle); } catch (e) {}
       const sel = document.getElementById('newtab-clock-style-select');
       if (sel && sel.value !== currentClockStyle) sel.value = currentClockStyle;
+      const layoutControls = document.getElementById('newtab-clock-layout-controls');
+      if (layoutControls) {
+        const isDisabled = currentClockStyle === 'none';
+        layoutControls.style.opacity = isDisabled ? '0.45' : '1';
+        layoutControls.style.pointerEvents = isDisabled ? 'none' : 'auto';
+      }
+      const scaleBadge = document.getElementById('newtab-clock-scale-badge');
+      if (scaleBadge) scaleBadge.textContent = currentClockStyle === 'none' ? 'Откл.' : `${currentClockScale}%`;
       lastTimeStr = '';
       lastDateStr = '';
       updateClock();
@@ -2963,8 +3200,35 @@
       }
     }
 
+    // Drag-to-move clock when clockPosition === 'custom'
+    if (clockWidgetEl) {
+      let isDraggingClock = false;
+      clockWidgetEl.addEventListener('mousedown', (e) => {
+        if (currentClockPosition !== 'custom' || e.button !== 0) return;
+        isDraggingClock = true;
+        clockWidgetEl.classList.add('is-dragging');
+        e.preventDefault();
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDraggingClock) return;
+        const vw = Math.max(window.innerWidth, 1);
+        const vh = Math.max(window.innerHeight, 1);
+        const pctX = Math.min(97, Math.max(3, Math.round((e.clientX / vw) * 100)));
+        const pctY = Math.min(96, Math.max(4, Math.round((e.clientY / vh) * 100)));
+        applyClockLayout({ clockPosX: pctX, clockPosY: pctY }, false);
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!isDraggingClock) return;
+        isDraggingClock = false;
+        clockWidgetEl.classList.remove('is-dragging');
+        applyClockLayout({ clockPosX: currentClockPosX, clockPosY: currentClockPosY }, true);
+      });
+    }
+
     function updateClock() {
-      if (!clockWidgetEl) return;
+      if (!clockWidgetEl || !clockInnerEl) return;
       if (currentClockStyle === 'none') {
         clockWidgetEl.classList.add('clock-hidden');
         return;
@@ -2980,7 +3244,7 @@
       if (currentClockStyle === 'default') {
         const timeStr = `${hh}:${mm}`;
         if (!document.getElementById('clock-time')) {
-          clockWidgetEl.innerHTML = `<div class="clock-time" id="clock-time">${timeStr}</div><div class="clock-date" id="clock-date">${dateStr}</div>`;
+          clockInnerEl.innerHTML = `<div class="clock-time" id="clock-time">${timeStr}</div><div class="clock-date" id="clock-date">${dateStr}</div>`;
           lastTimeStr = timeStr;
           lastDateStr = dateStr;
           return;
@@ -2994,7 +3258,7 @@
 
       if (currentClockStyle === 'digital') {
         const dimClass = now.getSeconds() % 2 === 0 ? '' : 'dim';
-        clockWidgetEl.innerHTML = `
+        clockInnerEl.innerHTML = `
           <div class="clk-digital-box">
             <div class="clk-digital-row">
               <span class="clk-digital-hm">${hh}<span class="clk-digital-colon ${dimClass}">:</span>${mm}</span>
@@ -3015,7 +3279,7 @@
           const major = i % 3 === 0 ? 'major' : '';
           ticks += `<div class="clk-tick ${major}" style="transform: rotate(${i * 30}deg);"><span></span></div>`;
         }
-        clockWidgetEl.innerHTML = `
+        clockInnerEl.innerHTML = `
           <div class="clk-analog-wrap">
             <div class="clk-analog-dial">
               ${ticks}
@@ -3031,7 +3295,7 @@
       }
 
       if (currentClockStyle === 'flip') {
-        clockWidgetEl.innerHTML = `
+        clockInnerEl.innerHTML = `
           <div class="clk-flip-row">
             <div class="clk-flip-card">${hh}</div>
             <div class="clk-flip-sep">:</div>
@@ -3047,7 +3311,7 @@
         const r = 70;
         const circ = 2 * Math.PI * r;
         const offset = circ * (1 - now.getSeconds() / 60);
-        clockWidgetEl.innerHTML = `
+        clockInnerEl.innerHTML = `
           <div class="clk-ring-wrap">
             <svg class="clk-ring-svg" width="158" height="158" viewBox="0 0 158 158">
               <circle cx="79" cy="79" r="${r}" fill="rgba(12,14,22,0.48)" stroke="rgba(255,255,255,0.12)" stroke-width="5"/>
@@ -3064,7 +3328,7 @@
       }
 
       if (currentClockStyle === 'minimal') {
-        clockWidgetEl.innerHTML = `
+        clockInnerEl.innerHTML = `
           <div class="clk-minimal-pill">
             <span class="clk-minimal-time">${hh}:${mm}</span>
             <span style="color:#475569;">•</span>
@@ -3914,6 +4178,11 @@
     const newtabBtnSquareToggle = document.getElementById('newtab-button-square-toggle');
     const newtabNeonGlowToggle = document.getElementById('newtab-neon-glow-toggle');
     const newtabClockStyleSelect = document.getElementById('newtab-clock-style-select');
+    const newtabClockScaleSlider = document.getElementById('newtab-clock-scale');
+    const newtabClockPositionSelect = document.getElementById('newtab-clock-position-select');
+    const newtabClockPosXSlider = document.getElementById('newtab-clock-pos-x');
+    const newtabClockPosYSlider = document.getElementById('newtab-clock-pos-y');
+    const btnResetClockLayout = document.getElementById('btn-reset-clock-layout');
 
     if (newtabNeonGlowToggle) {
       newtabNeonGlowToggle.addEventListener('change', (e) => {
@@ -3924,6 +4193,45 @@
     if (newtabClockStyleSelect) {
       newtabClockStyleSelect.addEventListener('change', (e) => {
         setClockStyle(e.target.value, true);
+      });
+    }
+
+    if (newtabClockScaleSlider) {
+      newtabClockScaleSlider.addEventListener('input', (e) => {
+        applyClockLayout({ clockScale: parseInt(e.target.value, 10) || 100 }, false);
+      });
+      newtabClockScaleSlider.addEventListener('change', (e) => {
+        applyClockLayout({ clockScale: parseInt(e.target.value, 10) || 100 }, true);
+      });
+    }
+
+    if (newtabClockPositionSelect) {
+      newtabClockPositionSelect.addEventListener('change', (e) => {
+        applyClockLayout({ clockPosition: e.target.value }, true);
+      });
+    }
+
+    if (newtabClockPosXSlider) {
+      newtabClockPosXSlider.addEventListener('input', (e) => {
+        applyClockLayout({ clockPosX: parseInt(e.target.value, 10) || 50 }, false);
+      });
+      newtabClockPosXSlider.addEventListener('change', (e) => {
+        applyClockLayout({ clockPosX: parseInt(e.target.value, 10) || 50 }, true);
+      });
+    }
+
+    if (newtabClockPosYSlider) {
+      newtabClockPosYSlider.addEventListener('input', (e) => {
+        applyClockLayout({ clockPosY: parseInt(e.target.value, 10) || 18 }, false);
+      });
+      newtabClockPosYSlider.addEventListener('change', (e) => {
+        applyClockLayout({ clockPosY: parseInt(e.target.value, 10) || 18 }, true);
+      });
+    }
+
+    if (btnResetClockLayout) {
+      btnResetClockLayout.addEventListener('click', () => {
+        applyClockLayout({ clockScale: 100, clockPosition: 'default', clockPosX: 50, clockPosY: 18 }, true);
       });
     }
 
@@ -3950,6 +4258,12 @@
       applyNeon(currentConfig.neonColor, false);
       applyBackground(currentConfig, false);
       setClockStyle(currentClockStyle, false);
+      applyClockLayout({
+        clockScale: currentClockScale,
+        clockPosition: currentClockPosition,
+        clockPosX: currentClockPosX,
+        clockPosY: currentClockPosY
+      }, false);
 
       if (window.electronAPI && window.electronAPI.getSettings) {
         try {
@@ -3958,6 +4272,12 @@
             if (s.neonGlowEnabled !== undefined) applyNeonGlowState(s.neonGlowEnabled !== false, false);
             if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);
             if (s.clockStyle !== undefined) setClockStyle(s.clockStyle, false);
+            applyClockLayout({
+              clockScale: s.clockScale !== undefined ? s.clockScale : currentClockScale,
+              clockPosition: s.clockPosition !== undefined ? s.clockPosition : currentClockPosition,
+              clockPosX: s.clockPosX !== undefined ? s.clockPosX : currentClockPosX,
+              clockPosY: s.clockPosY !== undefined ? s.clockPosY : currentClockPosY
+            }, false);
             if (newtabTabSquareToggle) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
             if (newtabBtnSquareToggle) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
             document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
@@ -3996,6 +4316,14 @@
         if (s.neonGlowEnabled !== undefined) applyNeonGlowState(s.neonGlowEnabled !== false, false);
         if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);
         if (s.clockStyle !== undefined) setClockStyle(s.clockStyle, false);
+        if (s.clockScale !== undefined || s.clockPosition !== undefined || s.clockPosX !== undefined || s.clockPosY !== undefined) {
+          applyClockLayout({
+            clockScale: s.clockScale,
+            clockPosition: s.clockPosition,
+            clockPosX: s.clockPosX,
+            clockPosY: s.clockPosY
+          }, false);
+        }
         if (newtabTabSquareToggle && s.tabSquareCorners !== undefined) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
         if (newtabBtnSquareToggle && s.buttonSquareCorners !== undefined) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
         document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));

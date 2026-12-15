@@ -1832,7 +1832,29 @@ function setupSettingsUI() {
   const clockStyleSelect = document.getElementById('setting-clock-style');
   if (clockStyleSelect) {
     clockStyleSelect.addEventListener('change', async (e) => {
-      await saveSetting('clockStyle', e.target.value);
+      const style = e.target.value;
+      updateClockSettingsRowsState(style);
+      await saveSetting('clockStyle', style);
+    });
+  }
+
+  const clockScaleRange = document.getElementById('setting-clock-scale');
+  const clockScaleBadge = document.getElementById('setting-clock-scale-badge');
+  if (clockScaleRange) {
+    clockScaleRange.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10) || 100;
+      if (clockScaleBadge) clockScaleBadge.textContent = `${val}%`;
+    });
+    clockScaleRange.addEventListener('change', async (e) => {
+      const val = parseInt(e.target.value, 10) || 100;
+      await saveSetting('clockScale', val);
+    });
+  }
+
+  const clockPositionSelect = document.getElementById('setting-clock-position');
+  if (clockPositionSelect) {
+    clockPositionSelect.addEventListener('change', async (e) => {
+      await saveSetting('clockPosition', e.target.value);
     });
   }
 
@@ -2601,6 +2623,17 @@ function applyNeonTheme(hexColor, glowEnabled = (currentSettings.neonGlowEnabled
   }
 }
 
+function updateClockSettingsRowsState(style) {
+  const isDisabled = style === 'none';
+  ['setting-clock-scale-row', 'setting-clock-position-row'].forEach(id => {
+    const row = document.getElementById(id);
+    if (row) {
+      row.style.opacity = isDisabled ? '0.45' : '1';
+      row.style.pointerEvents = isDisabled ? 'none' : 'auto';
+    }
+  });
+}
+
 function applySettings(settings) {
   const isNeonEnabled = settings.neonGlowEnabled !== false;
   const neonGlowToggle = document.getElementById('setting-neon-glow-toggle');
@@ -2610,9 +2643,22 @@ function applySettings(settings) {
   applyNeonGlow(isNeonEnabled);
   applyNeonTheme(settings.neonThemeColor || '#a855f7', isNeonEnabled);
 
+  const clockStyle = settings.clockStyle || 'default';
   const clockStyleSelect = document.getElementById('setting-clock-style');
   if (clockStyleSelect) {
-    clockStyleSelect.value = settings.clockStyle || 'default';
+    clockStyleSelect.value = clockStyle;
+  }
+  updateClockSettingsRowsState(clockStyle);
+
+  const clockScale = settings.clockScale !== undefined ? parseInt(settings.clockScale, 10) || 100 : 100;
+  const clockScaleRange = document.getElementById('setting-clock-scale');
+  const clockScaleBadge = document.getElementById('setting-clock-scale-badge');
+  if (clockScaleRange) clockScaleRange.value = clockScale;
+  if (clockScaleBadge) clockScaleBadge.textContent = `${clockScale}%`;
+
+  const clockPositionSelect = document.getElementById('setting-clock-position');
+  if (clockPositionSelect) {
+    clockPositionSelect.value = settings.clockPosition || 'default';
   }
 
   const bgSummary = document.getElementById('settings-bg-summary');
