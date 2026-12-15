@@ -2024,23 +2024,61 @@ function setupSettingsUI() {
     });
   }
 
+  function formatDpiEngineStatus(data) {
+    if (!data) return 'Определение...';
+    if (!data.enabled || data.engine === 'none') return '⏸️ Отключён в настройках';
+    if (data.engine === 'vpn-passthrough') {
+      return `🛡️ Пауза (активен VPN${data.conflictReason ? ': ' + data.conflictReason : ''})`;
+    }
+    if (data.engine === 'system-zapret') {
+      return `🖥️ Системный DPI активен (прозрачный режим${data.conflictReason ? ': ' + data.conflictReason : ''})`;
+    }
+    if (data.engine === 'bundled-zapret') {
+      return `⚡ Активен встроенный Flowseal Zapret v${data.zapretVersion || '2.0.0'}`;
+    }
+    if (data.engine === 'byedpi') {
+      return `🚀 Активен ByeDPI + списки Flowseal v${data.zapretVersion || '2.0.0'}`;
+    }
+    return 'Ожидание запуска...';
+  }
+
+  function applyDpiStatusUI(data) {
+    const toggle = document.getElementById('setting-dpi-bypass-toggle');
+    if (toggle && data && typeof data.enabled === 'boolean') {
+      toggle.checked = data.enabled;
+    }
+    const label = formatDpiEngineStatus(data);
+    const mainStatusEl = document.getElementById('setting-dpi-bypass-status');
+    if (mainStatusEl) mainStatusEl.textContent = label;
+    const updEngineEl = document.getElementById('settings-zapret-engine-text');
+    if (updEngineEl) updEngineEl.textContent = label;
+    const updVerEl = document.getElementById('settings-zapret-version');
+    if (updVerEl && data && data.zapretVersion) {
+      updVerEl.textContent = 'v' + data.zapretVersion;
+    }
+  }
+
   const dpiBypassToggle = document.getElementById('setting-dpi-bypass-toggle');
   if (dpiBypassToggle) {
     dpiBypassToggle.addEventListener('change', async (e) => {
       if (window.electronAPI && typeof window.electronAPI.toggleDpiBypass === 'function') {
         await window.electronAPI.toggleDpiBypass(e.target.checked);
+        if (window.electronAPI.getDpiBypassStatus) {
+          applyDpiStatusUI(await window.electronAPI.getDpiBypassStatus());
+        }
       } else {
         saveSetting('youtubeDpiBypassEnabled', e.target.checked);
       }
     });
   }
 
+  if (window.electronAPI && typeof window.electronAPI.getDpiBypassStatus === 'function') {
+    window.electronAPI.getDpiBypassStatus().then(applyDpiStatusUI).catch(() => {});
+  }
+
   if (window.electronAPI && typeof window.electronAPI.onDpiBypassStateChanged === 'function') {
     window.electronAPI.onDpiBypassStateChanged((data) => {
-      const toggle = document.getElementById('setting-dpi-bypass-toggle');
-      if (toggle && data && typeof data.enabled === 'boolean') {
-        toggle.checked = data.enabled;
-      }
+      applyDpiStatusUI(data);
     });
   }
 
@@ -2312,6 +2350,157 @@ function setupUpdateSystem() {
     } catch (e) {
       console.warn('Failed to load version info:', e);
     }
+
+    try {
+      await loadZapretUpdatesUI();
+    } catch (e) {
+      console.warn('Failed to load zapret update info:', e);
+    }
+  }
+
+  // --- Flowseal Zapret GitHub Update Controls ---
+  const zapretVersionEl = document.getElementById('settings-zapret-version');
+  const zapretEngineTextEl = document.getElementById('settings-zapret-engine-text');
+  const zapretStatusDot = document.getElementById('settings-zapret-status-indicator');
+  const zapretStatusText = document.getElementById('settings-zapret-status-text');
+  const btnCheckZapret = document.getElementById('btn-check-zapret-updates');
+  const iconZapretSpin = document.getElementById('icon-zapret-spin');
+  const btnInstallZapret = document.getElementById('btn-install-zapret-update');
+  const zapretProgressBox = document.getElementById('settings-zapret-progress-box');
+  const zapretProgressText = document.getElementById('settings-zapret-progress-text');
+  const zapretProgressPct = document.getElementById('settings-zapret-progress-percent');
+  const zapretProgressBar = document.getElementById('settings-zapret-progress-bar');
+  const toggleAutoZapret = document.getElementById('toggle-auto-update-zapret');
+  let currentZapretUpdateInfo = null;
+
+  function renderZapretStatusInfo(info) {
+    if (!info) return;
+    currentZapretUpdateInfo = info;
+    if (zapretVersionEl && info.currentVersion) {
+      zapretVersionEl.textContent = 'v' + info.currentVersion;
+    }
+    if (info.error) {
+      if (zapretStatusDot) zapretStatusDot.className = 'status-indicator-dot status-error';
+      if (zapretStatusText) zapretStatusText.textContent = 'Ошибка проверки GitHub: ' + info.error;
+      if (btnInstallZapret) btnInstallZapret.classList.add('hidden');
+      return;
+    }
+    if (info.updateAvailable && info.latestVersion) {
+      if (zapretStatusDot) zapretStatusDot.className = 'status-indicator-dot status-available';
+      if (zapretStatusText) zapretStatusText.textContent = `Доступна новая версия Flowseal Zapret: v${info.latestVersion}`;
+      if (btnInstallZapret) {
+        btnInstallZapret.classList.remove('hidden');
+        btnInstallZapret.disabled = false;
+        btnInstallZapret.textContent = `📥 Обновить до v${info.latestVersion}`;
+      }
+    } else if (info.latestVersion) {
+      if (zapretStatusDot) zapretStatusDot.className = 'status-indicator-dot status-up-to-date';
+      if (zapretStatusText) zapretStatusText.textContent = `Установлена актуальная версия Flowseal Zapret (v${info.currentVersion})`;
+      if (btnInstallZapret) btnInstallZapret.classList.add('hidden');
+    }
+  }
+
+  async function loadZapretUpdatesUI() {
+    if (!window.electronAPI || typeof window.electronAPI.getZapretUpdateInfo !== 'function') return;
+    const zInfo = await window.electronAPI.getZapretUpdateInfo();
+    if (!zInfo) return;
+    if (zapretVersionEl && zInfo.currentVersion) zapretVersionEl.textContent = 'v' + zInfo.currentVersion;
+    if (toggleAutoZapret) toggleAutoZapret.checked = zInfo.autoUpdateZapret !== false;
+    if (zInfo.dpiStatus) applyDpiStatusUI(zInfo.dpiStatus);
+    if (zInfo.latestInfo) {
+      renderZapretStatusInfo(zInfo.latestInfo);
+    } else if (zInfo.lastCheckTime) {
+      const d = new Date(zInfo.lastCheckTime);
+      const t = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (zapretStatusDot) zapretStatusDot.className = 'status-indicator-dot status-up-to-date';
+      if (zapretStatusText) zapretStatusText.textContent = 'Последняя проверка: ' + t;
+    }
+  }
+
+  if (toggleAutoZapret) {
+    toggleAutoZapret.addEventListener('change', async (e) => {
+      if (window.electronAPI && window.electronAPI.saveUpdateSettings) {
+        await window.electronAPI.saveUpdateSettings({ autoUpdateZapret: e.target.checked });
+      }
+    });
+  }
+
+  if (btnCheckZapret) {
+    btnCheckZapret.addEventListener('click', async () => {
+      if (!window.electronAPI || !window.electronAPI.checkZapretUpdates) return;
+      if (iconZapretSpin) iconZapretSpin.classList.add('spin-anim');
+      btnCheckZapret.disabled = true;
+      if (zapretStatusDot) zapretStatusDot.className = 'status-indicator-dot status-checking';
+      if (zapretStatusText) zapretStatusText.textContent = 'Проверка релиза Flowseal на GitHub...';
+      try {
+        const res = await window.electronAPI.checkZapretUpdates();
+        renderZapretStatusInfo(res);
+      } catch (err) {
+        if (zapretStatusDot) zapretStatusDot.className = 'status-indicator-dot status-error';
+        if (zapretStatusText) zapretStatusText.textContent = 'Ошибка проверки: ' + err.message;
+      } finally {
+        if (iconZapretSpin) iconZapretSpin.classList.remove('spin-anim');
+        btnCheckZapret.disabled = false;
+      }
+    });
+  }
+
+  if (btnInstallZapret) {
+    btnInstallZapret.addEventListener('click', async () => {
+      if (!window.electronAPI || !window.electronAPI.installZapretUpdate || !currentZapretUpdateInfo) return;
+      btnInstallZapret.disabled = true;
+      btnInstallZapret.textContent = '⏳ Загрузка...';
+      if (zapretProgressBox) zapretProgressBox.classList.remove('hidden');
+      try {
+        await window.electronAPI.installZapretUpdate(currentZapretUpdateInfo.downloadUrl, currentZapretUpdateInfo.latestVersion);
+      } catch (err) {
+        btnInstallZapret.disabled = false;
+        btnInstallZapret.textContent = '📥 Повторить обновление';
+        if (zapretStatusDot) zapretStatusDot.className = 'status-indicator-dot status-error';
+        if (zapretStatusText) zapretStatusText.textContent = 'Ошибка обновления: ' + err.message;
+      }
+    });
+  }
+
+  if (window.electronAPI && window.electronAPI.onZapretUpdateStatus) {
+    window.electronAPI.onZapretUpdateStatus((info) => {
+      renderZapretStatusInfo(info);
+    });
+  }
+
+  if (window.electronAPI && window.electronAPI.onZapretUpdateProgress) {
+    window.electronAPI.onZapretUpdateProgress((p) => {
+      if (zapretProgressBox) zapretProgressBox.classList.remove('hidden');
+      if (zapretProgressText && p.status) zapretProgressText.textContent = p.status;
+      if (zapretProgressPct) zapretProgressPct.textContent = `${p.percent || 0}%`;
+      if (zapretProgressBar) {
+        zapretProgressBar.style.width = `${p.percent || 0}%`;
+        zapretProgressBar.style.background = '';
+      }
+    });
+  }
+
+  if (window.electronAPI && window.electronAPI.onZapretUpdateComplete) {
+    window.electronAPI.onZapretUpdateComplete((data) => {
+      if (zapretProgressBar) {
+        zapretProgressBar.style.width = '100%';
+        zapretProgressBar.style.background = '#10b981';
+      }
+      if (zapretProgressPct) zapretProgressPct.textContent = '100%';
+      if (zapretProgressText) zapretProgressText.textContent = `✅ Flowseal Zapret v${data.version} установлен и применён!`;
+      if (data.dpiStatus) applyDpiStatusUI(data.dpiStatus);
+      if (data.info) renderZapretStatusInfo(data.info);
+      setTimeout(() => {
+        if (zapretProgressBox) zapretProgressBox.classList.add('hidden');
+      }, 4000);
+    });
+  }
+
+  if (window.electronAPI && window.electronAPI.onZapretUpdateError) {
+    window.electronAPI.onZapretUpdateError((err) => {
+      if (zapretStatusDot) zapretStatusDot.className = 'status-indicator-dot status-error';
+      if (zapretStatusText) zapretStatusText.textContent = 'Ошибка Zapret: ' + (err.error || err.message || err);
+    });
   }
 
   window.loadUpdatesSettingsUI = loadUpdateSettingsTab;

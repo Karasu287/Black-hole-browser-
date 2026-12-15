@@ -428,7 +428,8 @@
               <div class="setting-item">
                 <div>
                   <div class="setting-label">Встроенный Zapret (Flowseal / WinWS)</div>
-                  <div class="setting-desc">Автоматический обход ограничений YouTube на базе алгоритмов Zapret (Flowseal / WinWS). Поддерживает прямой доступ, синхронизацию с системным Zapret и встроенную десинхронизацию пакетов. Видео в 1080p/4K воспроизводятся мгновенно и без зависаний</div>
+                  <div class="setting-desc">Автоматический обход ограничений YouTube и заблокированных сервисов на базе Flowseal Zapret. Автоматически уступает управление, если на ПК уже запущен Zapret или активен VPN</div>
+                  <div class="setting-desc" id="setting-dpi-bypass-status" style="margin-top: 4px; color: var(--accent-primary);">Определение состояния обхода...</div>
                 </div>
                 <label class="toggle-switch">
                   <input type="checkbox" id="setting-dpi-bypass-toggle" checked>
@@ -874,6 +875,51 @@
                   <button id="btn-settings-update-now" class="btn btn-primary btn-glow">📥 Скачать и обновить</button>
                   <button id="btn-settings-open-page" class="btn btn-secondary hidden">🌐 Канал / Страница</button>
                 </div>
+              </div>
+            </div>
+
+            <div class="setting-group">
+              <h3>🛡️ Встроенный Zapret (Flowseal / GitHub)</h3>
+              <div class="update-about-card">
+                <div class="update-app-info">
+                  <div class="update-app-avatar">⚡</div>
+                  <div class="update-app-meta">
+                    <div class="update-app-name">Flowseal zapret-discord-youtube</div>
+                    <div class="update-app-version">Версия ядра: <span id="settings-zapret-version" class="text-neon-cyan">v2.0.0</span> • <span id="settings-zapret-engine-text" style="color: var(--text-secondary);">Определение...</span></div>
+                    <div class="update-status-line" id="settings-zapret-status">
+                      <span class="status-indicator-dot" id="settings-zapret-status-indicator"></span>
+                      <span id="settings-zapret-status-text">Нажмите «Проверить» для проверки версии на GitHub</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="update-check-action" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button id="btn-check-zapret-updates" class="btn btn-secondary">
+                    <svg id="icon-zapret-spin" viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+                    <span>Проверить</span>
+                  </button>
+                  <button id="btn-install-zapret-update" class="btn btn-primary btn-glow hidden">📥 Обновить Zapret</button>
+                </div>
+              </div>
+
+              <div id="settings-zapret-progress-box" class="update-progress-container hidden" style="margin-top: 10px;">
+                <div class="update-progress-info">
+                  <span id="settings-zapret-progress-text">Загрузка Flowseal Zapret...</span>
+                  <span id="settings-zapret-progress-percent">0%</span>
+                </div>
+                <div class="update-progress-track">
+                  <div class="update-progress-bar" id="settings-zapret-progress-bar" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <div class="setting-item" style="margin-top: 10px;">
+                <div>
+                  <div class="setting-label">Автоматически обновлять Zapret с GitHub</div>
+                  <div class="setting-desc">Фоновая проверка и установка новых релизов Flowseal/zapret-discord-youtube без перезапуска браузера</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="toggle-auto-update-zapret" checked>
+                  <span class="slider"></span>
+                </label>
               </div>
             </div>
 

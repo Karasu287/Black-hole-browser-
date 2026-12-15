@@ -57,9 +57,11 @@ class StorageManager {
       newTabBackgroundScale: 100, // 50 - 250 (%)
       newTabBackgroundFlip: false, // true | false
       autoCheckUpdates: true,
+      autoUpdateZapret: true,
       updateFeedUrl: 'https://raw.githubusercontent.com/Karasu287/Black-hole-browser-/main/version.json',
       dismissedUpdateVersion: null,
-      lastUpdateCheckTime: null
+      lastUpdateCheckTime: null,
+      lastZapretUpdateCheckTime: null
     };
     this.migrateLegacyData();
     this.ensureDirectories();

@@ -1069,6 +1069,19 @@ function setupIpcHandlers(mainWindow) {
   ipcMain.handle('save-update-settings', async (event, newSettings) => {
     return updateManager.saveUpdateSettings(newSettings);
   });
+
+  // --- Flowseal Zapret GitHub Updates ---
+  ipcMain.handle('zapret-get-info', async () => {
+    return updateManager.getZapretInfo();
+  });
+
+  ipcMain.handle('zapret-check-updates', async () => {
+    return await updateManager.checkZapretUpdates({ manual: true, autoInstall: false });
+  });
+
+  ipcMain.handle('zapret-install-update', async (event, downloadUrl, targetVersion) => {
+    return await updateManager.downloadAndInstallZapret(downloadUrl, targetVersion);
+  });
 }
 
 function parsePasswordsFromContent(rawText) {

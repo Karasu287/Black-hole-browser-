@@ -287,5 +287,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   onUpdateError: (callback) => {
     ipcRenderer.on('update-error', (event, data) => callback(data));
+  },
+
+  // Flowseal Zapret Updates
+  getZapretUpdateInfo: () => ipcRenderer.invoke('zapret-get-info'),
+  checkZapretUpdates: () => ipcRenderer.invoke('zapret-check-updates'),
+  installZapretUpdate: (downloadUrl, targetVersion) => ipcRenderer.invoke('zapret-install-update', downloadUrl, targetVersion),
+  onZapretUpdateStatus: (callback) => {
+    ipcRenderer.on('zapret-update-status', (event, data) => callback(data));
+  },
+  onZapretUpdateProgress: (callback) => {
+    ipcRenderer.on('zapret-update-progress', (event, data) => callback(data));
+  },
+  onZapretUpdateComplete: (callback) => {
+    ipcRenderer.on('zapret-update-complete', (event, data) => callback(data));
+  },
+  onZapretUpdateError: (callback) => {
+    ipcRenderer.on('zapret-update-error', (event, data) => callback(data));
   }
 });
