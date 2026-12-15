@@ -2,9 +2,64 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
-## [v1.15.1] — 2026-11-18
+## [v1.16.0] — 2026-12-15
 
-### 🇬🇧 English: Alt-Tab & Background Stability Hotfix, Game Booster Optimization & MediaSession Throttling
+### 🇬🇧 English: Flowseal Zapret v2.0.0, VPN & System Zapret Compatibility, GitHub Auto-Updater & Deep UI Customization
+- **🛡️ Flowseal Zapret v2.0.0 Engine Upgrade (`winws2.exe` + Lua)**:
+  - Upgraded the built-in DPI bypass from legacy `winws.exe` (YouTube-only hostlist) to official **Flowseal Zapret v2.0.0** (`winws2.exe`, `lua/` antidpi scripts, `GooglevideoWS`, `Domain Quic/TLS`, `Discord Voice/Media`, and `IP Quic/TLS`).
+  - Dynamic ByeDPI (`ciadpi.exe`) fallback now builds PAC routing directly from Flowseal's `list-google.txt` and `list-general.txt` (respecting `list-exclude.txt`).
+- **🔌 VPN & System Zapret Conflict Resolution**:
+  - Replaced forced `mode: 'direct'` proxy overrides with `mode: 'system'`, ensuring Windows System Proxy VPNs (v2rayN, Nekobox, Hiddify, Clash, etc.) always work seamlessly.
+  - Added fast, non-blocking detection of active Proxy VPNs, TUN/WireGuard/OpenVPN/WARP default routes (without false positives on LAN adapters like Radmin VPN), and running system Zapret / GoodbyeDPI / WinDivert instances. When detected, built-in Zapret pauses automatically (`vpn-passthrough` / `system-zapret`) and resumes within 4 seconds once disconnected.
+- **🔄 Built-in Flowseal Zapret GitHub Auto-Updater**:
+  - Added version detection (`Flowseal/zapret-discord-youtube` Releases API + `.service/version.txt` fallback), manual check/update controls, live progress bar, and background auto-update toggle inside **Settings → Updates**.
+  - Downloads and extracts official release ZIPs into `%APPDATA%\Black hole Browser\zapret\` (preserving custom `lists/*-user.txt` files) and hot-reloads the bypass without restarting the browser.
+- **🕒 New Tab Clock Styles, Sizing & Positioning**:
+  - Added 7 clock modes: Default gradient, Digital LED (translucent glass), Analog round dial, Flip cards, Cosmic Orbit ring, Compact minimal pill, and Hidden (`none`).
+  - Added clock scaling (`50%`–`180%`), 7 position presets (`default`, corners, top-center, `custom`), and mouse drag-to-move anywhere on the New Tab screen.
+- **✨ Neon Disable Mode & Square UI Corners**:
+  - Added a global toggle to disable neon glow, shadows, and colored highlights across tabs, omnibox, modals, PiP buttons, and New Tab (`body.no-neon`).
+  - Added independent toggles to make tabs and UI buttons/inputs/cards strictly rectangular without rounded corners.
+- **🎬 YouTube, AdBlocker & Web Compatibility Fixes**:
+  - Fixed YouTube subtitle blocking in AdBlocker, removed residual ad blocks and fixed button grid layout on Myinstants, fixed YouTube scroll-wheel volume hijack and locked Left/Right arrows to seek and Up/Down arrows to volume, and resolved blank white pages on OAuth/web apps (Spotify, Expo Go).
+
+---
+
+### 🇷🇺 Русский: Flowseal Zapret v2.0.0, совместимость с VPN и системным Zapret, автообновление с GitHub и глубокая кастомизация
+- **🛡️ Переход на Flowseal Zapret v2.0.0 (`winws2.exe` + Lua)**:
+  - Встроенный обход блокировок обновлён с устаревшего `winws.exe` до официального **Flowseal Zapret v2.0.0** (`winws2.exe`, Lua-скрипты анти-DPI, профили `GooglevideoWS`, `Youtube`, `Domain Quic/TLS`, `Discord Voice/Media`, `IP Quic/TLS`).
+  - Запасной режим `ByeDPI` (`ciadpi.exe`) без прав администратора теперь автоматически формирует список доменов из актуальных `list-google.txt` и `list-general.txt` (с учётом исключений `list-exclude.txt`).
+- **🔌 Полная совместимость с VPN и установленным на ПК Zapret**:
+  - Убран принудительный режим `{ mode: 'direct' }`, ломавший прокси-VPN — вместо него используется `{ mode: 'system' }`.
+  - Добавлено фоновое определение активного VPN (системный прокси, TUN/WireGuard/WARP/OpenVPN маршруты `0.0.0.0`, без ложных срабатываний на Radmin VPN) и запущенного в системе Zapret / GoodbyeDPI / WinDivert. При их работе встроенный Zapret автоматически уступает управление без двойного искажения трафика и возобновляется сам после отключения VPN.
+- **🔄 Проверка версии и автообновление Flowseal Zapret с GitHub**:
+  - Во вкладку **Настройки → Обновления** добавлена карточка **«Встроенный Zapret (Flowseal / GitHub)»** с отображением текущей версии, активного режима, ручной проверкой, прогрессом загрузки и тумблером автообновления.
+  - Релизы скачиваются с `Flowseal/zapret-discord-youtube` в `%APPDATA%\Black hole Browser\zapret\` (с сохранением пользовательских списков `*-user.txt`) и применяются мгновенно без перезапуска браузера.
+- **🕒 Кастомизация часов: стили, размер и положение**:
+  - Добавлено 7 вариантов часов на новой вкладке: стандартные, электронные LED (с полупрозрачным фоном), круглый циферблат, перекидные карточки (Flip), кольцевая орбита, компактная строка и отключение часов.
+  - Добавлены регулировка размера (`50%`–`180%`), выбор позиции (над поиском, по углам, сверху по центру) и свободное перемещение (координаты X/Y и перетаскивание мышью прямо по экрану).
+- **✨ Отключение неоновой подсветки и прямые углы интерфейса**:
+  - Добавлен глобальный переключатель полного отключения неонового свечения, теней и цветных акцентов во всём браузере (вкладки, омнибокс, кнопки, PiP-плеер, новая вкладка).
+  - Добавлены раздельные переключатели прямых углов (без скруглений) для вкладок и всех кнопок/полей/карточек интерфейса.
+- **🎬 YouTube, AdBlocker и исправление белых экранов**:
+  - Исправлено скрытие субтитров на YouTube при включённом AdBlocker, удалены рекламные блоки и выровнена сетка на Myinstants, устранён баг изменения громкости при скролле страницы YouTube, закреплены стрелки (Влево/Вправо — перемотка, Вверх/Вниз — громкость) и исправлены белые экраны на сайтах авторизации (Spotify, Expo Go и др.).
+
+---
+
+## [v1.15.1] — 2026-11-20
+
+### 🇬🇧 English: Critical AdBlocker & Video Playback Silent Crash Fix, Alt-Tab & Background Stability Hotfix
+- **🚫 Silent Video Playback Crash Elimination (AdBlocker & NetworkService)**:
+  - Fixed an issue where playing videos on YouTube, VK, and streaming sites caused the browser to suddenly terminate after 2–3 seconds without any error.
+  - Root cause resolved: `adBlocker.js` was redirecting blocked ad/tracking requests to unescaped `data:` URIs (`data:text/plain...`, `data:application/javascript...`). In Chromium 130 (Electron 33), redirecting CORS and background requests to `data:` violates the Fetch/CORS specification and causes Chromium's NetworkService (`utility.mojom.NetworkService`) to crash, closing the browser immediately.
+  - Replaced all `data:` redirects with clean native `cancel: true` (`ERR_BLOCKED_BY_CLIENT`).
+  - Removed dangerous broad regex patterns (`/instream/`, `/video_ad/`, `/player_ad/`, `/get_ad/`, `/watch?.*&adformat=`) that were mistakenly blocking legitimate streaming chunks. Added safety guards ensuring media chunks are never blocked by regex.
+  - Throttled IPC notifications (`adblock-tab-stats-updated`) to max 4 updates/sec to prevent IPC buffer saturation.
+- **⚡ tabPreload Media Pipeline Stabilization**:
+  - Removed dangerous video ad fast-forwarding (`playbackRate = 16.0` and seeking to `duration - 0.05`). Seeking past buffer ends on live/MSE streams caused hardware video decoder panics (especially on AMD Radeon RX 6400 GPUs).
+  - Ads are now cleanly muted and native player skip buttons (`Skip Ad`) are pressed without manipulating decoders.
+  - Removed global `JSON.parse` monkeypatching and synthetic `XMLHttpRequest.prototype.send` event spoofing that corrupted streaming player state machines.
+  - Synced AdBlocker toggle state directly into frame preloads (`get-adblock-enabled-sync`).
 - **🛡️ Alt-Tab & Background Crash Elimination**:
   - Fixed an issue where lowering the Main and GPU processes to `PRIORITY_BELOW_NORMAL` caused the Chromium GPU Watchdog to starve and terminate the browser when Alt-Tabbed into a game or other application.
   - The Main process and GPU/Audio/Utility child processes now strictly maintain `PRIORITY_NORMAL`, ensuring Chromium IPC heartbeats and graphics pipelines never deadlock.
@@ -22,18 +77,27 @@ All notable changes, optimizations, and features across Black hole Browser relea
 
 ---
 
-### 🇷🇺 Русский: Хотфикс вылетов в Alt-Tab и фоне, стабилизация Game Booster и оптимизация PiP
+### 🇷🇺 Русский: Хотфикс вылетов при просмотре видео (AdBlocker), Alt-Tab и стабилизация Game Booster
+- **🚫 Устранение внезапного закрытия браузера при просмотре видео (YouTube, VK, стриминг)**:
+  - Исправлена критическая уязвимость, из-за которой браузер внезапно закрывался без ошибок через 2–3 секунды после начала воспроизведения видео.
+  - Точная причина: встроенный `adBlocker.js` выполнял редирект блокируемых запросов на неэкранированные `data:` URI (`data:text/plain...`, `data:application/javascript...`). В Chromium 130 редирект CORS и фоновых запросов плееров на `data:` приводит к критическому крашу службы `utility.mojom.NetworkService`, что мгновенно закрывало весь процесс браузера.
+  - Все редиректы заменены на стандартный нативный `cancel: true` (`ERR_BLOCKED_BY_CLIENT`) — согласно стандартам Chromium и без сбоев сетевого стека.
+  - Удалены чрезмерно широкие регулярные выражения (`/instream/`, `/video_ad/`, `/player_ad/`, `/get_ad/`), ошибочно перехватывавшие нормальные фрагменты видеопотоков. Добавлена защита медиа-потоков от блокировки по URL-паттернам.
+  - Троттлинг IPC-сообщений счетчика рекламы ограничил частоту до 4 раз в секунду.
+- **⚡ Стабилизация медиа-конвейера в tabPreload**:
+  - Устранена агрессивная перемотка рекламы на `duration - 0.05` и скорость `16.0x`. Попытка прыжка за пределы буфера в MSE/HLS вызывала панику аппаратного видеодекодера (особенно на видеокартах AMD Radeon RX 6400).
+  - Теперь реклама безопасно глушится (`muted = true`) и нажимаются нативные кнопки «Пропустить» (`Skip Ad`) без искажения состояния декодеров.
+  - Полностью удален глобальный перехват `JSON.parse` и синтетическая подмена событий `XMLHttpRequest.prototype.send`, нарушавшая работу плееров.
+  - Добавлена синхронная передача статуса AdBlocker во фреймы (`get-adblock-enabled-sync`).
 - **🛡️ Устранение вылетов при переключении окон (Alt+Tab)**:
-  - Исправлена критическая проблема: понижение приоритета главного процесса и GPU до `BELOW_NORMAL` приводило к тому, что Chromium GPU Watchdog считал процесс зависшим и аварийно закрывал браузер, пока пользователь играл в игру или находился в другом окне.
-  - Главный процесс (`process.pid`) и дочерние сервисы (GPU, Audio, Utility) теперь гарантированно сохраняют нормальный приоритет, предотвращая зависания внутренних IPC-запросов Chromium.
-  - Игровой режим оптимизирован: приоритет безопасно регулируется только для фоновых неактивных вкладок без звука.
+  - Исправлена проблема: понижение приоритета главного процесса и GPU до `BELOW_NORMAL` приводило к тому, что Chromium GPU Watchdog считал процесс зависшим и закрывал браузер при переключении на игры.
+  - Главный процесс и дочерние сервисы (GPU, Audio, Utility) гарантированно сохраняют нормальный приоритет.
 - **⚡ Оптимизация флагов движка и потребления в фоне**:
-  - Удален нестабильный флаг `CanvasOopRasterization`, вызывавший сбои GPU-процесса на Windows при кадрировании фона и видео.
-  - Восстановлено нативное троттлирование фоновых таймеров в Chromium — теперь при сворачивании и переключении в другие приложения фоновые вкладки снижают потребление CPU почти до 0%.
-  - Убран форсированный 4ГБ лимит кучи V8, оптимизирована сборка мусора при длительной работе с вкладками.
+  - Удален флаг `CanvasOopRasterization`, вызывавший сбои GPU-процесса на Windows при кадрировании фона и видео.
+  - Восстановлено нативное троттлирование фоновых таймеров в Chromium.
 - **🎬 Оптимизация PiP и MediaSession**:
   - Троттлинг обновлений состояния видео в PiP (таймлайн больше не шлет запросы до 60 раз в секунду на событии `timeupdate`).
-  - Добавлен 600 мс дебаунс на поиск видеоэлементов в MutationObserver (устранена нагрузка на процессор при динамических изменениях DOM плееров).
+  - Добавлен 600 мс дебаунс на поиск видеоэлементов в MutationObserver.
 - **💾 Оптимизация дискового ввода-вывода и логирование**:
   - Запись счетчика заблокированной рекламы на диск переведена на 5-секундный пакетный батчинг.
   - Добавлено автоматическое сохранение аварийных событий в `userData/logs/browser_crash.log`.

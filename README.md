@@ -1,4 +1,4 @@
-# 🌌 Black hole Browser (v1.15.0)
+# 🌌 Black hole Browser (v1.16.0)
 
 [![GitHub Release](https://img.shields.io/github/v/release/Karasu287/Black-hole-browser-?color=a855f7&label=Release)](https://github.com/Karasu287/Black-hole-browser-/releases)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

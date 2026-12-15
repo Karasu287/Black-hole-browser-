@@ -1,17 +1,16 @@
 {
-  "version": "1.15.1",
-  "releaseDate": "2026-11-20",
-  "title": "Black Hole Browser v1.15.1 (Download Manager, Stability & Media Hotfix)",
+  "version": "1.16.0",
+  "releaseDate": "2026-12-15",
+  "title": "Black Hole Browser v1.16.0 (Flowseal Zapret 2.0, VPN Compatibility & Deep UI Customization)",
   "changelog": [
-    "⏸️ Управление загрузками: добавлены кнопки паузы, возобновления и отмены загрузки файлов во всплывающем окне и на странице eclipse://downloads",
-    "🚫 Полное устранение внезапного закрытия браузера при воспроизведении видео (YouTube, VK, стриминг)",
-    "🛡️ Устранение падений Chromium NetworkService из-за редиректов AdBlocker на data: URL",
-    "⚡ Очистка агрессивных манипуляций скоростью 16x и перемоткой в tabPreload",
-    "🛡️ Устранение вылетов при переключении через Alt+Tab и в фоновом режиме",
-    "🎬 Троттлинг обновлений MediaSession и оптимизация поиска видео в DOM для плеера PiP",
-    "💾 Оптимизация дискового ввода-вывода (I/O) и IPC при блокировке трекеров"
+    "🛡️ Встроенный Flowseal Zapret v2.0.0 (winws2.exe): обновление ядра обхода блокировок, поддержка профилей GooglevideoWS/Domain TLS/QUIC и динамических списков для ByeDPI",
+    "🔌 Полная совместимость с VPN и установленным Zapret: авто-пауза встроенного обхода при активном VPN или системном Zapret, сохранение системного прокси",
+    "🔄 Проверка версии и автообновление Zapret с GitHub: управление и фоновое обновление Flowseal/zapret-discord-youtube во вкладке «Обновления» без перезапуска",
+    "🕒 Кастомизация часов на новой вкладке: 7 стилей (LED, аналоговый циферблат, Flip, Орбита, минимализм, отключение), масштаб 50–180% и выбор/перетаскивание позиции",
+    "✨ Отключение неона и прямые углы: глобальный переключатель неоновой подсветки во всём браузере и настройки прямоугольных вкладок, кнопок и омнибокса",
+    "🎬 YouTube и AdBlocker: восстановлены субтитры на YouTube, убрана реклама на Myinstants, исправлены громкость от скролла, стрелки плеера и белые экраны OAuth (Spotify/Expo)"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.15.1/Black_Hole_Browser_Setup_v1.15.1.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.0/Black_Hole_Browser_Setup_v1.16.0.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.0",
   "mandatory": false
 }

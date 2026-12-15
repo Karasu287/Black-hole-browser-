@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Black hole Browser • Установка</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="installer-window">
+    <!-- Background Cinematic Video Loop -->
+    <video class="bg-video" autoplay loop muted playsinline>
+      <source src="assets/black_hole_cinematic_loop.mp4" type="video/mp4">
+    </video>
+    <div class="bg-overlay"></div>
+
+    <div class="installer-content">
+      <!-- Custom Titlebar -->
+      <div class="titlebar">
+        <div class="brand">
+          <div class="logo-glow">
+            <img src="assets/icon.png" alt="Black Hole Logo">
+          </div>
+          <span class="brand-title">Black Hole</span>
+          <span class="version-tag">v1.16.0</span>
+        </div>
+        <div class="window-controls">
+          <div class="win-btn" id="win-min" title="Свернуть">─</div>
+          <div class="win-btn close" id="win-close" title="Закрыть">✕</div>
+        </div>
+      </div>
+
+      <!-- Hero Header -->
+      <div class="hero">
+        <h1 class="hero-title" id="hero-title">Установка Black hole Browser</h1>
+        <p class="hero-subtitle" id="hero-subtitle">Быстрый. Тёмный. Бескомпромиссный.</p>
+      </div>
+
+      <!-- Installed Detection Banner -->
+      <div class="installed-banner" id="installed-banner">
+        <span class="installed-dot"></span>
+        <span id="installed-text">Браузер уже установлен в системе</span>
+      </div>
+
+      <!-- Settings Card -->
+      <div class="settings-card" id="settings-card">
+        <div class="path-row">
+          <span class="path-label">Папка установки:</span>
+          <input type="text" class="path-input" id="install-path-input" spellcheck="false">
+          <button class="browse-btn" id="btn-browse">Обзор...</button>
+        </div>
+        <div class="options-grid">
+          <label class="checkbox-item">
+            <input type="checkbox" id="chk-desktop" checked>
+            <div class="custom-check">✓</div>
+            <span>Ярлык на Рабочем столе</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" id="chk-startmenu" checked>
+            <div class="custom-check">✓</div>
+            <span>Закрепить в меню «Пуск»</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" id="chk-default" checked>
+            <div class="custom-check">✓</div>
+            <span>Сделать браузером по умолчанию</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" id="chk-launch" checked>
+            <div class="custom-check">✓</div>
+            <span>Запустить после установки</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Error box -->
+      <div class="error-box" id="error-box"></div>
+
+      <!-- Actions Area -->
+      <div class="actions">
+        <!-- Buttons Row -->
+        <div class="buttons-row" id="buttons-row">
+          <button class="btn-uninstall" id="btn-uninstall" title="Полное удаление браузера">
+            <span>🗑️ УДАЛИТЬ</span>
+          </button>
+          <button class="btn-install" id="btn-install">
+            <span id="btn-install-label">⚡ УСТАНОВИТЬ</span>
+          </button>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="progress-container" id="progress-container">
+          <div class="progress-bar-wrap">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="progress-status">
+            <span class="status-text" id="status-text">Подготовка к установке...</span>
+            <span class="percent-text" id="percent-text">0%</span>
+          </div>
+        </div>
+
+        <!-- Finish State -->
+        <div class="finish-container" id="finish-container">
+          <button class="btn-launch" id="btn-launch">
+            <span>🚀 ЗАПУСТИТЬ BLACK HOLE BROWSER</span>
+          </button>
+          <button class="btn-close-app" id="btn-close-app" style="display: none;">
+            <span>ЗАКРЫТЬ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
