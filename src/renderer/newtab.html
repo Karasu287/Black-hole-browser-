@@ -1333,8 +1333,12 @@
       opacity: 1;
       transform: scale(1);
     }
-    body.square-buttons button:not(.neon-dot):not(.color-dot),
+    body.square-buttons button:not(.neon-dot):not(.color-dot):not(.neon-color-btn),
     body.square-buttons .btn-customize,
+    body.square-buttons .btn-customize-newtab,
+    body.square-buttons .btn-customize-action,
+    body.square-buttons .btn-close-customize,
+    body.square-buttons .bottom-left-changelog-toggle,
     body.square-buttons .shortcut-add-btn {
       border-radius: 0 !important;
     }
@@ -1394,6 +1398,38 @@
           </label>
           <input type="color" id="custom-neon-picker" value="#a855f7" class="custom-neon-picker-input">
           <input type="text" id="custom-neon-hex" value="#a855f7" maxlength="7" class="custom-neon-hex-input" placeholder="#hex">
+        </div>
+      </div>
+
+      <!-- Section: UI Corner Shape -->
+      <div class="customize-section">
+        <div class="customize-section-header">
+          <span class="customize-section-title">📐 Форма углов интерфейса</span>
+        </div>
+        <div class="customize-desc">Отключите скругление углов у вкладок и кнопок во всём браузере</div>
+
+        <div class="we-control-row" style="margin-top: 8px;">
+          <div class="we-control-label">
+            <span>Прямые углы вкладок</span>
+          </div>
+          <label class="we-checkbox-wrap">
+            <input type="checkbox" id="newtab-tab-square-toggle" class="we-checkbox">
+            <span class="we-checkbox-box">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" class="we-check-icon"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
+        </div>
+
+        <div class="we-control-row" style="margin-top: 8px;">
+          <div class="we-control-label">
+            <span>Прямые углы кнопок</span>
+          </div>
+          <label class="we-checkbox-wrap">
+            <input type="checkbox" id="newtab-button-square-toggle" class="we-checkbox">
+            <span class="we-checkbox-box">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" class="we-check-icon"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
         </div>
       </div>
 
@@ -3396,6 +3432,26 @@
       });
     }
 
+    const newtabTabSquareToggle = document.getElementById('newtab-tab-square-toggle');
+    const newtabBtnSquareToggle = document.getElementById('newtab-button-square-toggle');
+
+    if (newtabTabSquareToggle) {
+      newtabTabSquareToggle.addEventListener('change', (e) => {
+        if (window.electronAPI && window.electronAPI.updateSettings) {
+          window.electronAPI.updateSettings({ tabSquareCorners: e.target.checked });
+        }
+      });
+    }
+
+    if (newtabBtnSquareToggle) {
+      newtabBtnSquareToggle.addEventListener('change', (e) => {
+        document.body.classList.toggle('square-buttons', Boolean(e.target.checked));
+        if (window.electronAPI && window.electronAPI.updateSettings) {
+          window.electronAPI.updateSettings({ buttonSquareCorners: e.target.checked });
+        }
+      });
+    }
+
     // Load initial settings from Electron backend
     async function loadCustomizationSettings() {
       applyNeon(currentConfig.neonColor, false);
@@ -3406,6 +3462,8 @@
           const s = await window.electronAPI.getSettings();
           if (s) {
             if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);
+            if (newtabTabSquareToggle) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
+            if (newtabBtnSquareToggle) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
             document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
             applyBackground({
               bgType: s.newTabBackgroundType || currentConfig.bgType,
@@ -3440,6 +3498,8 @@
       window.electronAPI.onSettingsChanged((s) => {
         if (!s) return;
         if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);
+        if (newtabTabSquareToggle && s.tabSquareCorners !== undefined) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
+        if (newtabBtnSquareToggle && s.buttonSquareCorners !== undefined) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
         document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
         applyBackground({
           bgType: s.newTabBackgroundType !== undefined ? s.newTabBackgroundType : currentConfig.bgType,
