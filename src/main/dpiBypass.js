@@ -17,8 +17,10 @@ class DpiBypassManager {
 
   isSystemZapretRunning() {
     try {
-      const out = execSync('tasklist /FI "IMAGENAME eq winws.exe" /NH 2>nul', { windowsHide: true }).toString();
-      return out.toLowerCase().includes('winws.exe');
+      const out1 = execSync('tasklist /FI "IMAGENAME eq winws.exe" /NH 2>nul', { windowsHide: true }).toString().toLowerCase();
+      if (out1.includes('winws.exe')) return true;
+      const out2 = execSync('tasklist /FI "IMAGENAME eq winws2.exe" /NH 2>nul', { windowsHide: true }).toString().toLowerCase();
+      return out2.includes('winws2.exe');
     } catch (e) {
       return false;
     }

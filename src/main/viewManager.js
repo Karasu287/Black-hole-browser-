@@ -47,24 +47,6 @@ class ViewManager {
     }
   }
 
-  setModalOverlay(isOpen) {
-    this.isModalOpen = Boolean(isOpen);
-    if (!this.mainWindow || this.mainWindow.isDestroyed() || !this.activeTabId) return;
-    const tab = this.tabs.get(this.activeTabId);
-    if (!tab || !tab.view) return;
-
-    if (this.isModalOpen) {
-      if (this.mainWindow.contentView.children.includes(tab.view)) {
-        this.mainWindow.contentView.removeChildView(tab.view);
-      }
-    } else {
-      if (!this.mainWindow.contentView.children.includes(tab.view)) {
-        this.mainWindow.contentView.addChildView(tab.view);
-      }
-      this.updateActiveViewBounds();
-    }
-  }
-
   setMainWindow(window) {
     this.mainWindow = window;
     this.startHibernationWatchdog();
@@ -567,7 +549,7 @@ class ViewManager {
         .videoplayer_ad_content, .videoplayer_ad_creative, .videoplayer_ad_info,
         .videoplayer_ad_label, .videoplayer_ad_mark, .videoplayer_ad_wrap,
         .b-direct_banner, .b-direct-item, .ya-direct-item,
-        [class*="erid" i], [class*="Erid" i], [class*="ERID" i],
+        [data-erid], [class*="erid_"], [class*="erid-"],
 
         /* Yandex Translate & Yandex Portal Direct Banners */
         .sidebar-banner, .sidebar__banner, .translate-sidebar, .translate-sidebar__banner,
@@ -752,18 +734,9 @@ class ViewManager {
       }
     });
 
-    wc.on('frame-created', (event, { frame }) => {
-      this.injectAdBlockerToFrame(frame);
-    });
-
-    wc.on('did-frame-finish-load', (event, isMainFrame, frameProcessId, frameRoutingId) => {
-      try {
-        const frame = webFrameMain.fromId(frameProcessId, frameRoutingId);
-        if (frame) {
-          this.injectAdBlockerToFrame(frame);
-        }
-      } catch (e) {}
-    });
+    // Note: Cosmetic ad-hiding CSS is injected cleanly inside the renderer via tabPreload.js (webFrame.insertCSS).
+    // Calling WebFrameMain.insertCSS() on frame-created/did-frame-finish-load in Electron 33 WebContentsView
+    // can deadlock navigation on SPAs (e.g. Expo, Spotify) and leave a permanent blank white page.
 
     wc.on('did-start-navigation', (event, url, isInPlace, isMainFrame) => {
       if (isMainFrame && url) {

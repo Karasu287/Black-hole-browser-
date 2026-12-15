@@ -361,7 +361,7 @@ function initStealthAndAntiDetection() {
 
         function triggerWebstoreInstall(extId, details) {
           if (!extId) {
-            var match = window.location.pathname.match(/\/detail\/(?:[^\/]+\/)?([a-z]{32})/i) ||
+            var match = window.location.pathname.match(/\\/detail\\/(?:[^\\/]+\\/)?([a-z]{32})/i) ||
                         window.location.href.match(/([a-z]{32})/i);
             if (match) extId = match[1];
           }
@@ -2314,7 +2314,7 @@ function initAdBlockerEngine() {
     .videoplayer_ad_content, .videoplayer_ad_creative, .videoplayer_ad_info,
     .videoplayer_ad_label, .videoplayer_ad_mark, .videoplayer_ad_wrap,
     .b-direct_banner, .b-direct-item, .ya-direct-item,
-    [class*="erid" i], [class*="Erid" i], [class*="ERID" i],
+    [data-erid], [class*="erid_"], [class*="erid-"],
     
     /* Anime / Streaming Player Ads (Kodik, Alloha, VideoCDN, Sibnet, Voidboost, Collaps, Ashdi, Lumex, HDRezka) */
     .kodik-ad, .alloha-ad, .vast-ad, .vpaid-ad, .video-ad-overlay,
