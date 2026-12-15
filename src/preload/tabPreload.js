@@ -1337,24 +1337,9 @@ function initPictureInPictureEngine() {
         }
       }, true);
 
-      // Регулировка звука колесиком мыши:
-      // Применяется только в Picture-in-Picture, Fullscreen или при наведении непосредственно на регулятор громкости,
-      // чтобы не ломать и не блокировать обычный скроллинг страницы на YouTube
-      window.addEventListener('wheel', (e) => {
-        const v = getActiveVideo();
-        if (!v) return;
-        const isPip = document.pictureInPictureElement === v;
-        const isFullscreen = Boolean(document.fullscreenElement && (document.fullscreenElement.contains(v) || document.fullscreenElement === v));
-        const isOverVolumeSlider = Boolean(e.target && e.target.closest && (e.target.closest('.ytp-volume-area') || e.target.closest('.ytp-volume-panel') || e.target.closest('[class*="volume"]')));
-
-        if (isPip || isFullscreen || isOverVolumeSlider) {
-          if (e.deltaY < 0) {
-            adjustVideoVolume(0.05);
-          } else if (e.deltaY > 0) {
-            adjustVideoVolume(-0.05);
-          }
-        }
-      }, { passive: true });
+      // Регулировка громкости колесиком мыши полностью отключена,
+      // чтобы прокрутка страницы на YouTube (включая полноэкранный режим, PiP и область плеера)
+      // никогда не меняла громкость видео. Для громкости используются клавиши Вверх / Вниз.
 
       // 5. Hook all video elements
       function hookVideo(video) {
