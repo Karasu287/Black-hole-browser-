@@ -1880,6 +1880,22 @@ function setupSettingsUI() {
     });
   }
 
+  const tabSquareToggle = document.getElementById('setting-tab-square-toggle');
+  if (tabSquareToggle) {
+    tabSquareToggle.addEventListener('change', async (e) => {
+      applyTabCorners(e.target.checked);
+      await saveSetting('tabSquareCorners', e.target.checked);
+    });
+  }
+
+  const buttonSquareToggle = document.getElementById('setting-button-square-toggle');
+  if (buttonSquareToggle) {
+    buttonSquareToggle.addEventListener('change', async (e) => {
+      applyButtonCorners(e.target.checked);
+      await saveSetting('buttonSquareCorners', e.target.checked);
+    });
+  }
+
   const bubbleDimmingToggle = document.getElementById('setting-bubble-dimming-toggle');
   const bubbleDimmingItem = document.getElementById('setting-bubble-dimming-opacity-item');
   if (bubbleDimmingToggle) {
@@ -2500,6 +2516,14 @@ function applyTheme(theme) {
   } catch (e) {}
 }
 
+function applyTabCorners(isSquare) {
+  document.body.classList.toggle('square-tabs', Boolean(isSquare));
+}
+
+function applyButtonCorners(isSquare) {
+  document.body.classList.toggle('square-buttons', Boolean(isSquare));
+}
+
 function hexToRgbValues(hexColor) {
   if (!hexColor) return { r: 168, g: 85, b: 247 };
   let c = hexColor.trim().replace('#', '');
@@ -2564,6 +2588,20 @@ function applySettings(settings) {
   if (webDarkToggle) {
     webDarkToggle.checked = settings.websiteDarkTheme !== false;
   }
+
+  const isTabSquare = Boolean(settings.tabSquareCorners);
+  const tabSquareToggle = document.getElementById('setting-tab-square-toggle');
+  if (tabSquareToggle) {
+    tabSquareToggle.checked = isTabSquare;
+  }
+  applyTabCorners(isTabSquare);
+
+  const isButtonSquare = Boolean(settings.buttonSquareCorners);
+  const buttonSquareToggle = document.getElementById('setting-button-square-toggle');
+  if (buttonSquareToggle) {
+    buttonSquareToggle.checked = isButtonSquare;
+  }
+  applyButtonCorners(isButtonSquare);
 
   const bubbleDimmingToggle = document.getElementById('setting-bubble-dimming-toggle');
   const bubbleDimmingItem = document.getElementById('setting-bubble-dimming-opacity-item');

@@ -31,6 +31,8 @@ class StorageManager {
       verticalTabsEnabled: false,
       verticalTabsCollapsed: false,
       verticalTabsWidth: 240,
+      tabSquareCorners: false,
+      buttonSquareCorners: false,
       pipProEnabled: true,
       pipAutoTabSwitch: true,
       pipFloatingButtonEnabled: true,

@@ -1333,7 +1333,11 @@
       opacity: 1;
       transform: scale(1);
     }
-  
+    body.square-buttons button:not(.neon-dot):not(.color-dot),
+    body.square-buttons .btn-customize,
+    body.square-buttons .shortcut-add-btn {
+      border-radius: 0 !important;
+    }
   </style>
 </head>
 <body>
@@ -3402,6 +3406,7 @@
           const s = await window.electronAPI.getSettings();
           if (s) {
             if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);
+            document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
             applyBackground({
               bgType: s.newTabBackgroundType || currentConfig.bgType,
               bgImage: s.newTabBackgroundImage !== undefined ? s.newTabBackgroundImage : currentConfig.bgImage,
@@ -3435,6 +3440,7 @@
       window.electronAPI.onSettingsChanged((s) => {
         if (!s) return;
         if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);
+        document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
         applyBackground({
           bgType: s.newTabBackgroundType !== undefined ? s.newTabBackgroundType : currentConfig.bgType,
           bgImage: s.newTabBackgroundImage !== undefined ? s.newTabBackgroundImage : currentConfig.bgImage,

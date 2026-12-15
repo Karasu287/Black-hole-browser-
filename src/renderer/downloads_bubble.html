@@ -358,6 +358,9 @@
       align-items: center;
       gap: 8px;
     }
+    body.square-buttons button {
+      border-radius: 0 !important;
+    }
   </style>
 </head>
 <body>
@@ -404,7 +407,14 @@
       try {
         const settings = await window.electronAPI.getSettings();
         if (settings && settings.theme) applyTheme(settings.theme);
+        if (settings) document.body.classList.toggle('square-buttons', Boolean(settings.buttonSquareCorners));
       } catch (e) {}
+
+      if (window.electronAPI.onSettingsChanged) {
+        window.electronAPI.onSettingsChanged((s) => {
+          if (s) document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+        });
+      }
 
       loadDownloads();
 

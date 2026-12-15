@@ -634,6 +634,9 @@
       font-size: 13px;
       color: var(--text-dim);
     }
+    body.square-buttons button {
+      border-radius: 0 !important;
+    }
   </style>
 </head>
 <body>
@@ -1060,8 +1063,15 @@
         if (window.electronAPI && window.electronAPI.getSettings) {
           const s = await window.electronAPI.getSettings();
           if (s && s.theme) applyTheme(s.theme);
+          if (s) document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
         }
       } catch (e) {}
+
+      if (window.electronAPI && window.electronAPI.onSettingsChanged) {
+        window.electronAPI.onSettingsChanged(s => {
+          if (s) document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+        });
+      }
 
       if (window.electronAPI && window.electronAPI.onThemeChanged) {
         window.electronAPI.onThemeChanged(data => { if (data && data.theme) applyTheme(data.theme); });

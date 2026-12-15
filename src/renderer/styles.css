@@ -4569,5 +4569,69 @@ body.vertical-tabs-collapsed .vtab-footer-btn {
   justify-content: center;
 }
 
+/* ==========================================================================
+   UI CUSTOMIZATION: SQUARE TABS & SQUARE BUTTONS
+   ========================================================================== */
+body.square-tabs .browser-tab,
+body.square-tabs .tab-close-btn,
+body.square-tabs .tab-favicon,
+body.square-tabs .tab-group-header,
+body.square-tabs .tab-group-count,
+body.square-tabs .tab-badge-split,
+body.square-tabs .blackhole-drag-ghost,
+body.square-tabs .vtab-item,
+body.square-tabs .vtab-close-btn,
+body.square-tabs .vtab-favicon img,
+body.square-tabs.vertical-tabs-collapsed .vtab-item {
+  border-radius: 0 !important;
+}
+
+body.square-buttons #btn-new-tab,
+body.square-buttons .nav-btn,
+body.square-buttons .tool-btn,
+body.square-buttons .icon-btn,
+body.square-buttons .mini-btn,
+body.square-buttons .shield-btn,
+body.square-buttons .shield-status-tag,
+body.square-buttons #btn-memory-saver,
+body.square-buttons .bm-item,
+body.square-buttons .extension-action-btn,
+body.square-buttons .ext-btn-delete,
+body.square-buttons .ext-btn-options,
+body.square-buttons .ext-btn-pin,
+body.square-buttons .ext-btn-vt,
+body.square-buttons .modal-close-btn,
+body.square-buttons .dropdown-link-btn,
+body.square-buttons .dropdown-icon-btn,
+body.square-buttons .dropdown-footer-btn,
+body.square-buttons .btn,
+body.square-buttons .btn-primary,
+body.square-buttons .btn-secondary,
+body.square-buttons .btn-danger,
+body.square-buttons .btn-sm,
+body.square-buttons .btn-outline,
+body.square-buttons .update-prompt-footer .btn,
+body.square-buttons .settings-nav-tab,
+body.square-buttons .filter-pill,
+body.square-buttons .shortcut-key-btn,
+body.square-buttons .btn-reset-single-key,
+body.square-buttons .bubble-tool-btn,
+body.square-buttons .bubble-action-btn,
+body.square-buttons .bubble-footer-btn,
+body.square-buttons .vt-toast-close-btn,
+body.square-buttons .vt-toast-btn,
+body.square-buttons .vtab-strip-toggle-btn,
+body.square-buttons .vtab-icon-btn,
+body.square-buttons .vtab-new-tab-btn,
+body.square-buttons .vtab-footer-btn,
+body.square-buttons .split-mini-btn,
+body.square-buttons .btn-pause-download,
+body.square-buttons .btn-resume-download,
+body.square-buttons .btn-cancel-download,
+body.square-buttons .btn-vt-file,
+body.square-buttons button:not(.settings-neon-dot):not(.color-dot):not(.tab-close-btn):not(.vtab-close-btn) {
+  border-radius: 0 !important;
+}
+
 
 

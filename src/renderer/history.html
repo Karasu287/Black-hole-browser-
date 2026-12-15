@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>История • Black hole</title>
+  <style>
+    :root {
+      --bg: #07080d;
+      --bg-gradient: radial-gradient(circle at 50% 0%, rgba(147, 51, 234, 0.1) 0%, rgba(7, 8, 13, 0.98) 60%, #07080d 100%);
+      --card-bg: rgba(18, 14, 28, 0.7);
+      --card-hover: rgba(28, 20, 48, 0.85);
+      --card-selected: rgba(168, 85, 247, 0.16);
+      --sidebar-bg: rgba(11, 10, 18, 0.85);
+      --border: rgba(168, 85, 247, 0.16);
+      --border-hover: rgba(192, 132, 252, 0.35);
+      --border-focus: #a855f7;
+      --accent: #a855f7;
+      --accent-light: #c084fc;
+      --accent-glow: rgba(168, 85, 247, 0.3);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --success: #10b981;
+    }
+
+    body.theme-light {
+      --bg: #f8fafc;
+      --bg-gradient: radial-gradient(circle at 50% 0%, rgba(147, 51, 234, 0.06) 0%, rgba(241, 245, 249, 0.98) 60%, #f8fafc 100%);
+      --card-bg: rgba(255, 255, 255, 0.9);
+      --card-hover: #f1f5f9;
+      --card-selected: rgba(147, 51, 234, 0.1);
+      --sidebar-bg: rgba(248, 250, 252, 0.9);
+      --border: #e2e8f0;
+      --border-hover: #cbd5e1;
+      --border-focus: #9333ea;
+      --accent: #9333ea;
+      --accent-light: #a855f7;
+      --accent-glow: rgba(147, 51, 234, 0.2);
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-dim: #94a3b8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success: #059669;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      user-select: none;
+    }
+
+    body {
+      background-image: var(--bg-gradient);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(168, 85, 247, 0.2);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--accent);
+    }
+
+    /* App Layout */
+    .app-layout {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 270px;
+      height: 100%;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 6px 12px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), #4c1d95);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 14px var(--accent-glow);
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .brand-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      list-style: none;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 9px;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+      border: 1px solid transparent;
+    }
+
+    .nav-item:hover {
+      background: var(--card-hover);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: rgba(168, 85, 247, 0.15);
+      color: var(--accent-light);
+      border-color: var(--border);
+      font-weight: 600;
+    }
+
+    .nav-item-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .nav-badge {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-muted);
+    }
+
+    .nav-item.active .nav-badge {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .sidebar-section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      padding: 6px 8px 2px 8px;
+    }
+
+    .domains-scroll {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-right: 2px;
+    }
+
+    .domain-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .domain-chip:hover {
+      background: var(--card-hover);
+      color: var(--text);
+    }
+
+    .domain-chip.active {
+      background: rgba(168, 85, 247, 0.18);
+      color: var(--accent-light);
+      font-weight: 600;
+    }
+
+    .sidebar-footer {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-clear-all {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      color: var(--danger);
+      transition: all 0.15s ease;
+    }
+    .btn-clear-all:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--danger);
+    }
+
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: transparent;
+    }
+
+    /* Top Bar */
+    .top-header {
+      height: 64px;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .search-wrapper {
+      flex: 1;
+      max-width: 540px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 36px 0 38px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--border-focus);
+      background: var(--card-hover);
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 10px;
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 14px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+    }
+    .search-clear-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .stats-chip {
+      font-size: 12px;
+      color: var(--text-dim);
+      background: rgba(255, 255, 255, 0.04);
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    /* Selection Banner */
+    .selection-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 28px;
+      background: rgba(168, 85, 247, 0.12);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .selection-banner.visible {
+      display: flex;
+    }
+
+    .selection-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-action {
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card-bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-action:hover {
+      background: var(--card-hover);
+      border-color: var(--border-hover);
+    }
+    .btn-action.danger {
+      color: var(--danger);
+    }
+    .btn-action.danger:hover {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: var(--danger);
+    }
+
+    /* Content Area */
+    .history-scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 28px 40px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      content-visibility: auto;
+    }
+
+    .date-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .date-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px 2px 4px;
+    }
+
+    .date-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .date-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .date-count {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-dim);
+    }
+
+    .date-select-all {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-dim);
+      cursor: pointer;
+    }
+    .date-select-all:hover {
+      color: var(--text-muted);
+    }
+
+    .items-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .history-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      contain: layout style paint;
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+
+    .history-card:hover {
+      background: var(--card-hover);
+      border-color: var(--border-hover);
+    }
+
+    .history-card.selected {
+      background: var(--card-selected);
+      border-color: var(--accent);
+    }
+
+    .custom-checkbox {
+      width: 16px;
+      height: 16px;
+      border: 1.5px solid var(--text-dim);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .custom-checkbox.checked {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .custom-checkbox svg {
+      display: none;
+      color: #fff;
+      width: 10px;
+      height: 10px;
+    }
+    .custom-checkbox.checked svg {
+      display: block;
+    }
+
+    .card-time {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      width: 44px;
+      flex-shrink: 0;
+    }
+
+    .card-favicon {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .card-favicon-fallback {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: rgba(168, 85, 247, 0.15);
+      color: var(--accent-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .card-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-title:hover {
+      color: var(--accent-light);
+      text-decoration: underline;
+    }
+
+    .card-url-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .card-domain-badge {
+      padding: 0 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--accent-light);
+      flex-shrink: 0;
+    }
+
+    .card-url {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      flex-shrink: 0;
+    }
+    .history-card:hover .card-actions {
+      opacity: 1;
+    }
+
+    .card-action-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 5px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .card-action-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+    }
+    .card-action-btn.delete:hover {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--danger);
+    }
+
+    /* Empty State */
+    .empty-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 60px 20px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .empty-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: rgba(168, 85, 247, 0.08);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-light);
+    }
+    .empty-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .empty-desc {
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-box {
+      width: 90%;
+      max-width: 400px;
+      background: #0f0d1a;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .modal-body {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #151026;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      z-index: 10000;
+      pointer-events: none;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    body.square-buttons button {
+      border-radius: 0 !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div>
+          <div class="brand-title">История</div>
+          <div class="brand-subtitle">Black hole Browser</div>
+        </div>
+      </div>
+
+      <div class="sidebar-section-title">Период</div>
+      <ul class="nav-list">
+        <li class="nav-item active" data-filter="all">
+          <div class="nav-item-left">
+            <span>🕒</span>
+            <span>Вся история</span>
+          </div>
+          <span class="nav-badge" id="badge-all">0</span>
+        </li>
+        <li class="nav-item" data-filter="today">
+          <div class="nav-item-left">
+            <span>📅</span>
+            <span>Сегодня</span>
+          </div>
+          <span class="nav-badge" id="badge-today">0</span>
+        </li>
+        <li class="nav-item" data-filter="yesterday">
+          <div class="nav-item-left">
+            <span>⏮️</span>
+            <span>Вчера</span>
+          </div>
+          <span class="nav-badge" id="badge-yesterday">0</span>
+        </li>
+        <li class="nav-item" data-filter="week">
+          <div class="nav-item-left">
+            <span>🗓️</span>
+            <span>На этой неделе</span>
+          </div>
+        </li>
+        <li class="nav-item" data-filter="older">
+          <div class="nav-item-left">
+            <span>🗄️</span>
+            <span>Ранее</span>
+          </div>
+        </li>
+      </ul>
+
+      <div class="sidebar-section-title">Популярные сайты</div>
+      <div class="domains-scroll" id="domain-chips-list"></div>
+
+      <div class="sidebar-footer">
+        <button class="btn-clear-all" id="btn-open-clear-modal">
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          <span>Очистить историю</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header class="top-header">
+        <div class="search-wrapper">
+          <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" id="history-search-input" class="search-input" placeholder="Поиск в истории (Ctrl+F или /)..." autocomplete="off">
+          <button id="search-clear-btn" class="search-clear-btn" title="Очистить">✕</button>
+        </div>
+
+        <div class="stats-chip">
+          <span>Записей: </span><strong id="stats-count">0</strong>
+        </div>
+      </header>
+
+      <!-- Selection Action Bar -->
+      <div class="selection-banner" id="selection-banner">
+        <span>Выбрано записей: <strong id="selected-count" style="color:var(--accent-light);">0</strong></span>
+        <div class="selection-buttons">
+          <button class="btn-action" id="btn-deselect-all">Снять выбор</button>
+          <button class="btn-action danger" id="btn-delete-selected">Удалить выбранные</button>
+        </div>
+      </div>
+
+      <!-- Virtual Lazy-Rendered Container -->
+      <div class="history-scroll-area" id="history-content-container"></div>
+    </main>
+  </div>
+
+  <!-- Clear History Modal -->
+  <div class="modal-overlay" id="modal-clear-history">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>⚠️ Очистить историю?</span>
+      </div>
+      <div class="modal-body">
+        Вы действительно хотите безвозвратно удалить журнал посещений?
+      </div>
+      <div class="modal-footer">
+        <button class="btn-action" id="btn-modal-cancel">Отмена</button>
+        <button class="btn-action danger" id="btn-modal-confirm-clear">Очистить всё</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast-notify">
+    <span id="toast-message">Действие выполнено</span>
+  </div>
+
+  <script>
+    let rawHistory = [];
+    let filteredHistory = [];
+    let selectedIds = new Set();
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let renderedCount = 0;
+    const CHUNK_SIZE = 50;
+
+    const searchInput = document.getElementById('history-search-input');
+    const searchClearBtn = document.getElementById('search-clear-btn');
+    const contentContainer = document.getElementById('history-content-container');
+    const statsCount = document.getElementById('stats-count');
+    const badgeAll = document.getElementById('badge-all');
+    const badgeToday = document.getElementById('badge-today');
+    const badgeYesterday = document.getElementById('badge-yesterday');
+    const domainChipsList = document.getElementById('domain-chips-list');
+    const selectionBanner = document.getElementById('selection-banner');
+    const selectedCountEl = document.getElementById('selected-count');
+    const btnDeselectAll = document.getElementById('btn-deselect-all');
+    const btnDeleteSelected = document.getElementById('btn-delete-selected');
+    const modalClear = document.getElementById('modal-clear-history');
+    const btnOpenClearModal = document.getElementById('btn-open-clear-modal');
+    const btnModalCancel = document.getElementById('btn-modal-cancel');
+    const btnModalConfirmClear = document.getElementById('btn-modal-confirm-clear');
+    const toast = document.getElementById('toast-notify');
+    const toastMsg = document.getElementById('toast-message');
+
+    function showToast(message) {
+      toastMsg.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2000);
+    }
+
+    function applyTheme(theme) {
+      const isLight = theme === 'light' || (theme === 'system' && window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.body.classList.toggle('theme-light', isLight);
+    }
+
+    function getDomain(urlStr) {
+      try {
+        return new URL(urlStr).hostname.replace(/^www\./, '');
+      } catch (e) {
+        return urlStr || '';
+      }
+    }
+
+    function isToday(d) {
+      const today = new Date();
+      return d.getDate() === today.getDate() && d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
+    }
+
+    function isYesterday(d) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      return d.getDate() === y.getDate() && d.getMonth() === y.getMonth() && d.getFullYear() === y.getFullYear();
+    }
+
+    function isThisWeek(d) {
+      const now = new Date();
+      const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      return d >= oneWeekAgo && !isToday(d) && !isYesterday(d);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function updateStats() {
+      let todayCount = 0;
+      let yesterdayCount = 0;
+      const domainMap = {};
+
+      for (let i = 0; i < rawHistory.length; i++) {
+        const item = rawHistory[i];
+        const d = new Date(item.visitTime || Date.now());
+        if (isToday(d)) todayCount++;
+        else if (isYesterday(d)) yesterdayCount++;
+        const dom = getDomain(item.url);
+        if (dom) domainMap[dom] = (domainMap[dom] || 0) + 1;
+      }
+
+      statsCount.textContent = rawHistory.length;
+      badgeAll.textContent = rawHistory.length;
+      badgeToday.textContent = todayCount;
+      badgeYesterday.textContent = yesterdayCount;
+
+      renderDomainChips(domainMap);
+    }
+
+    function renderDomainChips(domainMap) {
+      domainChipsList.innerHTML = '';
+      const sorted = Object.entries(domainMap).sort((a, b) => b[1] - a[1]).slice(0, 12);
+      for (const [dom, count] of sorted) {
+        const chip = document.createElement('div');
+        chip.className = `domain-chip ${currentFilter === 'domain:' + dom ? 'active' : ''}`;
+        chip.dataset.domain = dom;
+        chip.innerHTML = `<span>${dom}</span><span class="nav-badge">${count}</span>`;
+        domainChipsList.appendChild(chip);
+      }
+    }
+
+    function applyFilter() {
+      filteredHistory = rawHistory.filter(item => {
+        const d = new Date(item.visitTime || Date.now());
+        const dom = getDomain(item.url);
+
+        if (currentFilter === 'today' && !isToday(d)) return false;
+        if (currentFilter === 'yesterday' && !isYesterday(d)) return false;
+        if (currentFilter === 'week' && !isThisWeek(d)) return false;
+        if (currentFilter === 'older' && (isToday(d) || isYesterday(d) || isThisWeek(d))) return false;
+        if (currentFilter.startsWith('domain:')) {
+          if (dom !== currentFilter.replace('domain:', '')) return false;
+        }
+
+        if (searchQuery) {
+          const t = (item.title || '').toLowerCase();
+          const u = (item.url || '').toLowerCase();
+          if (!t.includes(searchQuery) && !u.includes(searchQuery) && !dom.toLowerCase().includes(searchQuery)) return false;
+        }
+
+        return true;
+      });
+
+      renderedCount = 0;
+      contentContainer.innerHTML = '';
+
+      if (filteredHistory.length === 0) {
+        contentContainer.innerHTML = `
+          <div class="empty-container">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" width="28" height="28" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+            <div class="empty-title">${searchQuery ? 'Ничего не найдено' : 'История посещений пуста'}</div>
+            <div class="empty-desc">${searchQuery ? 'Попробуйте изменить поисковый запрос' : 'Здесь будут отображаться открытые сайты'}</div>
+          </div>
+        `;
+        return;
+      }
+
+      renderNextChunk();
+    }
+
+    function getDateHeading(dateObj) {
+      if (isToday(dateObj)) return 'Сегодня — ' + dateObj.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+      if (isYesterday(dateObj)) return 'Вчера — ' + dateObj.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+      return dateObj.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function renderNextChunk() {
+      if (renderedCount >= filteredHistory.length) return;
+
+      const chunk = filteredHistory.slice(renderedCount, renderedCount + CHUNK_SIZE);
+      renderedCount += chunk.length;
+
+      // Group chunk items by date
+      let currentGroupEl = contentContainer.lastElementChild;
+      let currentDateKey = currentGroupEl ? currentGroupEl.dataset.dateKey : null;
+
+      const frag = document.createDocumentFragment();
+
+      for (let i = 0; i < chunk.length; i++) {
+        const item = chunk[i];
+        const d = new Date(item.visitTime || Date.now());
+        const dateKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+
+        let listEl;
+        if (dateKey !== currentDateKey) {
+          currentDateKey = dateKey;
+          const groupEl = document.createElement('div');
+          groupEl.className = 'date-group';
+          groupEl.dataset.dateKey = dateKey;
+
+          groupEl.innerHTML = `
+            <div class="date-header">
+              <div class="date-title-wrap">
+                <span class="date-title">${getDateHeading(d)}</span>
+              </div>
+              <div class="date-select-all" data-date-key="${dateKey}">
+                <div class="custom-checkbox">
+                  <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </div>
+                <span>Выбрать день</span>
+              </div>
+            </div>
+            <div class="items-list"></div>
+          `;
+          frag.appendChild(groupEl);
+          listEl = groupEl.querySelector('.items-list');
+          currentGroupEl = groupEl;
+        } else {
+          listEl = currentGroupEl.querySelector('.items-list');
+        }
+
+        const itemKey = item.id || item.url;
+        const isSelected = selectedIds.has(itemKey);
+        const domain = getDomain(item.url);
+        const timeStr = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+
+        const card = document.createElement('div');
+        card.className = `history-card ${isSelected ? 'selected' : ''}`;
+        card.dataset.id = itemKey;
+        card.dataset.url = item.url;
+
+        const letter = (domain || 'W').charAt(0).toUpperCase();
+        const iconMarkup = item.favicon ? `<img class="card-favicon" src="${escapeHtml(item.favicon)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=\\'card-favicon-fallback\\'>${letter}</div>'">` : `<div class="card-favicon-fallback">${letter}</div>`;
+
+        card.innerHTML = `
+          <div class="custom-checkbox ${isSelected ? 'checked' : ''}" data-action="checkbox">
+            <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" fill="none"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          </div>
+          <div class="card-time">${timeStr}</div>
+          ${iconMarkup}
+          <div class="card-main">
+            <div class="card-title-row">
+              <div class="card-title" title="${escapeHtml(item.title || domain)}">${escapeHtml(item.title || domain)}</div>
+            </div>
+            <div class="card-url-row">
+              <span class="card-domain-badge">${escapeHtml(domain)}</span>
+              <div class="card-url" title="${escapeHtml(item.url)}">${escapeHtml(item.url)}</div>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="card-action-btn" data-action="open-tab" title="Открыть в новой вкладке">
+              <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            </button>
+            <button class="card-action-btn" data-action="copy" title="Скопировать ссылку">
+              <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </button>
+            <button class="card-action-btn delete" data-action="delete" title="Удалить из истории">
+              <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+        `;
+        listEl.appendChild(card);
+      }
+
+      contentContainer.appendChild(frag);
+    }
+
+    function updateSelectionUI() {
+      if (selectedIds.size > 0) {
+        selectionBanner.classList.add('visible');
+        selectedCountEl.textContent = selectedIds.size;
+      } else {
+        selectionBanner.classList.remove('visible');
+      }
+    }
+
+    async function init() {
+      try {
+        if (window.electronAPI && window.electronAPI.getSettings) {
+          const s = await window.electronAPI.getSettings();
+          if (s && s.theme) applyTheme(s.theme);
+          if (s) document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+        }
+      } catch (e) {}
+
+      if (window.electronAPI && window.electronAPI.onSettingsChanged) {
+        window.electronAPI.onSettingsChanged(s => {
+          if (s) document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+        });
+      }
+
+      if (window.electronAPI && window.electronAPI.onThemeChanged) {
+        window.electronAPI.onThemeChanged(data => { if (data && data.theme) applyTheme(data.theme); });
+      }
+
+      // Load History
+      try {
+        if (window.electronAPI && window.electronAPI.getHistory) {
+          rawHistory = (await window.electronAPI.getHistory(2000)) || [];
+        }
+      } catch (e) { rawHistory = []; }
+
+      updateStats();
+      applyFilter();
+
+      // Infinite scroll listener
+      contentContainer.addEventListener('scroll', () => {
+        if (contentContainer.scrollTop + contentContainer.clientHeight >= contentContainer.scrollHeight - 300) {
+          renderNextChunk();
+        }
+      }, { passive: true });
+
+      // Search input debounced
+      let searchTimeout;
+      searchInput.addEventListener('input', (e) => {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+          searchQuery = e.target.value.toLowerCase().trim();
+          searchClearBtn.style.display = searchQuery ? 'flex' : 'none';
+          applyFilter();
+        }, 120);
+      });
+
+      searchClearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchQuery = '';
+        searchClearBtn.style.display = 'none';
+        searchInput.focus();
+        applyFilter();
+      });
+
+      // Sidebar filter clicks
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', () => {
+          document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+          document.querySelectorAll('.domain-chip').forEach(el => el.classList.remove('active'));
+          item.classList.add('active');
+          currentFilter = item.dataset.filter;
+          applyFilter();
+        });
+      });
+
+      domainChipsList.addEventListener('click', (e) => {
+        const chip = e.target.closest('.domain-chip');
+        if (!chip) return;
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.domain-chip').forEach(el => el.classList.remove('active'));
+        chip.classList.add('active');
+        currentFilter = 'domain:' + chip.dataset.domain;
+        applyFilter();
+      });
+
+      // SINGLE Delegated Event Listener for all cards in contentContainer
+      contentContainer.addEventListener('click', async (e) => {
+        const selectAllDay = e.target.closest('.date-select-all');
+        if (selectAllDay) {
+          const dateKey = selectAllDay.dataset.dateKey;
+          const groupEl = selectAllDay.closest('.date-group');
+          const cards = groupEl.querySelectorAll('.history-card');
+          const willSelect = !Array.from(cards).every(c => selectedIds.has(c.dataset.id));
+
+          cards.forEach(c => {
+            const id = c.dataset.id;
+            const cb = c.querySelector('.custom-checkbox');
+            if (willSelect) {
+              selectedIds.add(id);
+              c.classList.add('selected');
+              if (cb) cb.classList.add('checked');
+            } else {
+              selectedIds.delete(id);
+              c.classList.remove('selected');
+              if (cb) cb.classList.remove('checked');
+            }
+          });
+
+          const groupCb = selectAllDay.querySelector('.custom-checkbox');
+          if (groupCb) groupCb.classList.toggle('checked', willSelect);
+          updateSelectionUI();
+          return;
+        }
+
+        const actionBtn = e.target.closest('[data-action]');
+        const card = e.target.closest('.history-card');
+        if (!card) return;
+
+        const itemKey = card.dataset.id;
+        const itemUrl = card.dataset.url;
+
+        if (actionBtn) {
+          const action = actionBtn.dataset.action;
+          if (action === 'checkbox') {
+            e.stopPropagation();
+            if (selectedIds.has(itemKey)) {
+              selectedIds.delete(itemKey);
+              card.classList.remove('selected');
+              actionBtn.classList.remove('checked');
+            } else {
+              selectedIds.add(itemKey);
+              card.classList.add('selected');
+              actionBtn.classList.add('checked');
+            }
+            updateSelectionUI();
+            return;
+          }
+
+          if (action === 'open-tab') {
+            e.stopPropagation();
+            if (window.electronAPI && window.electronAPI.createTab) {
+              window.electronAPI.createTab({ url: itemUrl, active: true });
+            } else {
+              window.open(itemUrl, '_blank');
+            }
+            return;
+          }
+
+          if (action === 'copy') {
+            e.stopPropagation();
+            navigator.clipboard.writeText(itemUrl);
+            showToast('Ссылка скопирована');
+            return;
+          }
+
+          if (action === 'delete') {
+            e.stopPropagation();
+            if (window.electronAPI && window.electronAPI.removeHistoryItem) {
+              await window.electronAPI.removeHistoryItem(itemKey);
+            }
+            rawHistory = rawHistory.filter(i => (i.id ? i.id !== itemKey : i.url !== itemUrl));
+            selectedIds.delete(itemKey);
+            card.remove();
+            updateStats();
+            updateSelectionUI();
+            showToast('Запись удалена');
+            return;
+          }
+        }
+
+        // Card navigation
+        if (window.electronAPI && window.electronAPI.navigate) {
+          window.electronAPI.navigate(itemUrl);
+        } else {
+          window.location.href = itemUrl;
+        }
+      });
+
+      // Selection actions
+      btnDeselectAll.addEventListener('click', () => {
+        selectedIds.clear();
+        document.querySelectorAll('.history-card.selected').forEach(c => c.classList.remove('selected'));
+        document.querySelectorAll('.custom-checkbox.checked').forEach(cb => cb.classList.remove('checked'));
+        updateSelectionUI();
+      });
+
+      btnDeleteSelected.addEventListener('click', async () => {
+        if (selectedIds.size === 0) return;
+        const count = selectedIds.size;
+        for (const idOrUrl of selectedIds) {
+          if (window.electronAPI && window.electronAPI.removeHistoryItem) {
+            await window.electronAPI.removeHistoryItem(idOrUrl);
+          }
+        }
+        rawHistory = rawHistory.filter(item => !selectedIds.has(item.id) && !selectedIds.has(item.url));
+        selectedIds.clear();
+        updateStats();
+        updateSelectionUI();
+        applyFilter();
+        showToast(`Удалено записей: ${count}`);
+      });
+
+      // Clear all modal
+      btnOpenClearModal.addEventListener('click', () => modalClear.classList.add('active'));
+      btnModalCancel.addEventListener('click', () => modalClear.classList.remove('active'));
+      modalClear.addEventListener('click', (e) => { if (e.target === modalClear) modalClear.classList.remove('active'); });
+
+      btnModalConfirmClear.addEventListener('click', async () => {
+        if (window.electronAPI && window.electronAPI.clearHistory) {
+          await window.electronAPI.clearHistory();
+        }
+        rawHistory = [];
+        selectedIds.clear();
+        modalClear.classList.remove('active');
+        updateStats();
+        updateSelectionUI();
+        applyFilter();
+        showToast('Вся история посещений очищена');
+      });
+
+      // Keyboard
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А')) {
+          e.preventDefault();
+          searchInput.focus();
+          searchInput.select();
+        } else if (e.key === 'Escape') {
+          if (modalClear.classList.contains('active')) modalClear.classList.remove('active');
+          else if (searchQuery) {
+            searchInput.value = '';
+            searchQuery = '';
+            searchClearBtn.style.display = 'none';
+            applyFilter();
+          }
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
