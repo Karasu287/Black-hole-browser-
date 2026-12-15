@@ -33,6 +33,8 @@ class StorageManager {
       verticalTabsWidth: 240,
       tabSquareCorners: false,
       buttonSquareCorners: false,
+      clockStyle: 'default',
+      neonGlowEnabled: true,
       pipProEnabled: true,
       pipAutoTabSwitch: true,
       pipFloatingButtonEnabled: true,

@@ -4641,5 +4641,94 @@ body.square-buttons button:not(.settings-neon-dot):not(.color-dot):not(.tab-clos
   border-radius: 0 !important;
 }
 
+/* ==========================================================================
+   UI CUSTOMIZATION: DISABLE NEON GLOW ACROSS ENTIRE BROWSER
+   ========================================================================== */
+body.no-neon .browser-tab.active {
+  border-top-color: #64748b !important;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.7) !important;
+}
+
+body.no-neon .tab-group-header {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: none !important;
+}
+body.no-neon .tab-group-dot {
+  box-shadow: none !important;
+}
+
+body.no-neon #omnibox-container:focus-within {
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  box-shadow: none !important;
+}
+
+body.no-neon .shield-btn {
+  color: var(--text-secondary) !important;
+}
+body.no-neon .shield-btn:hover {
+  background: var(--bg-hover) !important;
+  color: var(--text-primary) !important;
+}
+body.no-neon .shield-badge {
+  background: #334155 !important;
+  box-shadow: none !important;
+}
+
+body.no-neon .modal-card,
+body.no-neon .dropdown-menu,
+body.no-neon .downloads-bubble,
+body.no-neon .virustotal-prompt-toast,
+body.no-neon .modal-update-card {
+  border-color: var(--border-color) !important;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.8) !important;
+}
+
+body.no-neon .modal-header h2,
+body.no-neon .modal-header span,
+body.no-neon .update-header-banner,
+body.no-neon .update-about-card {
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+body.no-neon .btn-glow,
+body.no-neon .btn-glow:hover,
+body.no-neon .btn-primary,
+body.no-neon .btn-primary:hover,
+body.no-neon .vt-toast-btn,
+body.no-neon .shortcut-key-btn.recording,
+body.no-neon .filter-pill.active,
+body.no-neon .tool-btn.active,
+body.no-neon .vtab-strip-toggle-btn.active,
+body.no-neon .vtab-new-tab-btn,
+body.no-neon .vtab-item.active,
+body.no-neon .split-divider-handle,
+body.no-neon .split-divider:hover .split-divider-handle,
+body.no-neon .dimming-range-slider::-webkit-slider-thumb {
+  box-shadow: none !important;
+}
+
+body.no-neon .vtab-item.active,
+body.no-neon .vtab-new-tab-btn,
+body.no-neon .tool-btn.active,
+body.no-neon .vtab-strip-toggle-btn.active,
+body.no-neon .filter-pill.active {
+  background: var(--bg-active) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: var(--text-primary) !important;
+}
+
+body.no-neon .incognito-mode #omnibox-container,
+body.no-neon .incognito-mode #omnibox-container:focus-within,
+body.no-neon .incognito-badge {
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  box-shadow: none !important;
+}
+
+body.no-neon .settings-neon-dot.active {
+  box-shadow: 0 0 0 2px #fff !important;
+}
+
 
 

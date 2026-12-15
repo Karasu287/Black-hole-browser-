@@ -1821,6 +1821,21 @@ function setupSettingsUI() {
     });
   }
 
+  const neonGlowToggle = document.getElementById('setting-neon-glow-toggle');
+  if (neonGlowToggle) {
+    neonGlowToggle.addEventListener('change', async (e) => {
+      applyNeonGlow(e.target.checked);
+      await saveSetting('neonGlowEnabled', e.target.checked);
+    });
+  }
+
+  const clockStyleSelect = document.getElementById('setting-clock-style');
+  if (clockStyleSelect) {
+    clockStyleSelect.addEventListener('change', async (e) => {
+      await saveSetting('clockStyle', e.target.value);
+    });
+  }
+
   // Neon theme color presets & picker in Settings
   document.querySelectorAll('.settings-neon-dot').forEach(dot => {
     dot.addEventListener('click', async () => {
@@ -2538,22 +2553,42 @@ function hexToRgbValues(hexColor) {
   };
 }
 
-function applyNeonTheme(hexColor) {
+function applyNeonGlow(enabled) {
+  const isEnabled = enabled !== false;
+  document.body.classList.toggle('no-neon', !isEnabled);
+  const neonRow = document.getElementById('setting-neon-color-row');
+  if (neonRow) {
+    neonRow.style.opacity = isEnabled ? '1' : '0.45';
+    neonRow.style.pointerEvents = isEnabled ? 'auto' : 'none';
+  }
+  applyNeonTheme(currentSettings.neonThemeColor || '#a855f7', isEnabled);
+}
+
+function applyNeonTheme(hexColor, glowEnabled = (currentSettings.neonGlowEnabled !== false)) {
   if (!hexColor || typeof hexColor !== 'string') return;
   const rgb = hexToRgbValues(hexColor);
   const root = document.documentElement;
 
-  root.style.setProperty('--accent-primary', hexColor);
-  root.style.setProperty('--border-focus', hexColor);
-  root.style.setProperty('--accent-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
-  root.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
-  root.style.setProperty('--accent-glow-strong', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.7)`);
+  if (glowEnabled === false) {
+    root.style.setProperty('--accent-primary', '#64748b');
+    root.style.setProperty('--border-focus', '#475569');
+    root.style.setProperty('--accent-rgb', '100, 116, 139');
+    root.style.setProperty('--accent-glow', 'transparent');
+    root.style.setProperty('--accent-glow-strong', 'transparent');
+    root.style.setProperty('--accent-hover', '#78889e');
+  } else {
+    root.style.setProperty('--accent-primary', hexColor);
+    root.style.setProperty('--border-focus', hexColor);
+    root.style.setProperty('--accent-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
+    root.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
+    root.style.setProperty('--accent-glow-strong', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.7)`);
 
-  const hoverR = Math.min(255, Math.floor(rgb.r * 1.18));
-  const hoverG = Math.min(255, Math.floor(rgb.g * 1.18));
-  const hoverB = Math.min(255, Math.floor(rgb.b * 1.18));
-  const hoverHex = `#${((1 << 24) + (hoverR << 16) + (hoverG << 8) + hoverB).toString(16).slice(1)}`;
-  root.style.setProperty('--accent-hover', hoverHex);
+    const hoverR = Math.min(255, Math.floor(rgb.r * 1.18));
+    const hoverG = Math.min(255, Math.floor(rgb.g * 1.18));
+    const hoverB = Math.min(255, Math.floor(rgb.b * 1.18));
+    const hoverHex = `#${((1 << 24) + (hoverR << 16) + (hoverG << 8) + hoverB).toString(16).slice(1)}`;
+    root.style.setProperty('--accent-hover', hoverHex);
+  }
 
   document.querySelectorAll('.settings-neon-dot').forEach(dot => {
     const dotColor = (dot.dataset.color || '').toLowerCase();
@@ -2567,7 +2602,18 @@ function applyNeonTheme(hexColor) {
 }
 
 function applySettings(settings) {
-  applyNeonTheme(settings.neonThemeColor || '#a855f7');
+  const isNeonEnabled = settings.neonGlowEnabled !== false;
+  const neonGlowToggle = document.getElementById('setting-neon-glow-toggle');
+  if (neonGlowToggle) {
+    neonGlowToggle.checked = isNeonEnabled;
+  }
+  applyNeonGlow(isNeonEnabled);
+  applyNeonTheme(settings.neonThemeColor || '#a855f7', isNeonEnabled);
+
+  const clockStyleSelect = document.getElementById('setting-clock-style');
+  if (clockStyleSelect) {
+    clockStyleSelect.value = settings.clockStyle || 'default';
+  }
 
   const bgSummary = document.getElementById('settings-bg-summary');
   if (bgSummary) {

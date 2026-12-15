@@ -77,6 +77,12 @@
     }
     .clock-widget {
       text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .clock-widget.clock-hidden {
+      display: none !important;
     }
     .clock-time {
       font-size: 64px;
@@ -92,6 +98,206 @@
       margin-top: 4px;
       text-transform: capitalize;
       font-weight: 500;
+    }
+
+    /* Digital LED Clock (translucent glass so it blends with any wallpaper) */
+    .clk-digital-box {
+      background: rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid var(--accent-glow, rgba(168, 85, 247, 0.45));
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25), 0 0 22px var(--accent-glow, rgba(168, 85, 247, 0.2));
+      padding: 14px 28px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .clk-digital-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .clk-digital-hm {
+      font-size: 52px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #f8fafc;
+      text-shadow: 0 0 12px var(--accent), 0 0 26px var(--accent-glow);
+    }
+    .clk-digital-sec {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+      text-shadow: 0 0 10px var(--accent-glow);
+      margin-left: 4px;
+    }
+    .clk-digital-colon {
+      transition: opacity 0.2s;
+    }
+    .clk-digital-colon.dim {
+      opacity: 0.28;
+    }
+
+    /* Round Analog Dial Clock */
+    .clk-analog-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .clk-analog-dial {
+      width: 146px;
+      height: 146px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(18, 22, 34, 0.8) 0%, rgba(10, 12, 18, 0.88) 80%);
+      backdrop-filter: blur(10px);
+      border: 2px solid var(--accent-glow-strong, rgba(168, 85, 247, 0.65));
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 22px var(--accent-glow, rgba(168, 85, 247, 0.25));
+      position: relative;
+    }
+    .clk-tick {
+      position: absolute;
+      inset: 6px;
+      pointer-events: none;
+    }
+    .clk-tick span {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2px;
+      height: 6px;
+      background: #475569;
+      border-radius: 1px;
+    }
+    .clk-tick.major span {
+      width: 2.5px;
+      height: 10px;
+      background: #cbd5e1;
+    }
+    .clk-hand {
+      position: absolute;
+      bottom: 50%;
+      left: 50%;
+      transform-origin: bottom center;
+      border-radius: 3px;
+    }
+    .clk-hand-hour { width: 4px; height: 36px; margin-left: -2px; background: #f8fafc; }
+    .clk-hand-min { width: 2.8px; height: 50px; margin-left: -1.4px; background: #cbd5e1; }
+    .clk-hand-sec {
+      width: 1.6px;
+      height: 57px;
+      margin-left: -0.8px;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+    .clk-center-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Flip Clock Cards */
+    .clk-flip-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .clk-flip-card {
+      width: 72px;
+      height: 80px;
+      background: linear-gradient(180deg, rgba(28, 31, 46, 0.88) 0%, rgba(20, 22, 34, 0.9) 49%, rgba(13, 15, 24, 0.94) 51%, rgba(22, 25, 38, 0.9) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #f8fafc;
+      position: relative;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+    }
+    .clk-flip-card::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1.5px;
+      background: rgba(0, 0, 0, 0.7);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .clk-flip-card.sec {
+      width: 50px;
+      height: 56px;
+      font-size: 23px;
+      color: var(--accent);
+      align-self: flex-end;
+    }
+    .clk-flip-sep {
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* Cosmic Neon Ring Clock */
+    .clk-ring-wrap {
+      position: relative;
+      width: 158px;
+      height: 158px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .clk-ring-svg {
+      position: absolute;
+      inset: 0;
+      transform: rotate(-90deg);
+    }
+    .clk-ring-time {
+      font-size: 32px;
+      font-weight: 700;
+      color: #f8fafc;
+      font-variant-numeric: tabular-nums;
+      z-index: 1;
+    }
+    .clk-ring-sec {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      z-index: 1;
+    }
+
+    /* Compact Minimal Clock */
+    .clk-minimal-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 22px;
+      background: rgba(18, 20, 30, 0.52);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      font-size: 16px;
+      color: #e2e8f0;
+    }
+    .clk-minimal-time {
+      font-weight: 700;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
     }
 
     /* Search Box */
@@ -1356,8 +1562,91 @@
     body.square-buttons .we-checkbox-box,
     body.square-buttons .changelog-card,
     body.square-buttons .changelog-badge-latest,
-    body.square-buttons .version-pill {
+    body.square-buttons .version-pill,
+    body.square-buttons .clk-digital-box,
+    body.square-buttons .clk-flip-card,
+    body.square-buttons .clk-minimal-pill {
       border-radius: 0 !important;
+    }
+
+    /* Light Theme Clock Adjustments */
+    body.theme-light .clk-digital-box {
+      background: rgba(255, 255, 255, 0.68);
+      border-color: rgba(15, 23, 42, 0.15);
+    }
+    body.theme-light .clk-digital-hm {
+      color: #0f172a;
+      text-shadow: 0 0 10px var(--accent-glow);
+    }
+    body.theme-light .clk-analog-dial {
+      background: radial-gradient(circle, #ffffff 0%, #f1f5f9 85%);
+      border-color: rgba(15, 23, 42, 0.25);
+    }
+    body.theme-light .clk-hand-hour { background: #0f172a; }
+    body.theme-light .clk-hand-min { background: #475569; }
+    body.theme-light .clk-tick.major span { background: #334155; }
+    body.theme-light .clk-flip-card {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 49%, #e2e8f0 51%, #f8fafc 100%);
+      color: #0f172a;
+      border-color: #cbd5e1;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+    }
+    body.theme-light .clk-ring-time { color: #0f172a; }
+    body.theme-light .clk-minimal-pill {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+    body.theme-light .clk-minimal-time { color: #0f172a; }
+
+    /* Global Disable Neon Glow on New Tab */
+    body.no-neon .clk-digital-box,
+    body.no-neon .clk-analog-dial,
+    body.no-neon .clk-hand-sec,
+    body.no-neon .search-box:focus-within,
+    body.no-neon .shortcut-item:hover .shortcut-icon-wrapper,
+    body.no-neon .changelog-card:hover,
+    body.no-neon .btn-customize-newtab:hover,
+    body.no-neon .neon-color-btn.active {
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+    }
+    body.no-neon .clk-digital-hm,
+    body.no-neon .clk-digital-sec,
+    body.no-neon .clk-ring-svg circle {
+      text-shadow: none !important;
+      filter: none !important;
+    }
+    body.no-neon .clk-digital-box,
+    body.no-neon .clk-analog-dial,
+    body.no-neon .search-box:focus-within,
+    body.no-neon .shortcut-item:hover .shortcut-icon-wrapper,
+    body.no-neon .changelog-card:hover,
+    body.no-neon .btn-customize-newtab:hover,
+    body.no-neon .changelog-badge-latest,
+    body.no-neon .version-pill,
+    body.no-neon .customize-section-badge {
+      border-color: rgba(255, 255, 255, 0.22) !important;
+    }
+    body.no-neon .changelog-badge-latest,
+    body.no-neon .version-pill,
+    body.no-neon .customize-section-badge {
+      background: rgba(255, 255, 255, 0.08) !important;
+      color: #e2e8f0 !important;
+      box-shadow: none !important;
+    }
+    body.no-neon .search-btn,
+    body.no-neon .btn-customize-action.primary,
+    body.no-neon .modal-btn-save {
+      background: #475569 !important;
+      box-shadow: none !important;
+    }
+    body.no-neon .shortcut-add-item .shortcut-icon-wrapper {
+      background: rgba(255, 255, 255, 0.05) !important;
+      border-color: rgba(255, 255, 255, 0.25) !important;
+      color: #cbd5e1 !important;
+    }
+    body.no-neon .shortcut-letter-fallback {
+      background: #334155 !important;
     }
   </style>
 </head>
@@ -1398,6 +1687,18 @@
           <span class="customize-section-badge" id="neon-current-badge">#a855f7</span>
         </div>
         <div class="customize-desc">Цвет неонового свечения во всём браузере: вкладки, кнопки, PiP-плеер и акценты</div>
+        <div class="we-control-row" style="margin: 8px 0 10px 0;">
+          <div class="we-control-label">
+            <span>Включить неоновую подсветку</span>
+          </div>
+          <label class="we-checkbox-wrap">
+            <input type="checkbox" id="newtab-neon-glow-toggle" class="we-checkbox" checked>
+            <span class="we-checkbox-box">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.5" class="we-check-icon"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </label>
+        </div>
+        <div id="newtab-neon-color-controls">
         <div class="neon-presets-grid" id="neon-presets-grid">
           <button type="button" class="neon-color-btn active" data-color="#a855f7" title="Фиолетовый киберпанк (по умолчанию)" style="--swatch: #a855f7;"></button>
           <button type="button" class="neon-color-btn" data-color="#00f0ff" title="Неоновый циан" style="--swatch: #00f0ff;"></button>
@@ -1415,6 +1716,29 @@
           </label>
           <input type="color" id="custom-neon-picker" value="#a855f7" class="custom-neon-picker-input">
           <input type="text" id="custom-neon-hex" value="#a855f7" maxlength="7" class="custom-neon-hex-input" placeholder="#hex">
+        </div>
+        </div>
+      </div>
+
+      <!-- Section: Clock Style -->
+      <div class="customize-section">
+        <div class="customize-section-header">
+          <span class="customize-section-title">🕒 Стиль часов</span>
+        </div>
+        <div class="customize-desc">Выберите вид часов на главном экране или полностью отключите их</div>
+        <div class="we-control-row" style="margin-top: 8px;">
+          <div class="we-control-label">
+            <span>Оформление</span>
+          </div>
+          <select id="newtab-clock-style-select" class="we-select" style="min-width: 175px;">
+            <option value="default">Стандартные</option>
+            <option value="digital">Электронные LED</option>
+            <option value="analog">Круглый циферблат</option>
+            <option value="flip">Перекидные (Flip)</option>
+            <option value="ring">Орбита (Кольцо)</option>
+            <option value="minimal">Компактная строка</option>
+            <option value="none">Отключены</option>
+          </select>
         </div>
       </div>
 
@@ -1574,7 +1898,7 @@
   </a>
 
   <div class="container">
-    <div class="clock-widget">
+    <div class="clock-widget" id="clock-widget">
       <div class="clock-time" id="clock-time">12:00</div>
       <div class="clock-date" id="clock-date">Понедельник, 1 января</div>
     </div>
@@ -2619,22 +2943,134 @@
   </div>
 
   <script>
-    const clockTimeEl = document.getElementById('clock-time');
-    const clockDateEl = document.getElementById('clock-date');
+    const clockWidgetEl = document.getElementById('clock-widget');
+    let currentClockStyle = localStorage.getItem('blackhole_clock_style') || 'default';
     let lastTimeStr = '';
     let lastDateStr = '';
 
-    function updateClock() {
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-      const dateStr = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
-      if (timeStr !== lastTimeStr && clockTimeEl) {
-        clockTimeEl.textContent = timeStr;
-        lastTimeStr = timeStr;
+    function padClock(n) { return String(n).padStart(2, '0'); }
+
+    function setClockStyle(style, save = false) {
+      currentClockStyle = style || 'default';
+      try { localStorage.setItem('blackhole_clock_style', currentClockStyle); } catch (e) {}
+      const sel = document.getElementById('newtab-clock-style-select');
+      if (sel && sel.value !== currentClockStyle) sel.value = currentClockStyle;
+      lastTimeStr = '';
+      lastDateStr = '';
+      updateClock();
+      if (save && window.electronAPI && window.electronAPI.updateSettings) {
+        window.electronAPI.updateSettings({ clockStyle: currentClockStyle });
       }
-      if (dateStr !== lastDateStr && clockDateEl) {
-        clockDateEl.textContent = dateStr;
-        lastDateStr = dateStr;
+    }
+
+    function updateClock() {
+      if (!clockWidgetEl) return;
+      if (currentClockStyle === 'none') {
+        clockWidgetEl.classList.add('clock-hidden');
+        return;
+      }
+      clockWidgetEl.classList.remove('clock-hidden');
+
+      const now = new Date();
+      const hh = padClock(now.getHours());
+      const mm = padClock(now.getMinutes());
+      const ss = padClock(now.getSeconds());
+      const dateStr = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+
+      if (currentClockStyle === 'default') {
+        const timeStr = `${hh}:${mm}`;
+        if (!document.getElementById('clock-time')) {
+          clockWidgetEl.innerHTML = `<div class="clock-time" id="clock-time">${timeStr}</div><div class="clock-date" id="clock-date">${dateStr}</div>`;
+          lastTimeStr = timeStr;
+          lastDateStr = dateStr;
+          return;
+        }
+        const tEl = document.getElementById('clock-time');
+        const dEl = document.getElementById('clock-date');
+        if (timeStr !== lastTimeStr && tEl) { tEl.textContent = timeStr; lastTimeStr = timeStr; }
+        if (dateStr !== lastDateStr && dEl) { dEl.textContent = dateStr; lastDateStr = dateStr; }
+        return;
+      }
+
+      if (currentClockStyle === 'digital') {
+        const dimClass = now.getSeconds() % 2 === 0 ? '' : 'dim';
+        clockWidgetEl.innerHTML = `
+          <div class="clk-digital-box">
+            <div class="clk-digital-row">
+              <span class="clk-digital-hm">${hh}<span class="clk-digital-colon ${dimClass}">:</span>${mm}</span>
+              <span class="clk-digital-sec">${ss}</span>
+            </div>
+            <div class="clock-date" style="margin-top:2px;">${dateStr}</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentClockStyle === 'analog') {
+        const secDeg = now.getSeconds() * 6;
+        const minDeg = now.getMinutes() * 6 + now.getSeconds() * 0.1;
+        const hourDeg = (now.getHours() % 12) * 30 + now.getMinutes() * 0.5;
+        let ticks = '';
+        for (let i = 0; i < 12; i++) {
+          const major = i % 3 === 0 ? 'major' : '';
+          ticks += `<div class="clk-tick ${major}" style="transform: rotate(${i * 30}deg);"><span></span></div>`;
+        }
+        clockWidgetEl.innerHTML = `
+          <div class="clk-analog-wrap">
+            <div class="clk-analog-dial">
+              ${ticks}
+              <div class="clk-hand clk-hand-hour" style="transform: rotate(${hourDeg}deg);"></div>
+              <div class="clk-hand clk-hand-min" style="transform: rotate(${minDeg}deg);"></div>
+              <div class="clk-hand clk-hand-sec" style="transform: rotate(${secDeg}deg);"></div>
+              <div class="clk-center-dot"></div>
+            </div>
+            <div class="clock-date" style="margin-top:0;">${dateStr}</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentClockStyle === 'flip') {
+        clockWidgetEl.innerHTML = `
+          <div class="clk-flip-row">
+            <div class="clk-flip-card">${hh}</div>
+            <div class="clk-flip-sep">:</div>
+            <div class="clk-flip-card">${mm}</div>
+            <div class="clk-flip-card sec">${ss}</div>
+          </div>
+          <div class="clock-date" style="margin-top:8px;">${dateStr}</div>
+        `;
+        return;
+      }
+
+      if (currentClockStyle === 'ring') {
+        const r = 70;
+        const circ = 2 * Math.PI * r;
+        const offset = circ * (1 - now.getSeconds() / 60);
+        clockWidgetEl.innerHTML = `
+          <div class="clk-ring-wrap">
+            <svg class="clk-ring-svg" width="158" height="158" viewBox="0 0 158 158">
+              <circle cx="79" cy="79" r="${r}" fill="rgba(12,14,22,0.48)" stroke="rgba(255,255,255,0.12)" stroke-width="5"/>
+              <circle cx="79" cy="79" r="${r}" fill="none" stroke="var(--accent, #a855f7)" stroke-width="5"
+                stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"
+                style="filter: drop-shadow(0 0 6px var(--accent-glow)); transition: stroke-dashoffset 0.3s linear;"/>
+            </svg>
+            <div class="clk-ring-time">${hh}:${mm}</div>
+            <div class="clk-ring-sec">${ss} сек</div>
+          </div>
+          <div class="clock-date" style="margin-top:6px;">${dateStr}</div>
+        `;
+        return;
+      }
+
+      if (currentClockStyle === 'minimal') {
+        clockWidgetEl.innerHTML = `
+          <div class="clk-minimal-pill">
+            <span class="clk-minimal-time">${hh}:${mm}</span>
+            <span style="color:#475569;">•</span>
+            <span style="text-transform:capitalize;">${dateStr}</span>
+          </div>
+        `;
       }
     }
     updateClock();
@@ -3137,15 +3573,40 @@
       };
     }
 
+    let isNeonGlowEnabled = localStorage.getItem('blackhole_neon_enabled') !== 'false';
+
+    function applyNeonGlowState(enabled, save = false) {
+      isNeonGlowEnabled = enabled !== false;
+      document.body.classList.toggle('no-neon', !isNeonGlowEnabled);
+      const neonColorControls = document.getElementById('newtab-neon-color-controls');
+      if (neonColorControls) {
+        neonColorControls.style.opacity = isNeonGlowEnabled ? '1' : '0.45';
+        neonColorControls.style.pointerEvents = isNeonGlowEnabled ? 'auto' : 'none';
+      }
+      const toggleEl = document.getElementById('newtab-neon-glow-toggle');
+      if (toggleEl) toggleEl.checked = isNeonGlowEnabled;
+      try { localStorage.setItem('blackhole_neon_enabled', String(isNeonGlowEnabled)); } catch (e) {}
+      applyNeon(currentConfig.neonColor, false);
+      if (save && window.electronAPI && window.electronAPI.updateSettings) {
+        window.electronAPI.updateSettings({ neonGlowEnabled: isNeonGlowEnabled });
+      }
+    }
+
     function applyNeon(hexColor, save = false) {
       if (!hexColor) return;
       currentConfig.neonColor = hexColor;
       const rgb = hexToRgb(hexColor);
       const root = document.documentElement;
 
-      root.style.setProperty('--accent', hexColor);
-      root.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
-      root.style.setProperty('--accent-glow-strong', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.7)`);
+      if (!isNeonGlowEnabled) {
+        root.style.setProperty('--accent', '#64748b');
+        root.style.setProperty('--accent-glow', 'transparent');
+        root.style.setProperty('--accent-glow-strong', 'transparent');
+      } else {
+        root.style.setProperty('--accent', hexColor);
+        root.style.setProperty('--accent-glow', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
+        root.style.setProperty('--accent-glow-strong', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.7)`);
+      }
 
       if (neonBadge) neonBadge.textContent = hexColor.toLowerCase();
       if (neonPicker) neonPicker.value = hexColor;
@@ -3451,6 +3912,20 @@
 
     const newtabTabSquareToggle = document.getElementById('newtab-tab-square-toggle');
     const newtabBtnSquareToggle = document.getElementById('newtab-button-square-toggle');
+    const newtabNeonGlowToggle = document.getElementById('newtab-neon-glow-toggle');
+    const newtabClockStyleSelect = document.getElementById('newtab-clock-style-select');
+
+    if (newtabNeonGlowToggle) {
+      newtabNeonGlowToggle.addEventListener('change', (e) => {
+        applyNeonGlowState(e.target.checked, true);
+      });
+    }
+
+    if (newtabClockStyleSelect) {
+      newtabClockStyleSelect.addEventListener('change', (e) => {
+        setClockStyle(e.target.value, true);
+      });
+    }
 
     if (newtabTabSquareToggle) {
       newtabTabSquareToggle.addEventListener('change', (e) => {
@@ -3471,14 +3946,18 @@
 
     // Load initial settings from Electron backend
     async function loadCustomizationSettings() {
+      applyNeonGlowState(isNeonGlowEnabled, false);
       applyNeon(currentConfig.neonColor, false);
       applyBackground(currentConfig, false);
+      setClockStyle(currentClockStyle, false);
 
       if (window.electronAPI && window.electronAPI.getSettings) {
         try {
           const s = await window.electronAPI.getSettings();
           if (s) {
+            if (s.neonGlowEnabled !== undefined) applyNeonGlowState(s.neonGlowEnabled !== false, false);
             if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);
+            if (s.clockStyle !== undefined) setClockStyle(s.clockStyle, false);
             if (newtabTabSquareToggle) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
             if (newtabBtnSquareToggle) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
             document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
@@ -3514,7 +3993,9 @@
     if (window.electronAPI && window.electronAPI.onSettingsChanged) {
       window.electronAPI.onSettingsChanged((s) => {
         if (!s) return;
+        if (s.neonGlowEnabled !== undefined) applyNeonGlowState(s.neonGlowEnabled !== false, false);
         if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);
+        if (s.clockStyle !== undefined) setClockStyle(s.clockStyle, false);
         if (newtabTabSquareToggle && s.tabSquareCorners !== undefined) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
         if (newtabBtnSquareToggle && s.buttonSquareCorners !== undefined) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
         document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));

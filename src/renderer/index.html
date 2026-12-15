@@ -557,6 +557,17 @@
 
               <div class="setting-item">
                 <div>
+                  <div class="setting-label">Неоновая подсветка во всём браузере</div>
+                  <div class="setting-desc">Включает или полностью отключает цветное неоновое свечение, рамки и акценты в интерфейсе</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-neon-glow-toggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="setting-item" id="setting-neon-color-row">
+                <div>
                   <div class="setting-label">Цвет неоновой подсветки</div>
                   <div class="setting-desc">Глобальный цвет неонового акцента: активные вкладки, кнопки, фокус и PiP-плеер</div>
                 </div>
@@ -573,6 +584,22 @@
                   </div>
                   <input type="color" id="settings-neon-color-picker" value="#a855f7" class="settings-neon-color-picker" title="Произвольный цвет">
                 </div>
+              </div>
+
+              <div class="setting-item">
+                <div>
+                  <div class="setting-label">Стиль часов на главной странице</div>
+                  <div class="setting-desc">Выберите оформление часов на новой вкладке или полностью отключите их</div>
+                </div>
+                <select id="setting-clock-style" class="form-select">
+                  <option value="default">🕒 Стандартные (Градиент)</option>
+                  <option value="digital">📟 Электронные LED</option>
+                  <option value="analog">🕰️ Круглый циферблат</option>
+                  <option value="flip">📆 Перекидные (Flip)</option>
+                  <option value="ring">🪐 Орбита (Кольцо)</option>
+                  <option value="minimal">➖ Компактная строка</option>
+                  <option value="none">🚫 Отключить (Скрыть)</option>
+                </select>
               </div>
 
               <div class="setting-item">

@@ -62,9 +62,17 @@ try {
 } catch (e) {}
 
 // Neon theme sync for tabs and floating PiP
-function applyTabNeonColor(hexColor) {
-  if (!hexColor || typeof hexColor !== 'string') return;
-  let c = hexColor.trim().replace('#', '');
+let currentTabNeonColor = '#a855f7';
+let currentTabNeonEnabled = true;
+
+function applyTabNeonColor(hexColor, glowEnabled = currentTabNeonEnabled) {
+  if (hexColor && typeof hexColor === 'string') {
+    currentTabNeonColor = hexColor;
+  }
+  currentTabNeonEnabled = glowEnabled !== false;
+
+  const targetHex = currentTabNeonColor || '#a855f7';
+  let c = targetHex.trim().replace('#', '');
   if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
   if (c.length !== 6) return;
   const num = parseInt(c, 16);
@@ -80,10 +88,17 @@ function applyTabNeonColor(hexColor) {
   const setVars = () => {
     const root = document.documentElement;
     if (root && root.style) {
-      root.style.setProperty('--pip-neon-color', hexColor);
-      root.style.setProperty('--pip-neon-hover', hoverHex);
-      root.style.setProperty('--pip-neon-glow', `rgba(${r}, ${g}, ${b}, 0.5)`);
-      root.style.setProperty('--pip-neon-glow-strong', `rgba(${r}, ${g}, ${b}, 0.8)`);
+      if (currentTabNeonEnabled) {
+        root.style.setProperty('--pip-neon-color', targetHex);
+        root.style.setProperty('--pip-neon-hover', hoverHex);
+        root.style.setProperty('--pip-neon-glow', `rgba(${r}, ${g}, ${b}, 0.5)`);
+        root.style.setProperty('--pip-neon-glow-strong', `rgba(${r}, ${g}, ${b}, 0.8)`);
+      } else {
+        root.style.setProperty('--pip-neon-color', 'rgba(255, 255, 255, 0.25)');
+        root.style.setProperty('--pip-neon-hover', 'rgba(255, 255, 255, 0.5)');
+        root.style.setProperty('--pip-neon-glow', 'transparent');
+        root.style.setProperty('--pip-neon-glow-strong', 'transparent');
+      }
     }
   };
   if (document.documentElement) {
@@ -96,17 +111,18 @@ function applyTabNeonColor(hexColor) {
 try {
   ipcRenderer.on('neon-theme-changed', (event, data) => {
     if (data && data.neonThemeColor) {
-      applyTabNeonColor(data.neonThemeColor);
+      applyTabNeonColor(data.neonThemeColor, currentTabNeonEnabled);
     }
   });
   ipcRenderer.on('settings-changed', (event, s) => {
-    if (s && s.neonThemeColor) {
-      applyTabNeonColor(s.neonThemeColor);
+    if (s) {
+      const enabled = s.neonGlowEnabled !== undefined ? (s.neonGlowEnabled !== false) : currentTabNeonEnabled;
+      applyTabNeonColor(s.neonThemeColor || currentTabNeonColor, enabled);
     }
   });
   ipcRenderer.invoke('settings-get').then(s => {
-    if (s && s.neonThemeColor) {
-      applyTabNeonColor(s.neonThemeColor);
+    if (s) {
+      applyTabNeonColor(s.neonThemeColor || currentTabNeonColor, s.neonGlowEnabled !== false);
     }
   }).catch(() => {});
 } catch (e) {}
