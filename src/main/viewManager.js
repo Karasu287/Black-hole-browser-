@@ -1434,11 +1434,11 @@ class ViewManager {
     // --- 1. Link Actions ---
     if (params.linkURL) {
       menu.append(new MenuItem({
-        label: '🔗 Открыть ссылку в новой вкладке',
+        label: 'Открыть ссылку в новой вкладке',
         click: () => this.createTab({ url: params.linkURL, active: true })
       }));
       menu.append(new MenuItem({
-        label: '🪟 Открыть ссылку в новом окне',
+        label: 'Открыть ссылку в новом окне',
         click: () => {
           if (global.createBrowserWindow) {
             global.createBrowserWindow({
@@ -1450,7 +1450,7 @@ class ViewManager {
         }
       }));
       menu.append(new MenuItem({
-        label: '🕶️ Открыть ссылку в окне инкогнито',
+        label: 'Открыть ссылку в окне инкогнито',
         click: () => {
           if (global.createIncognitoWindow) {
             global.createIncognitoWindow(params.linkURL);
@@ -1458,7 +1458,7 @@ class ViewManager {
         }
       }));
       menu.append(new MenuItem({
-        label: '📋 Копировать адрес ссылки',
+        label: 'Копировать адрес ссылки',
         click: () => clipboard.writeText(params.linkURL)
       }));
       menu.append(new MenuItem({ type: 'separator' }));
@@ -1472,58 +1472,58 @@ class ViewManager {
         ? ` (${tabMedia.naturalWidth} × ${tabMedia.naturalHeight})`
         : '';
       imgMenu.append(new MenuItem({
-        label: `🌟 Исходное качество (Оригинал)${resLabel}`,
+        label: `Исходное качество (Оригинал)${resLabel}`,
         click: () => this.downloadDirectMedia(wc, imageUrl, `${imageTitle}_original`)
       }));
 
       imgMenu.append(new MenuItem({ type: 'separator' }));
 
       imgMenu.append(new MenuItem({
-        label: '🖼️ В формате PNG (Без сжатия, кристальная четкость)',
+        label: 'В формате PNG (Без сжатия, кристальная четкость)',
         click: () => this.downloadConvertedImage(wc, imageUrl, 'png', 1, `${imageTitle}.png`)
       }));
 
       imgMenu.append(new MenuItem({
-        label: '🎨 В формате JPG (100% максимальное качество)',
+        label: 'В формате JPG (100% максимальное качество)',
         click: () => this.downloadConvertedImage(wc, imageUrl, 'jpeg', 1, `${imageTitle}.jpg`)
       }));
 
       imgMenu.append(new MenuItem({
-        label: '⚡ В формате WebP (Компактный размер)',
+        label: 'В формате WebP (Компактный размер)',
         click: () => this.downloadConvertedImage(wc, imageUrl, 'webp', 1, `${imageTitle}.webp`)
       }));
 
       imgMenu.append(new MenuItem({ type: 'separator' }));
 
       imgMenu.append(new MenuItem({
-        label: '🔍 2x Super-Resolution Увеличение (200%)',
+        label: '2x Super-Resolution Увеличение (200%)',
         click: () => this.downloadConvertedImage(wc, imageUrl, 'png', 2, `${imageTitle}_2x_upscale.png`)
       }));
 
       imgMenu.append(new MenuItem({
-        label: '🔍 4x Ultra HD Увеличение (400% / 4K)',
+        label: '4x Ultra HD Увеличение (400% / 4K)',
         click: () => this.downloadConvertedImage(wc, imageUrl, 'png', 4, `${imageTitle}_4k_upscale.png`)
       }));
 
       menu.append(new MenuItem({
-        label: '📥 Скачать изображение с выбором качества',
+        label: 'Скачать изображение с выбором качества',
         submenu: imgMenu
       }));
 
       menu.append(new MenuItem({
-        label: '📋 Копировать изображение',
+        label: 'Копировать изображение',
         click: () => {
           try { wc.copyImageAt(params.x, params.y); } catch (e) {}
         }
       }));
 
       menu.append(new MenuItem({
-        label: '🔗 Копировать адрес изображения',
+        label: 'Копировать адрес изображения',
         click: () => clipboard.writeText(imageUrl)
       }));
 
       menu.append(new MenuItem({
-        label: '🌐 Открыть изображение в новой вкладке',
+        label: 'Открыть изображение в новой вкладке',
         click: () => this.createTab({ url: imageUrl, active: true })
       }));
 
@@ -1535,51 +1535,51 @@ class ViewManager {
       const vidMenu = new Menu();
 
       vidMenu.append(new MenuItem({
-        label: '🎬 1080p Full HD (MP4, 1920×1080)',
+        label: '1080p Full HD (MP4, 1920×1080)',
         click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: '1080p', format: 'mp4' })
       }));
 
       vidMenu.append(new MenuItem({
-        label: '🎬 720p HD (MP4, 1280×720)',
+        label: '720p HD (MP4, 1280×720)',
         click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: '720p', format: 'mp4' })
       }));
 
       vidMenu.append(new MenuItem({
-        label: '🎬 480p SD (MP4, 854×480)',
+        label: '480p SD (MP4, 854×480)',
         click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: '480p', format: 'mp4' })
       }));
 
       vidMenu.append(new MenuItem({
-        label: '🎬 360p (MP4, компактный размер)',
+        label: '360p (MP4, компактный размер)',
         click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: '360p', format: 'mp4' })
       }));
 
       vidMenu.append(new MenuItem({ type: 'separator' }));
 
       vidMenu.append(new MenuItem({
-        label: '🎵 Только аудио MP3 (320 kbps)',
+        label: 'Только аудио MP3 (320 kbps)',
         click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: 'audio', format: 'mp3' })
       }));
 
       vidMenu.append(new MenuItem({
-        label: '🎵 Аудио M4A / AAC (Оригинал)',
+        label: 'Аудио M4A / AAC (Оригинал)',
         click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: 'audio', format: 'm4a' })
       }));
 
       vidMenu.append(new MenuItem({ type: 'separator' }));
 
       vidMenu.append(new MenuItem({
-        label: '🔗 Скопировать ссылку на видео',
+        label: 'Скопировать ссылку на видео',
         click: () => clipboard.writeText(videoUrl || (tab ? tab.url : ''))
       }));
 
       menu.append(new MenuItem({
-        label: '📥 Скачать видео с выбором качества',
+        label: 'Скачать видео с выбором качества',
         submenu: vidMenu
       }));
 
       menu.append(new MenuItem({
-        label: '📺 Картинка в картинке',
+        label: 'Картинка в картинке',
         accelerator: 'Alt+P',
         click: () => wc.send('toggle-pip')
       }));
@@ -1591,7 +1591,7 @@ class ViewManager {
     if (params.selectionText) {
       const query = params.selectionText.trim();
       menu.append(new MenuItem({
-        label: `🔍 Искать «${query.length > 25 ? query.substring(0, 22) + '...' : query}»`,
+        label: `Искать «${query.length > 25 ? query.substring(0, 22) + '...' : query}»`,
         click: () => {
           const engine = storage.getSettings().searchEngine || 'google';
           const searchUrls = {
@@ -1609,7 +1609,7 @@ class ViewManager {
         role: 'copy'
       }));
       menu.append(new MenuItem({
-        label: `🌐 Перевести «${query.length > 22 ? query.substring(0, 19) + '...' : query}»`,
+        label: `Перевести «${query.length > 22 ? query.substring(0, 19) + '...' : query}»`,
         click: () => {
           const targetLang = storage.getSettings().translateTargetLang || 'ru';
           wc.send('translate-selection-request', { text: query, targetLang });
@@ -1631,37 +1631,37 @@ class ViewManager {
       const pageMediaMenu = new Menu();
 
       pageMediaMenu.append(new MenuItem({
-        label: '🖼️ Скачать все изображения со страницы (.ZIP архив)',
+        label: 'Скачать все изображения со страницы (.ZIP архив)',
         click: () => this.downloadAllImagesZip(wc)
       }));
 
       if (tabMedia.hasVideo || (tab && tab.url && (tab.url.includes('youtube.com') || tab.url.includes('youtu.be')))) {
         const pageVidMenu = new Menu();
         pageVidMenu.append(new MenuItem({
-          label: '🎬 1080p Full HD (MP4)',
+          label: '1080p Full HD (MP4)',
           click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: '1080p', format: 'mp4' })
         }));
         pageVidMenu.append(new MenuItem({
-          label: '🎬 720p HD (MP4)',
+          label: '720p HD (MP4)',
           click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: '720p', format: 'mp4' })
         }));
         pageVidMenu.append(new MenuItem({
-          label: '🎬 480p SD (MP4)',
+          label: '480p SD (MP4)',
           click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: '480p', format: 'mp4' })
         }));
         pageVidMenu.append(new MenuItem({
-          label: '🎵 Только аудио MP3',
+          label: 'Только аудио MP3',
           click: () => this.downloadVideoWithQuality(wc, { tab, tabMedia, quality: 'audio', format: 'mp3' })
         }));
 
         pageMediaMenu.append(new MenuItem({
-          label: '🎬 Скачать видео со страницы',
+          label: 'Скачать видео со страницы',
           submenu: pageVidMenu
         }));
       }
 
       menu.append(new MenuItem({
-        label: '📥 Скачать медиа со страницы',
+        label: 'Скачать медиа со страницы',
         submenu: pageMediaMenu
       }));
 
@@ -1689,7 +1689,7 @@ class ViewManager {
     const currentUrl = (tab && tab.url) || '';
     if (/^https?:\/\//i.test(currentUrl)) {
       menu.append(new MenuItem({
-        label: '🌐 Перевести всю страницу',
+        label: 'Перевести всю страницу',
         click: () => {
           const targetLang = storage.getSettings().translateTargetLang || 'ru';
           wc.send('trigger-page-translate', { toggle: true, targetLang });
@@ -2640,19 +2640,19 @@ class ViewManager {
     const menu = new Menu();
 
     menu.append(new MenuItem({
-      label: group.isCollapsed ? '📂 Развернуть папку' : '📁 Свернуть папку',
+      label: group.isCollapsed ? 'Развернуть папку' : 'Свернуть папку',
       click: () => this.toggleGroupCollapse(groupId)
     }));
 
     menu.append(new MenuItem({
-      label: '➕ Новая вкладка в этой папке',
+      label: 'Новая вкладка в этой папке',
       click: () => {
         this.createTab({ url: 'eclipse://newtab', groupId, active: true });
       }
     }));
 
     menu.append(new MenuItem({
-      label: '🎨 Настроить имя и цвет...',
+      label: 'Настроить имя и цвет...',
       click: () => {
         if (this.mainWindow && !this.mainWindow.isDestroyed()) {
           this.mainWindow.webContents.send('prompt-edit-tab-group', { groupId });
@@ -2663,24 +2663,24 @@ class ViewManager {
     menu.append(new MenuItem({ type: 'separator' }));
 
     menu.append(new MenuItem({
-      label: '⬅️ Переместить папку влево',
+      label: 'Переместить папку влево',
       click: () => this.moveGroup(groupId, -1)
     }));
 
     menu.append(new MenuItem({
-      label: '➡️ Переместить папку вправо',
+      label: 'Переместить папку вправо',
       click: () => this.moveGroup(groupId, 1)
     }));
 
     menu.append(new MenuItem({ type: 'separator' }));
 
     menu.append(new MenuItem({
-      label: '🔓 Разгруппировать вкладки',
+      label: 'Разгруппировать вкладки',
       click: () => this.ungroup(groupId)
     }));
 
     menu.append(new MenuItem({
-      label: '❌ Закрыть всю папку с вкладками',
+      label: 'Закрыть всю папку с вкладками',
       click: () => this.closeGroup(groupId)
     }));
 
@@ -2714,7 +2714,7 @@ class ViewManager {
     // --- Tab Groups / Folders Submenu ---
     const groupSubmenu = new Menu();
     groupSubmenu.append(new MenuItem({
-      label: '➕ Новая папка с вкладками...',
+      label: 'Новая папка с вкладками...',
       click: () => {
         if (this.mainWindow && !this.mainWindow.isDestroyed()) {
           this.mainWindow.webContents.send('prompt-create-tab-group', { tabId });
@@ -2728,7 +2728,7 @@ class ViewManager {
       for (const g of allGroups) {
         if (g.id !== tab.groupId) {
           groupSubmenu.append(new MenuItem({
-            label: `📁 ${g.name}`,
+            label: `${g.name}`,
             click: () => this.addTabToGroup(tabId, g.id)
           }));
         }
@@ -2737,15 +2737,15 @@ class ViewManager {
 
     if (currentGroup) {
       menu.append(new MenuItem({
-        label: `📂 Извлечь из папки «${currentGroup.name}»`,
+        label: `Извлечь из папки «${currentGroup.name}»`,
         click: () => this.removeTabFromGroup(tabId)
       }));
       menu.append(new MenuItem({
-        label: '📁 Переместить в папку',
+        label: 'Переместить в папку',
         submenu: groupSubmenu
       }));
       menu.append(new MenuItem({
-        label: `🎨 Настроить папку «${currentGroup.name}»...`,
+        label: `Настроить папку «${currentGroup.name}»...`,
         click: () => {
           if (this.mainWindow && !this.mainWindow.isDestroyed()) {
             this.mainWindow.webContents.send('prompt-edit-tab-group', { groupId: currentGroup.id });
@@ -2753,12 +2753,12 @@ class ViewManager {
         }
       }));
       menu.append(new MenuItem({
-        label: `❌ Закрыть всю папку «${currentGroup.name}»`,
+        label: `Закрыть всю папку «${currentGroup.name}»`,
         click: () => this.closeGroup(currentGroup.id)
       }));
     } else {
       menu.append(new MenuItem({
-        label: '📁 Добавить вкладку в папку',
+        label: 'Добавить вкладку в папку',
         submenu: groupSubmenu
       }));
     }
@@ -2767,42 +2767,42 @@ class ViewManager {
 
     // 1. Pin / Unpin
     menu.append(new MenuItem({
-      label: isPinned ? '📍 Открепить вкладку' : '📌 Закрепить вкладку',
+      label: isPinned ? 'Открепить вкладку' : 'Закрепить вкладку',
       click: () => this.togglePin(tabId)
     }));
 
     // 2. Duplicate & Move to New Window
     menu.append(new MenuItem({
-      label: '📋 Дублировать вкладку',
+      label: 'Дублировать вкладку',
       click: () => this.duplicateTab(tabId)
     }));
 
     menu.append(new MenuItem({
-      label: '🪟 Открыть вкладку в отдельном окне',
+      label: 'Открыть вкладку в отдельном окне',
       click: () => this.moveTabToNewWindow(tabId)
     }));
 
     menu.append(new MenuItem({
-      label: '🪟 Открыть копию в новом окне',
+      label: 'Открыть копию в новом окне',
       click: () => this.openTabInNewWindow(tabId)
     }));
 
     // Move Tab Left / Right
     menu.append(new MenuItem({
-      label: '⬅️ Переместить вкладку влево',
+      label: 'Переместить вкладку влево',
       enabled: hasTabsToLeft,
       click: () => this.moveTab(tabId, -1)
     }));
 
     menu.append(new MenuItem({
-      label: '➡️ Переместить вкладку вправо',
+      label: 'Переместить вкладку вправо',
       enabled: hasTabsToRight,
       click: () => this.moveTab(tabId, 1)
     }));
 
     // 3. Reload
     menu.append(new MenuItem({
-      label: '🔄 Перезагрузить',
+      label: 'Перезагрузить',
       click: () => {
         if (tab.view) {
           tab.view.webContents.reload();
@@ -2814,13 +2814,13 @@ class ViewManager {
 
     // 4. Mute / Unmute
     menu.append(new MenuItem({
-      label: isMuted ? '🔊 Включить звук на вкладке' : '🔇 Отключить звук на вкладке',
+      label: isMuted ? 'Включить звук на вкладке' : 'Отключить звук на вкладке',
       click: () => this.toggleMute(tabId)
     }));
 
     // 5. Picture-in-Picture
     menu.append(new MenuItem({
-      label: '📺 Картинка в картинке',
+      label: 'Картинка в картинке',
       accelerator: 'Alt+P',
       click: () => this.togglePictureInPicture(tabId)
     }));
@@ -2828,15 +2828,15 @@ class ViewManager {
     // 6. Split Screen (Open Side-by-Side)
     menu.append(new MenuItem({
       label: (this.isSplitScreen && this.splitTabId === tabId) 
-        ? '🪟 Закрыть разделение экрана' 
-        : '🪟 Открыть рядом (Разделить экран)',
+        ? 'Закрыть разделение экрана' 
+        : 'Открыть рядом (Разделить экран)',
       accelerator: 'Alt+S',
       click: () => this.toggleSplitScreen(tabId)
     }));
 
     // 7. Vertical Tabs
     menu.append(new MenuItem({
-      label: this.isVerticalTabs ? '🗂️ Переключить на горизонтальные вкладки' : '🗂️ Включить вертикальные вкладки',
+      label: this.isVerticalTabs ? 'Переключить на горизонтальные вкладки' : 'Включить вертикальные вкладки',
       accelerator: 'Ctrl+Shift+V',
       click: () => this.toggleVerticalTabs()
     }));
@@ -2845,7 +2845,7 @@ class ViewManager {
 
     // 5. Unload / Hibernate
     menu.append(new MenuItem({
-      label: isSleeping ? '⚡ Разбудить вкладку' : '💤 Выгрузить вкладку (освободить память)',
+      label: isSleeping ? 'Разбудить вкладку' : 'Выгрузить вкладку (освободить память)',
       click: () => {
         if (isSleeping) {
           this.wakeTab(tabId);
@@ -2859,21 +2859,21 @@ class ViewManager {
 
     // 6. Close tabs to right
     menu.append(new MenuItem({
-      label: '➡️ Закрыть вкладки справа',
+      label: 'Закрыть вкладки справа',
       enabled: hasTabsToRight,
       click: () => this.closeTabsToRight(tabId)
     }));
 
     // 7. Close tabs to left
     menu.append(new MenuItem({
-      label: '⬅️ Закрыть вкладки слева',
+      label: 'Закрыть вкладки слева',
       enabled: hasTabsToLeft,
       click: () => this.closeTabsToLeft(tabId)
     }));
 
     // 8. Close other tabs
     menu.append(new MenuItem({
-      label: '🗂️ Закрыть другие вкладки',
+      label: 'Закрыть другие вкладки',
       enabled: hasOtherTabs,
       click: () => this.closeOtherTabs(tabId)
     }));
@@ -2882,14 +2882,14 @@ class ViewManager {
 
     // 9. Close this tab
     menu.append(new MenuItem({
-      label: '❌ Закрыть вкладку',
+      label: 'Закрыть вкладку',
       accelerator: 'CmdOrCtrl+W',
       click: () => this.closeTab(tabId)
     }));
 
     // 10. Reopen closed tab
     menu.append(new MenuItem({
-      label: '↩️ Вернуть закрытую вкладку',
+      label: 'Вернуть закрытую вкладку',
       accelerator: 'CmdOrCtrl+Shift+T',
       enabled: this.recentlyClosedTabs.length > 0,
       click: () => this.restoreLastClosedTab()
