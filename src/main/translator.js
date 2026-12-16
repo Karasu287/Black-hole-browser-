@@ -1,5 +1,49 @@
 const https = require('https');
 const { URL } = require('url');
+const { spawn } = require('child_process');
+
+const WINRT_TTS_PS_SCRIPT = `
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1' })[0]
+$null = [Windows.Media.SpeechSynthesis.SpeechSynthesizer,Windows.Media.SpeechSynthesis,ContentType=WindowsRuntime]
+$s = New-Object Windows.Media.SpeechSynthesis.SpeechSynthesizer
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  if ($null -eq $line -or $line -eq 'EXIT') { break }
+  try {
+    $job = $line | ConvertFrom-Json
+    $lang = [string]$job.lang
+    $gender = [string]$job.gender
+    $rate = [double]$job.rate
+    if ($rate -lt 0.75) { $rate = 0.75 }
+    if ($rate -gt 1.45) { $rate = 1.45 }
+    $voices = [Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices
+    $v = $voices | Where-Object { $_.Language.StartsWith($lang, [StringComparison]::OrdinalIgnoreCase) -and $_.Gender.ToString() -eq $gender } | Select-Object -First 1
+    if (-not $v) {
+      [Console]::WriteLine('{"error":"no_voice"}')
+      continue
+    }
+    $s.Voice = $v
+    $s.Options.SpeakingRate = $rate
+    $op = $s.SynthesizeTextToStreamAsync([string]$job.text)
+    $st = $asTask.MakeGenericMethod([Windows.Media.SpeechSynthesis.SpeechSynthesisStream]).Invoke($null, @($op)).GetAwaiter().GetResult()
+    $len = [int]$st.Size
+    $dr = New-Object Windows.Storage.Streams.DataReader($st.GetInputStreamAt(0))
+    $lOp = $dr.LoadAsync($len)
+    $null = $asTask.MakeGenericMethod([uint32]).Invoke($null, @($lOp)).GetAwaiter().GetResult()
+    $bytes = New-Object byte[] $len
+    $dr.ReadBytes($bytes)
+    $dr.Dispose()
+    $st.Dispose()
+    $b64 = [Convert]::ToBase64String($bytes)
+    [Console]::WriteLine(('{"voice":"' + $v.DisplayName + '","gender":"' + $v.Gender.ToString() + '","b64":"' + $b64 + '"}'))
+  } catch {
+    [Console]::WriteLine('{"error":"synth_failed"}')
+  }
+}
+`;
 
 function getRuntimeFetch() {
   try {
@@ -114,6 +158,89 @@ async function callGtxTranslate(text, targetLang = 'ru', sourceLang = 'auto') {
 }
 
 class TranslatorService {
+  constructor() {
+    this._winRtProc = null;
+    this._winRtBuf = '';
+    this._winRtQueue = [];
+  }
+
+  _ensureWinRtWorker() {
+    if (process.platform !== 'win32') return null;
+    if (this._winRtProc && !this._winRtProc.killed && this._winRtProc.exitCode === null) {
+      return this._winRtProc;
+    }
+    const ps = spawn('powershell', ['-NoProfile', '-NonInteractive', '-Command', WINRT_TTS_PS_SCRIPT], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true
+    });
+    this._winRtBuf = '';
+    ps.stdout.on('data', (chunk) => {
+      this._winRtBuf += chunk.toString('utf8');
+      let nl;
+      while ((nl = this._winRtBuf.indexOf('\n')) !== -1) {
+        const line = this._winRtBuf.slice(0, nl).trim();
+        this._winRtBuf = this._winRtBuf.slice(nl + 1);
+        if (!line) continue;
+        const job = this._winRtQueue.shift();
+        if (job) {
+          clearTimeout(job.timer);
+          try {
+            job.resolve(JSON.parse(line));
+          } catch (e) {
+            job.resolve({ error: 'parse_error' });
+          }
+        }
+      }
+    });
+    ps.on('exit', () => {
+      while (this._winRtQueue.length > 0) {
+        const job = this._winRtQueue.shift();
+        clearTimeout(job.timer);
+        job.resolve({ error: 'worker_exited' });
+      }
+      if (this._winRtProc === ps) this._winRtProc = null;
+    });
+    ps.on('error', () => {});
+    this._winRtProc = ps;
+    return ps;
+  }
+
+  synthesizeWinRtTts(text, lang = 'ru', gender = 'Male', rate = 1.0) {
+    return new Promise((resolve) => {
+      const ps = this._ensureWinRtWorker();
+      if (!ps) return resolve({ error: 'unsupported' });
+
+      const cleanLang = String(lang || 'ru').split('-')[0].toLowerCase();
+      const job = {
+        resolve,
+        timer: setTimeout(() => {
+          const idx = this._winRtQueue.indexOf(job);
+          if (idx >= 0) this._winRtQueue.splice(idx, 1);
+          resolve({ error: 'timeout' });
+        }, 8000)
+      };
+      this._winRtQueue.push(job);
+      try {
+        ps.stdin.write(JSON.stringify({ text: String(text || ''), lang: cleanLang, gender, rate: Number(rate) || 1.0 }) + '\n');
+      } catch (e) {
+        clearTimeout(job.timer);
+        const idx = this._winRtQueue.indexOf(job);
+        if (idx >= 0) this._winRtQueue.splice(idx, 1);
+        resolve({ error: 'write_failed' });
+      }
+    });
+  }
+
+  dispose() {
+    try {
+      if (this._winRtProc && !this._winRtProc.killed) {
+        this._winRtProc.stdin.write('EXIT\n');
+        this._winRtProc.kill();
+      }
+    } catch (e) {}
+    this._winRtProc = null;
+  }
+
   getSupportedLanguages() {
     return SUPPORTED_LANGUAGES;
   }
@@ -231,10 +358,125 @@ class TranslatorService {
     return { translations, detectedLang, targetLang };
   }
 
-  async fetchTtsAudio(text, lang = 'ru') {
+  trimWavSilence(wavBuf) {
+  try {
+    if (!Buffer.isBuffer(wavBuf) || wavBuf.length < 44) return wavBuf;
+    if (wavBuf.subarray(0, 4).toString('ascii') !== 'RIFF' || wavBuf.subarray(8, 12).toString('ascii') !== 'WAVE') {
+      return wavBuf;
+    }
+
+    let pos = 12;
+    let sampleRate = 16000;
+    let numChannels = 1;
+    let bitsPerSample = 16;
+    let dataOff = -1;
+    let dataLen = 0;
+
+    while (pos + 8 <= wavBuf.length) {
+      const id = wavBuf.subarray(pos, pos + 4).toString('ascii');
+      const sz = wavBuf.readUInt32LE(pos + 4);
+      if (id === 'fmt ' && pos + 24 <= wavBuf.length) {
+        const audioFormat = wavBuf.readUInt16LE(pos + 8);
+        if (audioFormat !== 1) return wavBuf;
+        numChannels = wavBuf.readUInt16LE(pos + 10) || 1;
+        sampleRate = wavBuf.readUInt32LE(pos + 12) || 16000;
+        bitsPerSample = wavBuf.readUInt16LE(pos + 22) || 16;
+      } else if (id === 'data') {
+        dataOff = pos + 8;
+        dataLen = Math.min(sz, wavBuf.length - dataOff);
+        break;
+      }
+      pos += 8 + sz + (sz % 2);
+    }
+
+    if (dataOff < 0 || bitsPerSample !== 16) return wavBuf;
+    const blockAlign = numChannels * 2;
+    const totalFrames = Math.floor(dataLen / blockAlign);
+    if (totalFrames <= 0) return wavBuf;
+
+    let firstLoud = -1;
+    let lastLoud = -1;
+    const thresh = Math.round(32768 * 0.012);
+    for (let f = 0; f < totalFrames; f++) {
+      let peak = 0;
+      const frameByte = dataOff + f * blockAlign;
+      for (let ch = 0; ch < numChannels; ch++) {
+        const v = Math.abs(wavBuf.readInt16LE(frameByte + ch * 2));
+        if (v > peak) peak = v;
+      }
+      if (peak > thresh) {
+        if (firstLoud === -1) firstLoud = f;
+        lastLoud = f;
+      }
+    }
+
+    if (firstLoud === -1 || lastLoud <= firstLoud) return wavBuf;
+    const leadFrames = Math.round(sampleRate * 0.015);
+    const trailFrames = Math.round(sampleRate * 0.045);
+    const startFrame = Math.max(0, firstLoud - leadFrames);
+    const endFrame = Math.min(totalFrames, lastLoud + trailFrames);
+
+    const headerBuf = Buffer.from(wavBuf.subarray(0, dataOff));
+    const pcmSlice = Buffer.from(wavBuf.subarray(dataOff + startFrame * blockAlign, dataOff + endFrame * blockAlign));
+
+    // Soft 10ms fade-in/out to prevent clicks at boundaries
+    const fadeFrames = Math.min(Math.round(sampleRate * 0.010), Math.floor((endFrame - startFrame) / 4));
+    const outFrames = endFrame - startFrame;
+    for (let f = 0; f < fadeFrames; f++) {
+      const gainIn = f / fadeFrames;
+      const gainOut = f / fadeFrames;
+      for (let ch = 0; ch < numChannels; ch++) {
+        const offIn = f * blockAlign + ch * 2;
+        pcmSlice.writeInt16LE(Math.round(pcmSlice.readInt16LE(offIn) * gainIn), offIn);
+        const offOut = (outFrames - 1 - f) * blockAlign + ch * 2;
+        pcmSlice.writeInt16LE(Math.round(pcmSlice.readInt16LE(offOut) * gainOut), offOut);
+      }
+    }
+
+    headerBuf.writeUInt32LE(headerBuf.length + pcmSlice.length - 8, 4);
+    headerBuf.writeUInt32LE(pcmSlice.length, dataOff - 4);
+    return Buffer.concat([headerBuf, pcmSlice]);
+  } catch (e) {
+    return wavBuf;
+  }
+}
+
+  async fetchTtsAudio(text, lang = 'ru', options = {}) {
     const clean = String(text || '').trim();
     if (!clean) {
       throw new Error('Empty text for TTS');
+    }
+
+    const voiceProfile = (options && options.voiceProfile) || 'adaptive';
+    const speakerGender = (options && options.speakerGender) || null;
+    const desiredRate = Math.min(1.4, Math.max(0.85, Number(options && options.rate) || 1.0));
+    const isBaritone = (voiceProfile === 'male_baritone');
+
+    let preferWinRtGender = null;
+    if (voiceProfile === 'male' || isBaritone) {
+      preferWinRtGender = 'Male';
+    } else if (voiceProfile === 'female_system') {
+      preferWinRtGender = 'Female';
+    } else if (voiceProfile === 'adaptive' && speakerGender === 'Male') {
+      preferWinRtGender = 'Male';
+    }
+
+    if (preferWinRtGender) {
+      try {
+        const winRate = isBaritone ? Math.min(1.45, desiredRate * 1.15) : desiredRate;
+        const winRes = await this.synthesizeWinRtTts(clean, lang, preferWinRtGender, winRate);
+        if (winRes && winRes.b64) {
+          const trimmedWav = this.trimWavSilence(Buffer.from(winRes.b64, 'base64'));
+          return {
+            success: true,
+            dataUrl: `data:audio/wav;base64,${trimmedWav.toString('base64')}`,
+            engine: 'winrt',
+            voice: isBaritone ? 'Мужской (Dmitry)' : (winRes.voice || preferWinRtGender),
+            gender: winRes.gender || preferWinRtGender,
+            pitchScale: isBaritone ? 0.87 : 1.0
+          };
+        }
+      } catch (e) {}
     }
 
     // Split text into <=180 char chunks for Google TTS endpoint limit
@@ -256,7 +498,11 @@ class TranslatorService {
     const merged = Buffer.concat(mp3Buffers);
     return {
       success: true,
-      dataUrl: `data:audio/mpeg;base64,${merged.toString('base64')}`
+      dataUrl: `data:audio/mpeg;base64,${merged.toString('base64')}`,
+      engine: 'google',
+      voice: 'Женский (Elena)',
+      gender: 'Female',
+      pitchScale: 1.0
     };
   }
 

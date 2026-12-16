@@ -40,6 +40,8 @@ class StorageManager {
       clockPosY: 18,
       neonGlowEnabled: true,
       translateTargetLang: 'ru',
+      videoTranslateVoice: 'adaptive',
+      videoTranslateSpeedMode: 'gentle',
       pipProEnabled: true,
       pipAutoTabSwitch: true,
       pipFloatingButtonEnabled: true,

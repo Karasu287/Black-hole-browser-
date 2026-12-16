@@ -1,16 +1,15 @@
 {
-  "version": "1.16.0",
-  "releaseDate": "2026-12-15",
-  "title": "Black Hole Browser v1.16.0 (Flowseal Zapret 2.0, VPN Compatibility & Deep UI Customization)",
+  "version": "1.16.1",
+  "releaseDate": "2026-12-16",
+  "title": "Black Hole Browser v1.16.1 (Built-in Translator, Seamless Video Voiceover & Voice Profiles)",
   "changelog": [
-    "🛡️ Встроенный Flowseal Zapret v2.0.0 (winws2.exe): обновление ядра обхода блокировок, поддержка профилей GooglevideoWS/Domain TLS/QUIC и динамических списков для ByeDPI",
-    "🔌 Полная совместимость с VPN и установленным Zapret: авто-пауза встроенного обхода при активном VPN или системном Zapret, сохранение системного прокси",
-    "🔄 Проверка версии и автообновление Zapret с GitHub: управление и фоновое обновление Flowseal/zapret-discord-youtube во вкладке «Обновления» без перезапуска",
-    "🕒 Кастомизация часов на новой вкладке: 7 стилей (LED, аналоговый циферблат, Flip, Орбита, минимализм, отключение), масштаб 50–180% и выбор/перетаскивание позиции",
-    "✨ Отключение неона и прямые углы: глобальный переключатель неоновой подсветки во всём браузере и настройки прямоугольных вкладок, кнопок и омнибокса",
-    "🎬 YouTube и AdBlocker: восстановлены субтитры на YouTube, убрана реклама на Myinstants, исправлены громкость от скролла, стрелки плеера и белые экраны OAuth (Spotify/Expo)"
+    "Встроенный переводчик текста и страниц: перевод выделенного фрагмента по ПКМ с озвучкой и быстрый перевод всей страницы кнопкой в омнибоксе (вкл/выкл)",
+    "Перевод видео с озвучкой в плеере (YouTube, Twitch, VK, Rutube и др.): компактная капсула [文/A | ▾] справа от кнопки PiP, появляется при наведении на верхнюю треть видео",
+    "Бесшовная озвучка без пауз и эффекта «бурундука»: обрезка тишины на стыках фраз, сцепление непрерывной речи по аудиопотоку и сохранение тона (preservesPitch)",
+    "Выбор голосов и темпа (в плеере и Настройках): Адаптивный (диалоги), Мужской (Pavel), Мужской (Dmitry), Женский (Elena), Женский (Irina) и режимы скорости 1.0x / Плавный / Быстрый",
+    "Исправление субтитров YouTube (exp=xpe / pot): получение полных дорожек через InnerTube без ошибки Unexpected end of JSON input"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.0/Black_Hole_Browser_Setup_v1.16.0.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.0",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.1/Black_Hole_Browser_Setup_v1.16.1.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.1",
   "mandatory": false
 }

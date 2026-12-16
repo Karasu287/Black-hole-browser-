@@ -660,11 +660,22 @@ function setupIpcHandlers(mainWindow) {
     return await translator.translateBatch(texts, tl, sourceLang || 'auto');
   });
 
+  if (app && typeof app.once === 'function') {
+    app.once('will-quit', () => {
+      try { translator.dispose(); } catch (e) {}
+    });
+  }
+
   ipcMain.handle('translate-tts', async (_event, payload = {}) => {
-    const { text, lang } = payload;
+    const { text, lang, voiceProfile, speakerGender, rate } = payload;
     const settings = storage.getSettings();
     const tl = lang || settings.translateTargetLang || 'ru';
-    return await translator.fetchTtsAudio(text, tl);
+    const vp = voiceProfile || settings.videoTranslateVoice || 'adaptive';
+    return await translator.fetchTtsAudio(text, tl, {
+      voiceProfile: vp,
+      speakerGender: speakerGender || null,
+      rate: rate || 1.0
+    });
   });
 
   ipcMain.handle('translate-fetch-timedtext', async (_event, payload = {}) => {

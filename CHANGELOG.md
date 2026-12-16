@@ -2,6 +2,34 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.1] — 2026-12-16
+
+### 🇬🇧 English: Built-in Selection/Page Translator, Seamless Video Voiceover & Voice Profiles
+- **Built-in Selection & Full-Page Translator**:
+  - Right-click context menu **«Перевести «...»»** opens a clean dark popup with instant translation, reverse translation, audio TTS playback, and one-click copy.
+  - Added an omnibox page translator toggle button (`#btn-translate-page`) and context menu item **«Перевести всю страницу»** with live progress bar and instant original text restore.
+- **Seamless Video Voiceover Translator (YouTube & Universal HTML5 Players)**:
+  - Added a split capsule `[ 文/A | ▾ ]` to the right of the PiP pill (strictly revealed on top-area hover, with non-overlapping notification placement).
+  - Fixed YouTube `Unexpected end of JSON input` on `exp=xpe` caption tracks via Main Process InnerTube extraction (`ANDROID` / `MWEB`) with passive `/api/timedtext` XHR capture and live DOM caption fallbacks.
+  - Replaced pitch-warping Web Audio resampling with WSOLA `HTMLAudioElement` (`preservesPitch = true`), damped speed adaptation (`fixed` `1.0x`, `gentle` up to `1.22x`, `fast` up to `1.38x`), automatic WinRT/MP3 silence trimming, audio-activity continuity monitoring, and seamless cue chaining without jagged pauses.
+- **Voice Profiles & Quick Player Selector**:
+  - Added **5 voice profiles** in **Settings → Переводчик и озвучка видео** and directly inside the player's `[ 文/A | ▾ ]` menu: `Адаптивный (диалоги)`, `Мужской (Pavel)`, `Мужской (Dmitry)`, `Женский (Elena)`, and `Женский (Irina)`, backed by persistent Windows WinRT (`Pavel` / `Irina`) and Google TTS.
+
+---
+
+### 🇷🇺 Русский: Встроенный переводчик текста и страниц, плавная озвучка видео и выбор голосов
+- **Встроенный переводчик выделенного текста и целых страниц**:
+  - Пункт ПКМ **«Перевести «...»»** открывает аккуратное всплывающее окно с переводом, прослушиванием озвучки, сменой направления и копированием результата.
+  - Кнопка перевода в омнибоксе и пункт ПКМ **«Перевести всю страницу»** переводят DOM страницы пакетно и возвращают оригинал в один клик.
+- **Перевод видео с озвучкой (YouTube и универсальные HTML5-плееры)**:
+  - Справа от кнопки «Картинка в картинке» добавлена компактная капсула `[ 文/A | ▾ ]` с появлением только при наведении на верхнюю зону плеера и сдвинутыми ниже тостами без перекрытия кнопок.
+  - Исправлена ошибка `Unexpected end of JSON input` на YouTube (`exp=xpe` / `pot=`): субтитры забираются через `ANDROID` / `MWEB` InnerTube в основном процессе с резервным перехватом `/api/timedtext` и потоковым режимом DOM.
+  - Устранён «бурундучий» эффект и рваные паузы: переход на `HTMLAudioElement` с `preservesPitch = true`, мягкая адаптация темпа (`1.0x` / `Плавный` до `1.22x` / `Быстрый` до `1.38x`), автоматическая обрезка тишины на краях фраз (`trimWavSilence` и `measureTtsSpeechBounds`), учёт аудиопотока ролика и бесшовная склейка непрерывной речи.
+- **Варианты голосов и быстрое меню в плеере**:
+  - В Настройках и прямо в выпадающем меню кнопки перевода доступны голоса: `Адаптивный (диалоги)`, `Мужской (Pavel)`, `Мужской (Dmitry)`, `Женский (Elena)` и `Женский (Irina)`, а также выбор темпа речи без смайликов.
+
+---
+
 ## [v1.16.0] — 2026-12-15
 
 ### 🇬🇧 English: Flowseal Zapret v2.0.0, VPN & System Zapret Compatibility, GitHub Auto-Updater & Deep UI Customization

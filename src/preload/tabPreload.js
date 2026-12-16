@@ -1549,6 +1549,26 @@ function initPictureInPictureEngine() {
       let pipHideTimer = null;
 
       let _bhCaptionWasOnBeforeTranslate = null;
+      let _bhVoiceProfile = 'adaptive';
+      let _bhSpeedMode = 'gentle';
+
+      function _bhSyncVoicePopoverUI() {
+        const pop = document.getElementById('yt-vtr-voice-popover');
+        if (!pop) return;
+        const vItems = pop.querySelectorAll('[data-vtr-voice]');
+        for (let i = 0; i < vItems.length; i++) {
+          const item = vItems[i];
+          const isSel = item.getAttribute('data-vtr-voice') === _bhVoiceProfile;
+          item.classList.toggle('selected', isSel);
+          const mark = item.querySelector('.vtr-check');
+          if (mark) mark.textContent = isSel ? '\u2713' : '';
+        }
+        const sItems = pop.querySelectorAll('[data-vtr-speed]');
+        for (let i = 0; i < sItems.length; i++) {
+          const sp = sItems[i];
+          sp.classList.toggle('selected', sp.getAttribute('data-vtr-speed') === _bhSpeedMode);
+        }
+      }
 
       function updateTranslateBtnState(btn, state, customText) {
         if (!btn) return;
@@ -1567,6 +1587,12 @@ function initPictureInPictureEngine() {
 
       window.addEventListener('message', (ev) => {
         if (!ev || !ev.data || ev.data.source !== 'bh-vtr-preload') return;
+        if (ev.data.action === 'sync-voice-settings') {
+          if (ev.data.voiceProfile) _bhVoiceProfile = ev.data.voiceProfile;
+          if (ev.data.speedMode) _bhSpeedMode = ev.data.speedMode;
+          _bhSyncVoicePopoverUI();
+          return;
+        }
         if (ev.data.action === 'ensure-yt-captions') {
           try {
             const vid = ev.data.videoId || _bhGetVideoIdFromUrl(window.location.href);
@@ -1645,7 +1671,7 @@ function initPictureInPictureEngine() {
         if (pipHideTimer) clearTimeout(pipHideTimer);
         if (delay > 0) {
           pipHideTimer = setTimeout(() => {
-            if (!bar.matches(':hover')) {
+            if (!bar.matches(':hover') && !bar.classList.contains('menu-open')) {
               bar.classList.remove('visible');
             }
           }, delay);
@@ -1654,7 +1680,7 @@ function initPictureInPictureEngine() {
 
       function hideYouTubePipBtnNow() {
         const bar = document.getElementById('yt-floating-top-actions');
-        if (bar && !bar.matches(':hover')) {
+        if (bar && !bar.matches(':hover') && !bar.classList.contains('menu-open')) {
           if (pipHideTimer) clearTimeout(pipHideTimer);
           bar.classList.remove('visible');
         }
@@ -1702,7 +1728,7 @@ function initPictureInPictureEngine() {
             '  pointer-events: none !important;',
             '  transition: opacity 0.25s ease, transform 0.25s ease !important;',
             '}',
-            '#yt-floating-top-actions.visible, #yt-floating-top-actions:hover {',
+            '#yt-floating-top-actions.visible, #yt-floating-top-actions:hover, #yt-floating-top-actions.menu-open {',
             '  opacity: 1 !important;',
             '  pointer-events: auto !important;',
             '  transform: translateX(-50%) translateY(0) !important;',
@@ -1734,22 +1760,48 @@ function initPictureInPictureEngine() {
             '  border-color: var(--pip-neon-hover, #c084fc) !important;',
             '  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.95), 0 0 24px var(--pip-neon-glow-strong, rgba(168, 85, 247, 0.8)) !important;',
             '}',
-            '#yt-floating-pip-button:active, #yt-floating-translate-button:active {',
+            '#yt-floating-pip-button:active {',
             '  transform: scale(0.97) !important;',
             '}',
             '#yt-floating-translate-button {',
-            '  width: 34px !important;',
             '  height: 34px !important;',
             '  padding: 0 !important;',
-            '  border-radius: 50% !important;',
-            '  justify-content: center !important;',
+            '  border-radius: 24px !important;',
             '  gap: 0 !important;',
+            '  overflow: hidden !important;',
             '  flex-shrink: 0 !important;',
+            '}',
+            '.yt-vtr-main {',
+            '  display: inline-flex !important;',
+            '  align-items: center !important;',
+            '  justify-content: center !important;',
+            '  width: 34px !important;',
+            '  height: 100% !important;',
+            '  cursor: pointer !important;',
+            '}',
+            '.yt-vtr-main:hover {',
+            '  background: rgba(168, 85, 247, 0.16) !important;',
+            '}',
+            '.yt-vtr-arrow {',
+            '  display: inline-flex !important;',
+            '  align-items: center !important;',
+            '  justify-content: center !important;',
+            '  width: 24px !important;',
+            '  height: 100% !important;',
+            '  border-left: 1px solid rgba(168, 85, 247, 0.35) !important;',
+            '  cursor: pointer !important;',
+            '  transition: background 0.14s ease !important;',
+            '}',
+            '.yt-vtr-arrow:hover {',
+            '  background: rgba(168, 85, 247, 0.24) !important;',
             '}',
             '#yt-floating-translate-button.vtr-active {',
             '  border-color: #10b981 !important;',
             '  background: rgba(6, 78, 59, 0.92) !important;',
             '  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 20px rgba(16, 185, 129, 0.55) !important;',
+            '}',
+            '#yt-floating-translate-button.vtr-active .yt-vtr-arrow {',
+            '  border-left-color: rgba(16, 185, 129, 0.4) !important;',
             '}',
             '#yt-floating-translate-button.vtr-loading {',
             '  border-color: #06b6d4 !important;',
@@ -1761,17 +1813,92 @@ function initPictureInPictureEngine() {
             '  flex-shrink: 0 !important;',
             '  color: var(--pip-neon-hover, #c084fc) !important;',
             '}',
-            '#yt-floating-translate-button svg {',
+            '.yt-vtr-main svg {',
             '  width: 17px !important;',
             '  height: 17px !important;',
             '  flex-shrink: 0 !important;',
             '  color: var(--pip-neon-hover, #c084fc) !important;',
             '}',
-            '#yt-floating-translate-button.vtr-loading svg {',
+            '.yt-vtr-arrow svg {',
+            '  width: 12px !important;',
+            '  height: 12px !important;',
+            '  flex-shrink: 0 !important;',
+            '  color: #e9d5ff !important;',
+            '}',
+            '#yt-floating-translate-button.vtr-loading .yt-vtr-main svg {',
             '  color: #22d3ee !important;',
             '}',
-            '#yt-floating-translate-button.vtr-active svg {',
+            '#yt-floating-translate-button.vtr-active .yt-vtr-main svg, #yt-floating-translate-button.vtr-active .yt-vtr-arrow svg {',
             '  color: #34d399 !important;',
+            '}',
+            '#yt-vtr-voice-popover {',
+            '  position: absolute !important;',
+            '  top: 42px !important;',
+            '  right: 0 !important;',
+            '  width: 224px !important;',
+            '  background: rgba(11, 12, 20, 0.97) !important;',
+            '  backdrop-filter: blur(16px) !important;',
+            '  -webkit-backdrop-filter: blur(16px) !important;',
+            '  border: 1px solid var(--pip-neon-color, rgba(168, 85, 247, 0.65)) !important;',
+            '  border-radius: 12px !important;',
+            '  padding: 8px !important;',
+            '  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.92), 0 0 24px var(--pip-neon-glow, rgba(168, 85, 247, 0.3)) !important;',
+            '  display: none !important;',
+            '  z-index: 2147483647 !important;',
+            '  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;',
+            '}',
+            '#yt-vtr-voice-popover.open {',
+            '  display: block !important;',
+            '}',
+            '.vtr-pop-title {',
+            '  font-size: 12px !important;',
+            '  font-weight: 600 !important;',
+            '  color: #c4b5fd !important;',
+            '  padding: 2px 8px 6px !important;',
+            '}',
+            '.vtr-pop-item {',
+            '  display: flex !important;',
+            '  align-items: center !important;',
+            '  justify-content: space-between !important;',
+            '  padding: 6px 8px !important;',
+            '  border-radius: 8px !important;',
+            '  font-size: 12px !important;',
+            '  color: #e2e8f0 !important;',
+            '  cursor: pointer !important;',
+            '  transition: background 0.14s ease !important;',
+            '}',
+            '.vtr-pop-item:hover {',
+            '  background: rgba(168, 85, 247, 0.18) !important;',
+            '}',
+            '.vtr-pop-item.selected {',
+            '  background: rgba(168, 85, 247, 0.28) !important;',
+            '  color: #ffffff !important;',
+            '  font-weight: 600 !important;',
+            '}',
+            '.vtr-speed-row {',
+            '  display: flex !important;',
+            '  gap: 4px !important;',
+            '  margin-top: 6px !important;',
+            '  padding-top: 6px !important;',
+            '  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;',
+            '}',
+            '.vtr-speed-pill {',
+            '  flex: 1 !important;',
+            '  text-align: center !important;',
+            '  padding: 4px 0 !important;',
+            '  border-radius: 6px !important;',
+            '  font-size: 11px !important;',
+            '  color: #cbd5e1 !important;',
+            '  background: rgba(255, 255, 255, 0.06) !important;',
+            '  cursor: pointer !important;',
+            '}',
+            '.vtr-speed-pill:hover {',
+            '  background: rgba(168, 85, 247, 0.24) !important;',
+            '}',
+            '.vtr-speed-pill.selected {',
+            '  background: #9333ea !important;',
+            '  color: #ffffff !important;',
+            '  font-weight: 600 !important;',
             '}'
           ].join('\\n');
           (document.head || document.documentElement).appendChild(st);
@@ -1825,11 +1952,14 @@ function initPictureInPictureEngine() {
             }
           }, true);
 
-          // 2. Right Button: Compact circular Video Voiceover Translator (文/A icon)
+          // 2. Right Button: Split Capsule Video Translator [文/A | chevron] + Quick Voice Menu
           const trBtn = document.createElement('div');
           trBtn.id = 'yt-floating-translate-button';
           trBtn.title = 'Перевести видео (озвучка)';
           trBtn.setAttribute('aria-label', 'Перевести видео (озвучка)');
+
+          const trMain = document.createElement('div');
+          trMain.className = 'yt-vtr-main';
           const trSvg = document.createElementNS(svgNS, 'svg');
           trSvg.setAttribute('viewBox', '0 0 24 24');
           trSvg.setAttribute('width', '17');
@@ -1839,24 +1969,109 @@ function initPictureInPictureEngine() {
           trSvg.setAttribute('stroke-width', '2');
           trSvg.setAttribute('stroke-linecap', 'round');
           trSvg.setAttribute('stroke-linejoin', 'round');
-          const trPaths = [
+          [
             'M5 8l6 6',
             'M4 14l6-6 2-3',
             'M2 5h12',
             'M7 2h1',
             'M22 22l-5-10-5 10',
             'M14 18h6'
-          ];
-          trPaths.forEach((d) => {
+          ].forEach((d) => {
             const pathEl = document.createElementNS(svgNS, 'path');
             pathEl.setAttribute('d', d);
             trSvg.appendChild(pathEl);
           });
-          trBtn.appendChild(trSvg);
+          trMain.appendChild(trSvg);
 
-          trBtn.addEventListener('click', (e) => {
+          const trArrow = document.createElement('div');
+          trArrow.className = 'yt-vtr-arrow';
+          trArrow.title = 'Выбрать голос озвучки';
+          const arrSvg = document.createElementNS(svgNS, 'svg');
+          arrSvg.setAttribute('viewBox', '0 0 24 24');
+          arrSvg.setAttribute('width', '12');
+          arrSvg.setAttribute('height', '12');
+          arrSvg.setAttribute('fill', 'none');
+          arrSvg.setAttribute('stroke', 'currentColor');
+          arrSvg.setAttribute('stroke-width', '2.5');
+          arrSvg.setAttribute('stroke-linecap', 'round');
+          arrSvg.setAttribute('stroke-linejoin', 'round');
+          const arrPath = document.createElementNS(svgNS, 'path');
+          arrPath.setAttribute('d', 'M6 9l6 6 6-6');
+          arrSvg.appendChild(arrPath);
+          trArrow.appendChild(arrSvg);
+
+          trBtn.appendChild(trMain);
+          trBtn.appendChild(trArrow);
+
+          const voicePopover = document.createElement('div');
+          voicePopover.id = 'yt-vtr-voice-popover';
+          const popTitle = document.createElement('div');
+          popTitle.className = 'vtr-pop-title';
+          popTitle.textContent = 'Голос озвучки';
+          voicePopover.appendChild(popTitle);
+
+          const voiceOptions = [
+            ['adaptive', 'Адаптивный (диалоги)'],
+            ['male', 'Мужской (Pavel)'],
+            ['male_baritone', 'Мужской (Dmitry)'],
+            ['female', 'Женский (Elena)'],
+            ['female_system', 'Женский (Irina)']
+          ];
+          voiceOptions.forEach(([val, lbl]) => {
+            const row = document.createElement('div');
+            row.className = 'vtr-pop-item';
+            row.setAttribute('data-vtr-voice', val);
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = lbl;
+            const checkSpan = document.createElement('span');
+            checkSpan.className = 'vtr-check';
+            row.appendChild(nameSpan);
+            row.appendChild(checkSpan);
+            row.addEventListener('click', (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              _bhVoiceProfile = val;
+              _bhSyncVoicePopoverUI();
+              window.postMessage({
+                source: 'bh-yt-main',
+                action: 'set-voice-settings',
+                voiceProfile: _bhVoiceProfile,
+                speedMode: _bhSpeedMode
+              }, '*');
+              voicePopover.classList.remove('open');
+              bar.classList.remove('menu-open');
+            }, true);
+            voicePopover.appendChild(row);
+          });
+
+          const speedRow = document.createElement('div');
+          speedRow.className = 'vtr-speed-row';
+          [['fixed', '1.0x'], ['gentle', 'Плавный'], ['fast', 'Быстрый']].forEach(([val, lbl]) => {
+            const pill = document.createElement('div');
+            pill.className = 'vtr-speed-pill';
+            pill.setAttribute('data-vtr-speed', val);
+            pill.textContent = lbl;
+            pill.addEventListener('click', (e) => {
+              e.stopPropagation();
+              e.preventDefault();
+              _bhSpeedMode = val;
+              _bhSyncVoicePopoverUI();
+              window.postMessage({
+                source: 'bh-yt-main',
+                action: 'set-voice-settings',
+                voiceProfile: _bhVoiceProfile,
+                speedMode: _bhSpeedMode
+              }, '*');
+            }, true);
+            speedRow.appendChild(pill);
+          });
+          voicePopover.appendChild(speedRow);
+
+          trMain.addEventListener('click', (e) => {
             e.stopPropagation();
             e.preventDefault();
+            voicePopover.classList.remove('open');
+            bar.classList.remove('menu-open');
             const tracks = getYouTubeCaptionTracks();
             const cfgData = (window.ytcfg && window.ytcfg.data_) ? window.ytcfg.data_ : {};
             window.postMessage({
@@ -1869,8 +2084,29 @@ function initPictureInPictureEngine() {
             }, '*');
           }, true);
 
+          trArrow.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            const willOpen = !voicePopover.classList.contains('open');
+            voicePopover.classList.toggle('open', willOpen);
+            bar.classList.toggle('menu-open', willOpen);
+            if (willOpen) {
+              _bhSyncVoicePopoverUI();
+              if (pipHideTimer) clearTimeout(pipHideTimer);
+            }
+          }, true);
+
+          document.addEventListener('click', (e) => {
+            if (voicePopover.classList.contains('open') && !bar.contains(e.target)) {
+              voicePopover.classList.remove('open');
+              bar.classList.remove('menu-open');
+            }
+          });
+
           bar.appendChild(btn);
           bar.appendChild(trBtn);
+          bar.appendChild(voicePopover);
+          _bhSyncVoicePopoverUI();
 
           bar.addEventListener('mouseenter', () => {
             if (pipHideTimer) clearTimeout(pipHideTimer);
@@ -2084,7 +2320,7 @@ function initPictureInPictureEngine() {
           transition: opacity 0.25s ease, transform 0.25s ease;
           user-select: none;
         }
-        .eclipse-top-actions.visible, .eclipse-top-actions:hover {
+        .eclipse-top-actions.visible, .eclipse-top-actions:hover, .eclipse-top-actions.menu-open {
           opacity: 1 !important;
           pointer-events: auto !important;
           transform: translateX(-50%) translateY(0) !important;
@@ -2120,18 +2356,44 @@ function initPictureInPictureEngine() {
           transform: scale(0.97) !important;
         }
         #eclipse-floating-translate-button {
-          width: 34px;
           height: 34px;
           padding: 0;
-          border-radius: 50%;
-          justify-content: center;
+          border-radius: 24px;
           gap: 0;
+          overflow: hidden;
           flex-shrink: 0;
+        }
+        .eclipse-vtr-main {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 34px;
+          height: 100%;
+          cursor: pointer;
+        }
+        .eclipse-vtr-main:hover {
+          background: rgba(168, 85, 247, 0.16);
+        }
+        .eclipse-vtr-arrow {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 24px;
+          height: 100%;
+          border-left: 1px solid rgba(168, 85, 247, 0.35);
+          cursor: pointer;
+          transition: background 0.14s ease;
+        }
+        .eclipse-vtr-arrow:hover {
+          background: rgba(168, 85, 247, 0.24);
         }
         .eclipse-pip-btn.vtr-active {
           border-color: #10b981 !important;
           background: rgba(6, 78, 59, 0.92) !important;
           box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 20px rgba(16, 185, 129, 0.55) !important;
+        }
+        .eclipse-pip-btn.vtr-active .eclipse-vtr-arrow {
+          border-left-color: rgba(16, 185, 129, 0.4);
         }
         .eclipse-pip-btn.vtr-loading {
           border-color: #06b6d4 !important;
@@ -2143,15 +2405,90 @@ function initPictureInPictureEngine() {
           flex-shrink: 0;
           color: var(--pip-neon-hover, #c084fc);
         }
-        #eclipse-floating-translate-button svg {
+        #eclipse-floating-translate-button .eclipse-vtr-main svg {
           width: 17px;
           height: 17px;
         }
-        .eclipse-pip-btn.vtr-loading svg {
+        #eclipse-floating-translate-button .eclipse-vtr-arrow svg {
+          width: 12px;
+          height: 12px;
+          color: #e9d5ff;
+        }
+        .eclipse-pip-btn.vtr-loading .eclipse-vtr-main svg {
           color: #22d3ee;
         }
-        .eclipse-pip-btn.vtr-active svg {
+        .eclipse-pip-btn.vtr-active .eclipse-vtr-main svg,
+        .eclipse-pip-btn.vtr-active .eclipse-vtr-arrow svg {
           color: #34d399;
+        }
+        #eclipse-vtr-voice-popover {
+          position: absolute;
+          top: 42px;
+          right: 0;
+          width: 224px;
+          background: rgba(11, 12, 20, 0.97);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid var(--pip-neon-color, rgba(168, 85, 247, 0.65));
+          border-radius: 12px;
+          padding: 8px;
+          box-shadow: 0 14px 36px rgba(0, 0, 0, 0.92), 0 0 24px var(--pip-neon-glow, rgba(168, 85, 247, 0.3));
+          display: none;
+          z-index: 2147483647;
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        #eclipse-vtr-voice-popover.open {
+          display: block;
+        }
+        .eclipse-vtr-pop-title {
+          font-size: 12px;
+          font-weight: 600;
+          color: #c4b5fd;
+          padding: 2px 8px 6px;
+        }
+        .eclipse-vtr-pop-item {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 6px 8px;
+          border-radius: 8px;
+          font-size: 12px;
+          color: #e2e8f0;
+          cursor: pointer;
+          transition: background 0.14s ease;
+        }
+        .eclipse-vtr-pop-item:hover {
+          background: rgba(168, 85, 247, 0.18);
+        }
+        .eclipse-vtr-pop-item.selected {
+          background: rgba(168, 85, 247, 0.28);
+          color: #ffffff;
+          font-weight: 600;
+        }
+        .eclipse-vtr-speed-row {
+          display: flex;
+          gap: 4px;
+          margin-top: 6px;
+          padding-top: 6px;
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .eclipse-vtr-speed-pill {
+          flex: 1;
+          text-align: center;
+          padding: 4px 0;
+          border-radius: 6px;
+          font-size: 11px;
+          color: #cbd5e1;
+          background: rgba(255, 255, 255, 0.06);
+          cursor: pointer;
+        }
+        .eclipse-vtr-speed-pill:hover {
+          background: rgba(168, 85, 247, 0.24);
+        }
+        .eclipse-vtr-speed-pill.selected {
+          background: #9333ea;
+          color: #ffffff;
+          font-weight: 600;
         }
       `;
       (document.head || document.documentElement).appendChild(style);
@@ -2219,12 +2556,17 @@ function initPictureInPictureEngine() {
           }
         });
 
-        // 2. Right Button: Compact circular Video Translation (文/A icon)
+        // 2. Right Button: Split Capsule Video Translation [文/A | chevron] + Quick Voice Menu
+        let univVoice = 'adaptive';
+        let univSpeed = 'gentle';
         const trBtn = document.createElement('div');
         trBtn.id = 'eclipse-floating-translate-button';
         trBtn.className = 'eclipse-pip-btn';
         trBtn.title = 'Перевести видео (озвучка)';
         trBtn.setAttribute('aria-label', 'Перевести видео (озвучка)');
+
+        const trMain = document.createElement('div');
+        trMain.className = 'eclipse-vtr-main';
         const trSvg = document.createElementNS(svgNS2, 'svg');
         trSvg.setAttribute('viewBox', '0 0 24 24');
         trSvg.setAttribute('width', '17');
@@ -2239,19 +2581,139 @@ function initPictureInPictureEngine() {
           pathEl.setAttribute('d', d);
           trSvg.appendChild(pathEl);
         });
-        trBtn.appendChild(trSvg);
+        trMain.appendChild(trSvg);
 
-        trBtn.addEventListener('click', (e) => {
+        const trArrow = document.createElement('div');
+        trArrow.className = 'eclipse-vtr-arrow';
+        trArrow.title = 'Выбрать голос озвучки';
+        const arrSvg2 = document.createElementNS(svgNS2, 'svg');
+        arrSvg2.setAttribute('viewBox', '0 0 24 24');
+        arrSvg2.setAttribute('width', '12');
+        arrSvg2.setAttribute('height', '12');
+        arrSvg2.setAttribute('fill', 'none');
+        arrSvg2.setAttribute('stroke', 'currentColor');
+        arrSvg2.setAttribute('stroke-width', '2.5');
+        arrSvg2.setAttribute('stroke-linecap', 'round');
+        arrSvg2.setAttribute('stroke-linejoin', 'round');
+        const arrP2 = document.createElementNS(svgNS2, 'path');
+        arrP2.setAttribute('d', 'M6 9l6 6 6-6');
+        arrSvg2.appendChild(arrP2);
+        trArrow.appendChild(arrSvg2);
+
+        trBtn.appendChild(trMain);
+        trBtn.appendChild(trArrow);
+
+        const voicePopover = document.createElement('div');
+        voicePopover.id = 'eclipse-vtr-voice-popover';
+        const popTitle = document.createElement('div');
+        popTitle.className = 'eclipse-vtr-pop-title';
+        popTitle.textContent = 'Голос озвучки';
+        voicePopover.appendChild(popTitle);
+
+        const syncUnivPopover = () => {
+          voicePopover.querySelectorAll('[data-vtr-voice]').forEach((row) => {
+            const isSel = row.getAttribute('data-vtr-voice') === univVoice;
+            row.classList.toggle('selected', isSel);
+            const mark = row.querySelector('.vtr-check');
+            if (mark) mark.textContent = isSel ? '\u2713' : '';
+          });
+          voicePopover.querySelectorAll('[data-vtr-speed]').forEach((sp) => {
+            sp.classList.toggle('selected', sp.getAttribute('data-vtr-speed') === univSpeed);
+          });
+        };
+
+        [
+          ['adaptive', 'Адаптивный (диалоги)'],
+          ['male', 'Мужской (Pavel)'],
+          ['male_baritone', 'Мужской (Dmitry)'],
+          ['female', 'Женский (Elena)'],
+          ['female_system', 'Женский (Irina)']
+        ].forEach(([val, lbl]) => {
+          const row = document.createElement('div');
+          row.className = 'eclipse-vtr-pop-item';
+          row.setAttribute('data-vtr-voice', val);
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = lbl;
+          const checkSpan = document.createElement('span');
+          checkSpan.className = 'vtr-check';
+          row.appendChild(nameSpan);
+          row.appendChild(checkSpan);
+          row.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            univVoice = val;
+            syncUnivPopover();
+            document.dispatchEvent(new CustomEvent('bh-set-voice-settings', {
+              detail: { voiceProfile: univVoice, speedMode: univSpeed }
+            }));
+            voicePopover.classList.remove('open');
+            bar.classList.remove('menu-open');
+          });
+          voicePopover.appendChild(row);
+        });
+
+        const speedRow = document.createElement('div');
+        speedRow.className = 'eclipse-vtr-speed-row';
+        [['fixed', '1.0x'], ['gentle', 'Плавный'], ['fast', 'Быстрый']].forEach(([val, lbl]) => {
+          const pill = document.createElement('div');
+          pill.className = 'eclipse-vtr-speed-pill';
+          pill.setAttribute('data-vtr-speed', val);
+          pill.textContent = lbl;
+          pill.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            univSpeed = val;
+            syncUnivPopover();
+            document.dispatchEvent(new CustomEvent('bh-set-voice-settings', {
+              detail: { voiceProfile: univVoice, speedMode: univSpeed }
+            }));
+          });
+          speedRow.appendChild(pill);
+        });
+        voicePopover.appendChild(speedRow);
+
+        trMain.addEventListener('click', (e) => {
           e.stopPropagation();
           e.preventDefault();
+          voicePopover.classList.remove('open');
+          bar.classList.remove('menu-open');
           const targetVideo = currentHoveredVideo || document.querySelector('video');
           document.dispatchEvent(new CustomEvent('bh-universal-video-translate', {
             detail: { video: targetVideo }
           }));
         });
 
+        trArrow.addEventListener('click', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const willOpen = !voicePopover.classList.contains('open');
+          voicePopover.classList.toggle('open', willOpen);
+          bar.classList.toggle('menu-open', willOpen);
+          if (willOpen) {
+            syncUnivPopover();
+            if (hideTimer) clearTimeout(hideTimer);
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (voicePopover.classList.contains('open') && !bar.contains(e.target)) {
+            voicePopover.classList.remove('open');
+            bar.classList.remove('menu-open');
+          }
+        });
+
+        document.addEventListener('bh-sync-voice-settings', (ev) => {
+          if (ev && ev.detail) {
+            if (ev.detail.voiceProfile) univVoice = ev.detail.voiceProfile;
+            if (ev.detail.speedMode) univSpeed = ev.detail.speedMode;
+            syncUnivPopover();
+          }
+        });
+
         bar.appendChild(btn);
         bar.appendChild(trBtn);
+        bar.appendChild(voicePopover);
+        syncUnivPopover();
         document.body.appendChild(bar);
 
         bar.addEventListener('mouseenter', () => {
@@ -2262,7 +2724,7 @@ function initPictureInPictureEngine() {
         bar.addEventListener('mouseleave', () => {
           if (hideTimer) clearTimeout(hideTimer);
           hideTimer = setTimeout(() => {
-            if (!bar.matches(':hover')) {
+            if (!bar.matches(':hover') && !bar.classList.contains('menu-open')) {
               bar.classList.remove('visible');
             }
           }, 2000);
@@ -2351,24 +2813,24 @@ function initPictureInPictureEngine() {
           if (hideTimer) clearTimeout(hideTimer);
           hideTimer = setTimeout(() => {
             const b = document.getElementById('eclipse-floating-top-actions');
-            if (b && !b.matches(':hover')) {
+            if (b && !b.matches(':hover') && !b.classList.contains('menu-open')) {
               b.classList.remove('visible');
             }
           }, 2000);
         } else {
-          if (bar && bar.classList.contains('visible') && !bar.matches(':hover') && !hideTimer) {
+          if (bar && bar.classList.contains('visible') && !bar.matches(':hover') && !bar.classList.contains('menu-open') && !hideTimer) {
             hideTimer = setTimeout(() => {
-              if (bar && !bar.matches(':hover')) {
+              if (bar && !bar.matches(':hover') && !bar.classList.contains('menu-open')) {
                 bar.classList.remove('visible');
               }
             }, 600);
           }
         }
       } else {
-        if (bar && bar.classList.contains('visible') && !bar.matches(':hover')) {
+        if (bar && bar.classList.contains('visible') && !bar.matches(':hover') && !bar.classList.contains('menu-open')) {
           if (hideTimer) clearTimeout(hideTimer);
           hideTimer = setTimeout(() => {
-            if (bar && !bar.matches(':hover')) {
+            if (bar && !bar.matches(':hover') && !bar.classList.contains('menu-open')) {
               bar.classList.remove('visible');
             }
           }, 500);
@@ -2387,12 +2849,17 @@ function initPictureInPictureEngine() {
   function initVideoTranslatorEngine() {
     let isActive = false;
     let targetLang = 'ru';
+    let voiceProfile = 'adaptive';
+    let speedMode = 'gentle';
     let activeVideo = null;
     let savedVolume = 1.0;
     let isDucked = false;
+    let unduckTimer = null;
     let cues = [];
     let lastSpokenIdx = -1;
     let isSpeakingCue = false;
+    let activePlayToken = 0;
+    let speechBoundTimer = null;
     let syncInterval = null;
     let domCaptionObserver = null;
     let domCaptionDebounce = null;
@@ -2400,7 +2867,13 @@ function initPictureInPictureEngine() {
     let subOverlayEl = null;
     let toastEl = null;
     let audioCtx = null;
+    let activeAudioEl = null;
     let activeAudioSource = null;
+    let videoAnalyser = null;
+    let videoAnalyserBuf = null;
+    let videoMonitorStream = null;
+    let videoMonitorCtx = null;
+    let lastVideoSoundAt = 0;
     const ttsCache = new Map();
     const ttsInflight = new Map();
     const capturedTimedTextByVideo = new Map();
@@ -2455,11 +2928,50 @@ function initPictureInPictureEngine() {
       });
     }
 
+    function applyTranslatorSettings(s) {
+      if (!s) return;
+      if (s.translateTargetLang) targetLang = s.translateTargetLang;
+      if (s.videoTranslateVoice && s.videoTranslateVoice !== voiceProfile) {
+        voiceProfile = s.videoTranslateVoice;
+        ttsCache.clear();
+        ttsInflight.clear();
+      }
+      if (s.videoTranslateSpeedMode) speedMode = s.videoTranslateSpeedMode;
+      window.postMessage({
+        source: 'bh-vtr-preload',
+        action: 'sync-voice-settings',
+        voiceProfile,
+        speedMode
+      }, '*');
+      document.dispatchEvent(new CustomEvent('bh-sync-voice-settings', {
+        detail: { voiceProfile, speedMode }
+      }));
+    }
+
+    function applyVoiceSettingsFromPlayer(nextVoice, nextSpeed) {
+      const voiceChanged = nextVoice && nextVoice !== voiceProfile;
+      if (nextVoice) voiceProfile = nextVoice;
+      if (nextSpeed) speedMode = nextSpeed;
+      if (voiceChanged) {
+        ttsCache.clear();
+        ttsInflight.clear();
+      }
+      ipcRenderer.invoke('settings-update', {
+        videoTranslateVoice: voiceProfile,
+        videoTranslateSpeedMode: speedMode
+      }).catch(() => {});
+      if (isActive && voiceChanged) {
+        activePlayToken++;
+        stopCurrentSpeech(false);
+        lastSpokenIdx = -1;
+      }
+    }
+
     ipcRenderer.invoke('settings-get').then((s) => {
-      if (s && s.translateTargetLang) targetLang = s.translateTargetLang;
+      applyTranslatorSettings(s);
     }).catch(() => {});
     ipcRenderer.on('settings-changed', (_e, s) => {
-      if (s && s.translateTargetLang) targetLang = s.translateTargetLang;
+      applyTranslatorSettings(s);
     });
 
     function notifyMainBtn(state, label) {
@@ -2555,19 +3067,49 @@ function initPictureInPictureEngine() {
       subOverlayEl.style.display = 'block';
     }
 
-    function setDucking(duck) {
+    function setDucking(duck, immediate = false) {
       if (!activeVideo) return;
-      if (duck && !isDucked) {
-        if (activeVideo.volume > 0.25) savedVolume = activeVideo.volume;
-        activeVideo.volume = Math.max(0.05, savedVolume * 0.18);
-        isDucked = true;
-      } else if (!duck && isDucked) {
-        activeVideo.volume = Math.min(1, Math.max(0.05, savedVolume));
-        isDucked = false;
+      if (duck) {
+        if (unduckTimer) {
+          clearTimeout(unduckTimer);
+          unduckTimer = null;
+        }
+        if (!isDucked) {
+          savedVolume = activeVideo.volume;
+          activeVideo.volume = savedVolume <= 0.05 ? savedVolume : Math.max(0.03, savedVolume * 0.20);
+          isDucked = true;
+        }
+      } else if (isDucked) {
+        const restore = () => {
+          unduckTimer = null;
+          if (!activeVideo || !isDucked) return;
+          activeVideo.volume = Math.min(1, Math.max(0, savedVolume));
+          isDucked = false;
+        };
+        if (immediate) {
+          if (unduckTimer) { clearTimeout(unduckTimer); unduckTimer = null; }
+          restore();
+        } else if (!unduckTimer) {
+          unduckTimer = setTimeout(restore, 350);
+        }
       }
     }
 
-    function stopCurrentSpeech() {
+    function stopCurrentSpeech(immediateUnduck = false) {
+      if (speechBoundTimer) {
+        clearInterval(speechBoundTimer);
+        speechBoundTimer = null;
+      }
+      try {
+        if (activeAudioEl) {
+          activeAudioEl.onloadedmetadata = null;
+          activeAudioEl.onended = null;
+          activeAudioEl.onerror = null;
+          activeAudioEl.pause();
+          activeAudioEl.src = '';
+          activeAudioEl = null;
+        }
+      } catch (e) {}
       try {
         if (activeAudioSource) {
           activeAudioSource.onended = null;
@@ -2580,15 +3122,84 @@ function initPictureInPictureEngine() {
         if (window.speechSynthesis) window.speechSynthesis.cancel();
       } catch (e) {}
       isSpeakingCue = false;
-      setDucking(false);
+      setDucking(false, immediateUnduck);
+    }
+
+    function detachVideoAudioMonitor() {
+      try {
+        if (videoMonitorStream) {
+          videoMonitorStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
+          videoMonitorStream = null;
+        }
+      } catch (e) {}
+      try {
+        if (videoMonitorCtx && videoMonitorCtx.state !== 'closed') {
+          videoMonitorCtx.close().catch(() => {});
+        }
+      } catch (e) {}
+      videoMonitorCtx = null;
+      videoAnalyser = null;
+      videoAnalyserBuf = null;
+      lastVideoSoundAt = 0;
+    }
+
+    function attachVideoAudioMonitor(video) {
+      detachVideoAudioMonitor();
+      if (!video) return;
+      try {
+        const capFn = video.captureStream || video.mozCaptureStream;
+        if (typeof capFn !== 'function') return;
+        const stream = capFn.call(video);
+        if (!stream || !stream.getAudioTracks || stream.getAudioTracks().length === 0) return;
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        videoMonitorStream = stream;
+        videoMonitorCtx = ctx;
+        videoAnalyser = analyser;
+        videoAnalyserBuf = new Uint8Array(analyser.frequencyBinCount);
+      } catch (e) {
+        detachVideoAudioMonitor();
+      }
+    }
+
+    function sampleVideoAudioRms() {
+      if (!videoAnalyser || !videoAnalyserBuf) return 0;
+      try {
+        if (videoMonitorCtx && videoMonitorCtx.state === 'suspended') {
+          videoMonitorCtx.resume().catch(() => {});
+        }
+        videoAnalyser.getByteTimeDomainData(videoAnalyserBuf);
+        let sumSq = 0;
+        for (let i = 0; i < videoAnalyserBuf.length; i++) {
+          const norm = (videoAnalyserBuf[i] - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / videoAnalyserBuf.length);
+        if (rms > 0.008) lastVideoSoundAt = Date.now();
+        return rms;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function isVideoAudioActive() {
+      if (!videoAnalyser) return false;
+      sampleVideoAudioRms();
+      return (Date.now() - lastVideoSoundAt) < 650;
     }
 
     let boundVideoHandlers = null;
 
     function detachVideoListeners() {
+      detachVideoAudioMonitor();
       if (boundVideoHandlers && boundVideoHandlers.video) {
-        boundVideoHandlers.video.removeEventListener('pause', boundVideoHandlers.onPauseOrSeek);
-        boundVideoHandlers.video.removeEventListener('seeked', boundVideoHandlers.onPauseOrSeek);
+        boundVideoHandlers.video.removeEventListener('pause', boundVideoHandlers.onPause);
+        boundVideoHandlers.video.removeEventListener('seeked', boundVideoHandlers.onSeek);
         boundVideoHandlers.video.removeEventListener('ended', boundVideoHandlers.onEndedOrReset);
       }
       boundVideoHandlers = null;
@@ -2606,6 +3217,7 @@ function initPictureInPictureEngine() {
 
     function stopVideoTranslation() {
       isActive = false;
+      activePlayToken++;
       detachVideoListeners();
       if (syncInterval) {
         clearInterval(syncInterval);
@@ -2622,7 +3234,7 @@ function initPictureInPictureEngine() {
       lastDomCaptionText = '';
       setNativeYtCaptionsHidden(false);
       window.postMessage({ source: 'bh-vtr-preload', action: 'restore-yt-captions' }, '*');
-      stopCurrentSpeech();
+      stopCurrentSpeech(true);
       if (subOverlayEl) {
         subOverlayEl.remove();
         subOverlayEl = null;
@@ -2637,24 +3249,55 @@ function initPictureInPictureEngine() {
     function groupCaptionCues(rawCues) {
       const grouped = [];
       let cur = null;
+      let speakerToggle = 0; // 0 => Female, 1 => Male for dialogue switches
+      const speakerMarkerRe = /^(?:\s*(?:>>|—|-)\s+|\s*[А-ЯA-ZЁ][А-Яа-яA-Za-zЁё0-9 _-]{1,18}:\s+)/;
+
       for (const item of rawCues) {
-        const txt = String(item.text || '').replace(/\s+/g, ' ').trim();
+        let txt = String(item.text || '').replace(/\s+/g, ' ').trim();
         if (!txt || /^\[.*\]$/.test(txt)) continue;
-        if (!cur) {
-          cur = { startSec: item.startSec, endSec: item.endSec, text: txt };
+
+        const hasSpeakerTurn = speakerMarkerRe.test(txt);
+        txt = txt.replace(/^(?:>>\s*)+/, '').trim();
+        if (!txt) continue;
+
+        if (hasSpeakerTurn && cur) {
+          grouped.push(cur);
+          speakerToggle = 1 - speakerToggle;
+          cur = {
+            startSec: item.startSec,
+            endSec: item.endSec,
+            text: txt,
+            speakerGender: speakerToggle === 0 ? 'Female' : 'Male'
+          };
           continue;
         }
+
+        if (!cur) {
+          cur = {
+            startSec: item.startSec,
+            endSec: item.endSec,
+            text: txt,
+            speakerGender: speakerToggle === 0 ? 'Female' : 'Male'
+          };
+          continue;
+        }
+
         const gap = item.startSec - cur.endSec;
         const combinedLen = cur.text.length + 1 + txt.length;
         const duration = item.endSec - cur.startSec;
-        const endsSentence = /[.!?…]$/.test(cur.text);
+        const endsLongSentence = /[.!?…]$/.test(cur.text) && cur.text.length >= 95;
 
-        if (!endsSentence && gap < 1.15 && combinedLen <= 120 && duration <= 6.5) {
+        if (!endsLongSentence && gap < 1.35 && combinedLen <= 210 && duration <= 10.5) {
           cur.text += ' ' + txt;
           cur.endSec = Math.max(cur.endSec, item.endSec);
         } else {
           grouped.push(cur);
-          cur = { startSec: item.startSec, endSec: item.endSec, text: txt };
+          cur = {
+            startSec: item.startSec,
+            endSec: item.endSec,
+            text: txt,
+            speakerGender: speakerToggle === 0 ? 'Female' : 'Male'
+          };
         }
       }
       if (cur) grouped.push(cur);
@@ -2774,79 +3417,264 @@ function initPictureInPictureEngine() {
       return [];
     }
 
-    function prefetchTts(text) {
-      if (!text || ttsCache.has(text) || ttsInflight.has(text)) return;
-      const p = ipcRenderer.invoke('translate-tts', { text, lang: targetLang })
-        .then((res) => {
-          if (res && res.dataUrl) ttsCache.set(text, res.dataUrl);
-        })
-        .catch(() => {})
-        .finally(() => { ttsInflight.delete(text); });
-      ttsInflight.set(text, p);
+    function getTtsCacheKey(text, speakerGender) {
+      return `${voiceProfile}|${voiceProfile === 'adaptive' ? (speakerGender || 'Female') : voiceProfile}|${text}`;
     }
 
-    async function speakCue(cue, nextCueStartSec) {
-      if (!isActive || !cue || !cue.text) return;
-      stopCurrentSpeech();
+    function computeAdaptiveRate(speechDur, slotSec) {
+      if (!speechDur || !isFinite(speechDur) || speedMode === 'fixed') return 1.0;
+      const ratio = speechDur / Math.max(1.2, slotSec);
+      if (ratio <= 1.06) return 1.0;
+      const maxRate = speedMode === 'fast' ? 1.38 : 1.22;
+      const damping = speedMode === 'fast' ? 0.78 : 0.62;
+      return Math.min(maxRate, Math.max(1.0, 1.0 + (ratio - 1.0) * damping));
+    }
+
+    async function measureTtsSpeechBounds(entry) {
+      if (!entry || !entry.dataUrl || entry.boundsChecked) return entry;
+      entry.boundsChecked = true;
+      try {
+        const base64 = entry.dataUrl.split(',')[1];
+        if (!base64) return entry;
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        if (!audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return entry;
+          audioCtx = new AudioCtx();
+        }
+        const decoded = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+        const ch = decoded.getChannelData(0);
+        const sr = decoded.sampleRate || 24000;
+        const step = Math.max(1, Math.floor(sr * 0.005)); // 5ms scan step
+        let firstIdx = -1;
+        let lastIdx = -1;
+        for (let i = 0; i < ch.length; i += step) {
+          if (Math.abs(ch[i]) > 0.015) {
+            if (firstIdx === -1) firstIdx = i;
+            lastIdx = i;
+          }
+        }
+        if (firstIdx !== -1 && lastIdx > firstIdx) {
+          entry.activeStartSec = Math.max(0, (firstIdx / sr) - 0.015);
+          entry.activeEndSec = Math.min(decoded.duration, (lastIdx / sr) + 0.045);
+          entry.duration = decoded.duration;
+        }
+      } catch (e) {}
+      return entry;
+    }
+
+    function normalizeTtsEntry(res) {
+      if (!res || !res.dataUrl) return null;
+      return {
+        dataUrl: res.dataUrl,
+        engine: res.engine || 'google',
+        pitchScale: Number(res.pitchScale) || 1.0,
+        activeStartSec: 0,
+        activeEndSec: 0,
+        duration: 0,
+        boundsChecked: false
+      };
+    }
+
+    function prefetchTts(cueOrText) {
+      const text = typeof cueOrText === 'string' ? cueOrText : (cueOrText && cueOrText.text);
+      const speakerGender = typeof cueOrText === 'object' && cueOrText ? (cueOrText.speakerGender || 'Female') : 'Female';
+      const key = getTtsCacheKey(text, speakerGender);
+      if (!text || ttsCache.has(key) || ttsInflight.has(key)) return;
+      const p = ipcRenderer.invoke('translate-tts', {
+        text,
+        lang: targetLang,
+        voiceProfile,
+        speakerGender,
+        rate: 1.0
+      })
+        .then(async (res) => {
+          const entry = normalizeTtsEntry(res);
+          if (entry) {
+            ttsCache.set(key, entry);
+            await measureTtsSpeechBounds(entry);
+          }
+        })
+        .catch(() => {})
+        .finally(() => { ttsInflight.delete(key); });
+      ttsInflight.set(key, p);
+    }
+
+    async function speakSingleCue(cue, nextCueStartSec, playToken) {
+      if (!isActive || !cue || !cue.text || playToken !== activePlayToken) return;
       isSpeakingCue = true;
       setDucking(true);
       updateSubtitleOverlay(cue.text, activeVideo);
 
-      const windowSec = Math.max(1.8, Math.min(8.0, (nextCueStartSec || (cue.endSec + 1.0)) - cue.startSec));
+      const windowSec = Math.max(1.5, Math.min(11.0, (nextCueStartSec || (cue.endSec + 1.0)) - cue.startSec));
+      const speakerGender = cue.speakerGender || 'Female';
+      const cacheKey = getTtsCacheKey(cue.text, speakerGender);
 
       try {
-        let dataUrl = ttsCache.get(cue.text);
-        if (!dataUrl && ttsInflight.has(cue.text)) {
-          await ttsInflight.get(cue.text);
-          dataUrl = ttsCache.get(cue.text);
+        let entry = ttsCache.get(cacheKey);
+        if (!entry && ttsInflight.has(cacheKey)) {
+          await ttsInflight.get(cacheKey);
+          entry = ttsCache.get(cacheKey);
         }
-        if (!dataUrl) {
-          const res = await ipcRenderer.invoke('translate-tts', { text: cue.text, lang: targetLang });
-          if (res && res.dataUrl) {
-            dataUrl = res.dataUrl;
-            ttsCache.set(cue.text, dataUrl);
-          }
-        }
-        if (!isActive) return;
-
-        if (dataUrl) {
-          const base64 = dataUrl.split(',')[1];
-          const binary = atob(base64);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-          if (!audioCtx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            audioCtx = new AudioCtx();
-          }
-          if (audioCtx.state === 'suspended') await audioCtx.resume();
-          const decoded = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
-          if (!isActive) return;
-
-          const rate = Math.min(1.55, Math.max(1.0, (decoded.duration / windowSec) * 1.04));
-          await new Promise((resolve) => {
-            const src = audioCtx.createBufferSource();
-            src.buffer = decoded;
-            src.playbackRate.value = rate;
-            src.connect(audioCtx.destination);
-            activeAudioSource = src;
-            src.onended = () => {
-              if (activeAudioSource === src) activeAudioSource = null;
-              resolve();
-            };
-            src.start(0);
+        if (!entry) {
+          const res = await ipcRenderer.invoke('translate-tts', {
+            text: cue.text,
+            lang: targetLang,
+            voiceProfile,
+            speakerGender,
+            rate: 1.0
           });
+          entry = normalizeTtsEntry(res);
+          if (entry) {
+            ttsCache.set(cacheKey, entry);
+            await measureTtsSpeechBounds(entry);
+          }
+        } else if (!entry.boundsChecked) {
+          await measureTtsSpeechBounds(entry);
+        }
+
+        if (!isActive || playToken !== activePlayToken || (activeVideo && activeVideo.paused)) return;
+
+        if (entry && entry.dataUrl) {
+          const pitchScale = entry.pitchScale || 1.0;
+          const usePreservesPitch = !(pitchScale < 0.99);
+          let playedHtmlAudio = false;
+
+          try {
+            await new Promise((resolve, reject) => {
+              const audio = new Audio(entry.dataUrl);
+              audio.preservesPitch = usePreservesPitch;
+              audio.mozPreservesPitch = usePreservesPitch;
+              audio.webkitPreservesPitch = usePreservesPitch;
+              audio.volume = 1.0;
+              activeAudioEl = audio;
+
+              let started = false;
+              let resolved = false;
+              const cleanup = () => {
+                if (speechBoundTimer) {
+                  clearInterval(speechBoundTimer);
+                  speechBoundTimer = null;
+                }
+                audio.onloadedmetadata = null;
+                audio.onended = null;
+                audio.onerror = null;
+                if (activeAudioEl === audio) activeAudioEl = null;
+              };
+              const finishClean = () => {
+                if (resolved) return;
+                resolved = true;
+                try { audio.pause(); } catch (e) {}
+                cleanup();
+                resolve();
+              };
+
+              const startPlay = () => {
+                if (started) return;
+                started = true;
+                if (!isActive || playToken !== activePlayToken || activeAudioEl !== audio) {
+                  return finishClean();
+                }
+
+                const rawDur = (entry.activeEndSec > entry.activeStartSec ? (entry.activeEndSec - entry.activeStartSec) : audio.duration) || 2.0;
+                const effSpeechDur = rawDur / pitchScale;
+                const adaptive = computeAdaptiveRate(effSpeechDur, windowSec);
+                const finalRate = pitchScale * adaptive;
+
+                audio.preservesPitch = usePreservesPitch;
+                audio.mozPreservesPitch = usePreservesPitch;
+                audio.webkitPreservesPitch = usePreservesPitch;
+                audio.playbackRate = finalRate;
+
+                if (entry.activeStartSec > 0.025 && (!audio.duration || entry.activeStartSec < audio.duration - 0.15)) {
+                  try { audio.currentTime = entry.activeStartSec; } catch (e) {}
+                }
+
+                if (entry.activeEndSec > entry.activeStartSec + 0.15) {
+                  speechBoundTimer = setInterval(() => {
+                    if (!isActive || playToken !== activePlayToken || activeAudioEl !== audio) {
+                      return finishClean();
+                    }
+                    if (audio.currentTime >= entry.activeEndSec - 0.015) {
+                      finishClean();
+                    }
+                  }, 25);
+                }
+
+                const playPromise = audio.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                  playPromise.catch((err) => {
+                    if (resolved) return;
+                    resolved = true;
+                    cleanup();
+                    reject(err);
+                  });
+                }
+              };
+
+              audio.onloadedmetadata = startPlay;
+              audio.onended = finishClean;
+              audio.onerror = () => {
+                if (resolved) return;
+                resolved = true;
+                cleanup();
+                reject(new Error('HTMLAudio playback error'));
+              };
+
+              setTimeout(() => {
+                if (!started && !resolved && activeAudioEl === audio) startPlay();
+              }, 350);
+            });
+            playedHtmlAudio = true;
+          } catch (htmlAudioErr) {
+            playedHtmlAudio = false;
+          }
+
+          if (!playedHtmlAudio && isActive && playToken === activePlayToken) {
+            const base64 = entry.dataUrl.split(',')[1];
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            if (!audioCtx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              audioCtx = new AudioCtx();
+            }
+            if (audioCtx.state === 'suspended') await audioCtx.resume();
+            const decoded = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+            if (!isActive || playToken !== activePlayToken) return;
+
+            const speechStart = entry.activeStartSec || 0;
+            const speechEnd = (entry.activeEndSec > speechStart + 0.1) ? entry.activeEndSec : decoded.duration;
+            const speechDur = speechEnd - speechStart;
+            const adaptive = computeAdaptiveRate(speechDur / pitchScale, windowSec);
+            await new Promise((resolve) => {
+              const src = audioCtx.createBufferSource();
+              src.buffer = decoded;
+              src.playbackRate.value = pitchScale * Math.min(1.15, adaptive);
+              src.connect(audioCtx.destination);
+              activeAudioSource = src;
+              src.onended = () => {
+                if (activeAudioSource === src) activeAudioSource = null;
+                resolve();
+              };
+              src.start(0, speechStart, speechDur);
+            });
+          }
         } else {
           throw new Error('No audio URL');
         }
       } catch (err) {
-        if (!isActive) return;
+        if (!isActive || playToken !== activePlayToken) return;
         await new Promise((resolve) => {
           if (!window.speechSynthesis) return resolve();
           try {
             window.speechSynthesis.cancel();
             const utt = new SpeechSynthesisUtterance(cue.text);
             utt.lang = targetLang === 'ru' ? 'ru-RU' : targetLang;
-            utt.rate = 1.15;
+            utt.rate = speedMode === 'fixed' ? 1.0 : 1.08;
+            utt.pitch = voiceProfile === 'male_baritone' ? 0.85 : 1.0;
             utt.onend = () => resolve();
             utt.onerror = () => resolve();
             window.speechSynthesis.speak(utt);
@@ -2854,31 +3682,81 @@ function initPictureInPictureEngine() {
             resolve();
           }
         });
+      }
+    }
+
+    async function runCueChain(startIdx) {
+      const myToken = ++activePlayToken;
+      let idx = startIdx;
+      try {
+        while (isActive && myToken === activePlayToken && activeVideo && !activeVideo.paused && idx >= 0 && idx < cues.length) {
+          lastSpokenIdx = idx;
+          if (cues[idx + 1]) prefetchTts(cues[idx + 1]);
+          if (cues[idx + 2]) prefetchTts(cues[idx + 2]);
+
+          const nextStart = cues[idx + 1] ? cues[idx + 1].startSec : (cues[idx].endSec + 1.5);
+          await speakSingleCue(cues[idx], nextStart, myToken);
+
+          if (!isActive || myToken !== activePlayToken || !activeVideo || activeVideo.paused) break;
+
+          const nextCue = cues[idx + 1];
+          if (!nextCue) break;
+
+          const curT = activeVideo.currentTime;
+          const waitUntilNext = nextCue.startSec - curT;
+          const subtitleGap = nextCue.startSec - cues[idx].endSec;
+
+          // Seamless continuation across natural continuous speech (audio-anchored + low gap) without choppy pauses
+          if (waitUntilNext <= 0.65 || subtitleGap <= 1.05 || isVideoAudioActive()) {
+            idx++;
+            continue;
+          }
+          break;
+        }
       } finally {
-        if (isActive) {
+        if (myToken === activePlayToken) {
           isSpeakingCue = false;
-          setDucking(false);
+          if (!isActive || (activeVideo && activeVideo.paused)) {
+            setDucking(false, true);
+          } else {
+            setDucking(false, false);
+          }
         }
       }
+    }
+
+    function speakCue(cue, nextCueStartSec) {
+      const token = ++activePlayToken;
+      return speakSingleCue(cue, nextCueStartSec, token).finally(() => {
+        if (token === activePlayToken) {
+          isSpeakingCue = false;
+          setDucking(false, false);
+        }
+      });
     }
 
     function startSyncLoop(video) {
       detachVideoListeners();
       activeVideo = video;
-      savedVolume = video.volume > 0.1 ? video.volume : 1.0;
+      savedVolume = video.volume;
+      attachVideoAudioMonitor(video);
 
-      const onPauseOrSeek = () => {
-        stopCurrentSpeech();
-        if (activeVideo && activeVideo.paused) {
-          lastSpokenIdx = -1;
-        }
+      const onPause = () => {
+        activePlayToken++;
+        stopCurrentSpeech(true);
+        lastSpokenIdx = -1;
+      };
+      const onSeek = () => {
+        activePlayToken++;
+        stopCurrentSpeech(true);
+        lastSpokenIdx = -1;
       };
       const onEndedOrReset = () => stopVideoTranslation();
 
-      video.addEventListener('pause', onPauseOrSeek);
-      video.addEventListener('seeked', onPauseOrSeek);
+      video.addEventListener('pause', onPause);
+      video.addEventListener('seeked', onSeek);
       video.addEventListener('ended', onEndedOrReset);
-      boundVideoHandlers = { video, onPauseOrSeek, onEndedOrReset };
+      boundVideoHandlers = { video, onPause, onSeek, onEndedOrReset };
 
       if (syncInterval) clearInterval(syncInterval);
       syncInterval = setInterval(() => {
@@ -2888,34 +3766,42 @@ function initPictureInPictureEngine() {
         }
         if (activeVideo.paused) return;
 
+        sampleVideoAudioRms();
         const curT = activeVideo.currentTime;
+
+        if (isSpeakingCue) {
+          // Keep pre-fetching ahead of active chain
+          if (lastSpokenIdx >= 0) {
+            if (cues[lastSpokenIdx + 1]) prefetchTts(cues[lastSpokenIdx + 1]);
+            if (cues[lastSpokenIdx + 2]) prefetchTts(cues[lastSpokenIdx + 2]);
+          }
+          return;
+        }
+
+        // Find next cue to play anchored to current playback time
         let idx = -1;
-        for (let i = 0; i < cues.length; i++) {
-          const nextStart = i < cues.length - 1 ? cues[i + 1].startSec : Infinity;
-          if (curT >= cues[i].startSec - 0.15 && curT < nextStart - 0.05 && curT <= cues[i].endSec + 1.2) {
+        const searchFrom = lastSpokenIdx >= 0 ? lastSpokenIdx + 1 : 0;
+        for (let i = searchFrom; i < cues.length; i++) {
+          if (curT >= cues[i].startSec - 0.25 && curT <= cues[i].endSec + 1.2) {
             idx = i;
             break;
           }
         }
 
         if (idx === -1) {
-          if (!isSpeakingCue) {
-            updateSubtitleOverlay('', activeVideo);
-            setDucking(false);
+          if (searchFrom < cues.length && cues[searchFrom]) {
+            prefetchTts(cues[searchFrom]);
+            if (cues[searchFrom + 1]) prefetchTts(cues[searchFrom + 1]);
+          }
+          updateSubtitleOverlay('', activeVideo);
+          if (!isVideoAudioActive()) {
+            setDucking(false, false);
           }
           return;
         }
 
-        // Prefetch upcoming 2 cues for zero-lag voiceover
-        if (cues[idx + 1]) prefetchTts(cues[idx + 1].text);
-        if (cues[idx + 2]) prefetchTts(cues[idx + 2].text);
-
-        if (idx !== lastSpokenIdx && !isSpeakingCue) {
-          lastSpokenIdx = idx;
-          const nextStart = cues[idx + 1] ? cues[idx + 1].startSec : (cues[idx].endSec + 1.5);
-          speakCue(cues[idx], nextStart);
-        }
-      }, 120);
+        runCueChain(idx);
+      }, 80);
     }
 
     async function extractTracksFromWatchHtml(pageUrl) {
@@ -3070,8 +3956,8 @@ function initPictureInPictureEngine() {
         lastSpokenIdx = -1;
         notifyMainBtn('active', 'Остановить перевод видео');
         showVideoToast(`Перевод видео запущен (${cues.length} фраз)`);
-        if (cues[0]) prefetchTts(cues[0].text);
-        if (cues[1]) prefetchTts(cues[1].text);
+        if (cues[0]) prefetchTts(cues[0]);
+        if (cues[1]) prefetchTts(cues[1]);
         startSyncLoop(video);
       } catch (err) {
         showVideoToast('Ошибка перевода видео: ' + err.message);
@@ -3159,7 +4045,7 @@ function initPictureInPictureEngine() {
         isActive = true;
         lastSpokenIdx = -1;
         notifyMainBtn('active', 'Остановить перевод');
-        showVideoToast(`🎙️ Перевод видео запущен (${cues.length} фраз)`);
+        showVideoToast(`Перевод видео запущен (${cues.length} фраз)`);
         startSyncLoop(v);
       } catch (err) {
         showVideoToast('Ошибка перевода: ' + err.message);
@@ -3173,6 +4059,10 @@ function initPictureInPictureEngine() {
         recordPreloadTimedText(ev.data.entry);
         return;
       }
+      if (ev.data.action === 'set-voice-settings') {
+        applyVoiceSettingsFromPlayer(ev.data.voiceProfile, ev.data.speedMode);
+        return;
+      }
       if (ev.data.action === 'toggle-video-translate') {
         if (isActive) {
           stopVideoTranslation();
@@ -3182,6 +4072,12 @@ function initPictureInPictureEngine() {
             visitorData: ev.data.visitorData
           });
         }
+      }
+    });
+
+    document.addEventListener('bh-set-voice-settings', (ev) => {
+      if (ev && ev.detail) {
+        applyVoiceSettingsFromPlayer(ev.detail.voiceProfile, ev.detail.speedMode);
       }
     });
 

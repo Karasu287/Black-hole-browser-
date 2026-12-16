@@ -2114,6 +2114,27 @@ function setupSettingsUI() {
     });
   }
 
+  const translateLangSelect = document.getElementById('setting-translate-lang');
+  if (translateLangSelect) {
+    translateLangSelect.addEventListener('change', (e) => {
+      saveSetting('translateTargetLang', e.target.value || 'ru');
+    });
+  }
+
+  const videoVoiceSelect = document.getElementById('setting-video-voice');
+  if (videoVoiceSelect) {
+    videoVoiceSelect.addEventListener('change', (e) => {
+      saveSetting('videoTranslateVoice', e.target.value || 'adaptive');
+    });
+  }
+
+  const videoSpeedModeSelect = document.getElementById('setting-video-speed-mode');
+  if (videoSpeedModeSelect) {
+    videoSpeedModeSelect.addEventListener('change', (e) => {
+      saveSetting('videoTranslateSpeedMode', e.target.value || 'gentle');
+    });
+  }
+
   if (btnResetAdblockStats) {
     btnResetAdblockStats.addEventListener('click', async () => {
       await window.electronAPI.resetAdBlockStats();
@@ -2950,6 +2971,15 @@ function applySettings(settings) {
 
   const pipSeekStep = document.getElementById('setting-pip-seek-step');
   if (pipSeekStep) pipSeekStep.value = String(settings.pipSeekStepSeconds || 10);
+
+  const translateLangSelect = document.getElementById('setting-translate-lang');
+  if (translateLangSelect) translateLangSelect.value = settings.translateTargetLang || 'ru';
+
+  const videoVoiceSelect = document.getElementById('setting-video-voice');
+  if (videoVoiceSelect) videoVoiceSelect.value = settings.videoTranslateVoice || 'adaptive';
+
+  const videoSpeedModeSelect = document.getElementById('setting-video-speed-mode');
+  if (videoSpeedModeSelect) videoSpeedModeSelect.value = settings.videoTranslateSpeedMode || 'gentle';
 
   toggleBookmarksBar(settings.showBookmarksBar !== false);
   updateDefaultBrowserUI();

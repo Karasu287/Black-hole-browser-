@@ -2061,7 +2061,7 @@
           <span>История обновлений (Changelog)</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="changelog-badge-latest">v1.16.0 • Новейшая</span>
+          <span class="changelog-badge-latest">v1.16.1 • Новейшая</span>
           <button type="button" class="btn-hide-changelog" id="btn-hide-changelog-header" title="Скрыть блок истории обновлений">
             <span>Скрыть</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -2070,7 +2070,41 @@
       </div>
 
       <div class="changelog-card">
-        <!-- Version 1.16.0 (Current) -->
+        <!-- Version 1.16.1 (Current) -->
+        <div class="version-block">
+          <div class="version-header">
+            <div class="version-title-group">
+              <span class="version-pill">v1.16.1</span>
+              <span class="version-name">Встроенный переводчик текста и страниц, плавная озвучка видео и выбор голосов</span>
+            </div>
+            <span class="version-date">16 Декабря 2026</span>
+          </div>
+          <ul class="version-items-list">
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-purple">Переводчик</span>
+                <strong>Перевод выделенного текста и целых страниц:</strong> перевод фрагментов по ПКМ с озвучкой и копированием, а также кнопка быстрого перевода всей страницы в омнибоксе с мгновенным возвратом оригинала.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-blue">Озвучка видео</span>
+                <strong>Плавный закадровый перевод в плеере:</strong> капсула <code>[ 文/A | ▾ ]</code> справа от кнопки PiP (появляется при наведении вверх видео), исправление субтитров YouTube, обрезка тишины и бесшовная озвучка без «бурундучьего» искажения тона (<code>preservesPitch</code>).
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-green">Голоса и темп</span>
+                <strong>Быстрое меню голосов и настройки:</strong> 5 вариантов озвучки (Адаптивный, Pavel, Dmitry, Elena, Irina) и выбор темпа речи (<code>1.0x</code>, Плавный, Быстрый) прямо из меню в плеере и в разделе Настройки.
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Version 1.16.0 -->
         <div class="version-block">
           <div class="version-header">
             <div class="version-title-group">
@@ -3752,7 +3786,7 @@
       document.body.classList.toggle('changelog-collapsed', Boolean(hidden));
       if (hidden) {
         changelogWrapper.classList.add('changelog-hidden');
-        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.0';
+        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.1';
         if (btnBottomLeft) {
           btnBottomLeft.title = 'Показать историю обновлений (Changelog)';
         }
