@@ -11,6 +11,7 @@ const dpiBypass = require('./dpiBypass');
 const storage = require('./storage');
 const downloadManager = require('./downloadManager');
 const defaultBrowser = require('./defaultBrowser');
+const translator = require('./translator');
 
 let isIpcInitialized = false;
 
@@ -638,6 +639,48 @@ function setupIpcHandlers(mainWindow) {
 
   ipcMain.handle('dpi-toggle', (event, enable) => {
     return dpiBypass.toggle(enable);
+  });
+
+  // --- Built-in Translator & Video TTS ---
+  ipcMain.handle('translate-get-languages', () => {
+    return translator.getSupportedLanguages();
+  });
+
+  ipcMain.handle('translate-text', async (_event, payload = {}) => {
+    const { text, targetLang, sourceLang, autoSwap } = payload;
+    const settings = storage.getSettings();
+    const tl = targetLang || settings.translateTargetLang || 'ru';
+    return await translator.translateSingle(text, tl, sourceLang || 'auto', Boolean(autoSwap));
+  });
+
+  ipcMain.handle('translate-batch', async (_event, payload = {}) => {
+    const { texts, targetLang, sourceLang } = payload;
+    const settings = storage.getSettings();
+    const tl = targetLang || settings.translateTargetLang || 'ru';
+    return await translator.translateBatch(texts, tl, sourceLang || 'auto');
+  });
+
+  ipcMain.handle('translate-tts', async (_event, payload = {}) => {
+    const { text, lang } = payload;
+    const settings = storage.getSettings();
+    const tl = lang || settings.translateTargetLang || 'ru';
+    return await translator.fetchTtsAudio(text, tl);
+  });
+
+  ipcMain.handle('translate-fetch-timedtext', async (_event, payload = {}) => {
+    return await translator.fetchTimedText(payload.url);
+  });
+
+  ipcMain.handle('translate-active-page', async (event, payload = {}) => {
+    const vm = getViewManager(event, defaultViewManager);
+    const activeTab = vm ? vm.getActiveTab() : null;
+    if (activeTab && activeTab.view && activeTab.view.webContents && !activeTab.view.webContents.isDestroyed()) {
+      const settings = storage.getSettings();
+      const targetLang = payload.targetLang || settings.translateTargetLang || 'ru';
+      activeTab.view.webContents.send('trigger-page-translate', { toggle: true, targetLang });
+      return { success: true };
+    }
+    return { success: false };
   });
 
   // --- Default Browser ---

@@ -100,6 +100,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Open External URL
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
 
+  // Built-in Translator
+  translateActivePage: (targetLang) => ipcRenderer.invoke('translate-active-page', { targetLang }),
+
   // Passwords
   getPasswords: () => ipcRenderer.invoke('passwords-get'),
   savePassword: (cred) => ipcRenderer.invoke('passwords-save', cred),

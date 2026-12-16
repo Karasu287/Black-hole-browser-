@@ -1099,6 +1099,17 @@ function setupNavigation() {
     window.electronAPI.navigate(isIncognitoWindow ? 'eclipse://incognito' : 'eclipse://newtab');
   });
 
+  const btnTranslatePage = document.getElementById('btn-translate-page');
+  if (btnTranslatePage) {
+    btnTranslatePage.addEventListener('click', () => {
+      const activeTab = currentTabs.find(t => t.id === activeTabId);
+      if (!activeTab || !activeTab.url || !/^https?:\/\//i.test(activeTab.url)) return;
+      if (window.electronAPI && typeof window.electronAPI.translateActivePage === 'function') {
+        window.electronAPI.translateActivePage();
+      }
+    });
+  }
+
   btnBookmarkToggle.addEventListener('click', async () => {
     const activeTab = currentTabs.find(t => t.id === activeTabId);
     if (!activeTab || !activeTab.url || activeTab.url.startsWith('eclipse://')) return;

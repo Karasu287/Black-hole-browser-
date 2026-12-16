@@ -1441,12 +1441,34 @@ function initPictureInPictureEngine() {
 
       let pipHideTimer = null;
 
+      function updateTranslateBtnState(btn, state, customText) {
+        if (!btn) return;
+        const label = btn.querySelector('.yt-vtr-label');
+        btn.classList.remove('vtr-active', 'vtr-loading');
+        if (state === 'active') {
+          btn.classList.add('vtr-active');
+          if (label) label.textContent = customText || 'Остановить перевод';
+        } else if (state === 'loading') {
+          btn.classList.add('vtr-loading');
+          if (label) label.textContent = customText || 'Переводим...';
+        } else {
+          if (label) label.textContent = customText || 'Перевести видео';
+        }
+      }
+
+      window.addEventListener('message', (ev) => {
+        if (!ev || !ev.data || ev.data.source !== 'bh-vtr-preload') return;
+        const trBtn = document.getElementById('yt-floating-translate-button');
+        updateTranslateBtnState(trBtn, ev.data.state, ev.data.label);
+      });
+
       function showYouTubePipBtn(delay = 2000) {
         const player = getYouTubePlayer();
+        const bar = document.getElementById('yt-floating-top-actions');
         const btn = document.getElementById('yt-floating-pip-button');
-        if (!btn || !player) return;
-        if (btn.parentElement !== player) {
-          player.appendChild(btn);
+        if (!bar || !btn || !player) return;
+        if (bar.parentElement !== player) {
+          player.appendChild(bar);
         }
 
         const video = player.querySelector('video') || document.querySelector('video');
@@ -1454,24 +1476,41 @@ function initPictureInPictureEngine() {
         const label = btn.querySelector('.yt-pip-label');
         if (label) label.textContent = isPip ? 'Вернуть видео' : 'Картинка в картинке';
 
-        btn.classList.add('visible');
+        bar.classList.add('visible');
 
         if (pipHideTimer) clearTimeout(pipHideTimer);
         if (delay > 0) {
           pipHideTimer = setTimeout(() => {
-            if (!btn.matches(':hover')) {
-              btn.classList.remove('visible');
+            if (!bar.matches(':hover')) {
+              bar.classList.remove('visible');
             }
           }, delay);
         }
       }
 
       function hideYouTubePipBtnNow() {
-        const btn = document.getElementById('yt-floating-pip-button');
-        if (btn && !btn.matches(':hover')) {
+        const bar = document.getElementById('yt-floating-top-actions');
+        if (bar && !bar.matches(':hover')) {
           if (pipHideTimer) clearTimeout(pipHideTimer);
-          btn.classList.remove('visible');
+          bar.classList.remove('visible');
         }
+      }
+
+      function getYouTubeCaptionTracks() {
+        try {
+          const p = getYouTubePlayer();
+          if (p && typeof p.getPlayerResponse === 'function') {
+            const pr = p.getPlayerResponse();
+            const tracks = pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer && pr.captions.playerCaptionsTracklistRenderer.captionTracks;
+            if (Array.isArray(tracks) && tracks.length > 0) return tracks;
+          }
+        } catch (e) {}
+        try {
+          const pr2 = window.ytInitialPlayerResponse;
+          const tracks2 = pr2 && pr2.captions && pr2.captions.playerCaptionsTracklistRenderer && pr2.captions.playerCaptionsTracklistRenderer.captionTracks;
+          if (Array.isArray(tracks2) && tracks2.length > 0) return tracks2;
+        } catch (e) {}
+        return [];
       }
 
       function setupYouTubeButton() {
@@ -1486,7 +1525,7 @@ function initPictureInPictureEngine() {
           const st = document.createElement('style');
           st.id = styleId;
           st.textContent = [
-            '#yt-floating-pip-button {',
+            '#yt-floating-top-actions {',
             '  position: absolute !important;',
             '  top: 14px !important;',
             '  left: 50% !important;',
@@ -1495,7 +1534,20 @@ function initPictureInPictureEngine() {
             '  display: flex !important;',
             '  align-items: center !important;',
             '  gap: 8px !important;',
-            '  padding: 7px 18px !important;',
+            '  opacity: 0 !important;',
+            '  pointer-events: none !important;',
+            '  transition: opacity 0.25s ease, transform 0.25s ease !important;',
+            '}',
+            '#yt-floating-top-actions.visible, #yt-floating-top-actions:hover {',
+            '  opacity: 1 !important;',
+            '  pointer-events: auto !important;',
+            '  transform: translateX(-50%) translateY(0) !important;',
+            '}',
+            '#yt-floating-pip-button, #yt-floating-translate-button {',
+            '  display: inline-flex !important;',
+            '  align-items: center !important;',
+            '  gap: 8px !important;',
+            '  padding: 7px 16px !important;',
             '  border-radius: 24px !important;',
             '  background: rgba(10, 10, 18, 0.94) !important;',
             '  backdrop-filter: blur(16px) !important;',
@@ -1506,43 +1558,52 @@ function initPictureInPictureEngine() {
             '  font-size: 13px !important;',
             '  font-weight: 600 !important;',
             '  letter-spacing: 0.2px !important;',
+            '  white-space: nowrap !important;',
             '  cursor: pointer !important;',
             '  user-select: none !important;',
             '  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 18px var(--pip-neon-glow, rgba(168, 85, 247, 0.5)) !important;',
-            '  opacity: 0 !important;',
-            '  pointer-events: none !important;',
-            '  transition: opacity 0.25s ease, transform 0.25s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;',
+            '  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;',
             '}',
-            '#yt-floating-pip-button.visible, #yt-floating-pip-button:hover {',
-            '  opacity: 1 !important;',
-            '  pointer-events: auto !important;',
-            '  transform: translateX(-50%) translateY(0) scale(1) !important;',
-            '}',
-            '#yt-floating-pip-button:hover {',
-            '  transform: translateX(-50%) translateY(0) scale(1.04) !important;',
+            '#yt-floating-pip-button:hover, #yt-floating-translate-button:hover {',
+            '  transform: scale(1.04) !important;',
             '  background: rgba(22, 22, 36, 0.98) !important;',
             '  border-color: var(--pip-neon-hover, #c084fc) !important;',
             '  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.95), 0 0 24px var(--pip-neon-glow-strong, rgba(168, 85, 247, 0.8)) !important;',
             '}',
-            '#yt-floating-pip-button:active {',
-            '  transform: translateX(-50%) scale(0.97) !important;',
+            '#yt-floating-pip-button:active, #yt-floating-translate-button:active {',
+            '  transform: scale(0.97) !important;',
             '}',
-            '#yt-floating-pip-button svg {',
+            '#yt-floating-translate-button.vtr-active {',
+            '  border-color: #10b981 !important;',
+            '  background: rgba(6, 78, 59, 0.92) !important;',
+            '  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 20px rgba(16, 185, 129, 0.55) !important;',
+            '}',
+            '#yt-floating-translate-button.vtr-loading {',
+            '  border-color: #06b6d4 !important;',
+            '}',
+            '#yt-floating-pip-button svg, #yt-floating-translate-button svg {',
             '  width: 16px !important;',
             '  height: 16px !important;',
             '  flex-shrink: 0 !important;',
             '  color: var(--pip-neon-hover, #c084fc) !important;',
+            '}',
+            '#yt-floating-translate-button.vtr-active svg {',
+            '  color: #34d399 !important;',
             '}'
           ].join('\\n');
           (document.head || document.documentElement).appendChild(st);
         }
 
-        let btn = document.getElementById('yt-floating-pip-button');
-        if (!btn) {
-          btn = document.createElement('div');
-          btn.id = 'yt-floating-pip-button';
-          // DOM API instead of innerHTML (YouTube Trusted Types CSP blocks innerHTML)
+        let bar = document.getElementById('yt-floating-top-actions');
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.id = 'yt-floating-top-actions';
+
           const svgNS = 'http://www.w3.org/2000/svg';
+
+          // 1. Left Button: Picture-in-Picture
+          const btn = document.createElement('div');
+          btn.id = 'yt-floating-pip-button';
           const svg = document.createElementNS(svgNS, 'svg');
           svg.setAttribute('viewBox', '0 0 24 24');
           svg.setAttribute('width', '16');
@@ -1581,18 +1642,63 @@ function initPictureInPictureEngine() {
             }
           }, true);
 
-          btn.addEventListener('mouseenter', () => {
+          // 2. Right Button: Yandex-style Video Voiceover Translator (TTS)
+          const trBtn = document.createElement('div');
+          trBtn.id = 'yt-floating-translate-button';
+          const trSvg = document.createElementNS(svgNS, 'svg');
+          trSvg.setAttribute('viewBox', '0 0 24 24');
+          trSvg.setAttribute('width', '16');
+          trSvg.setAttribute('height', '16');
+          trSvg.setAttribute('fill', 'none');
+          trSvg.setAttribute('stroke', 'currentColor');
+          trSvg.setAttribute('stroke-width', '2');
+          trSvg.setAttribute('stroke-linecap', 'round');
+          trSvg.setAttribute('stroke-linejoin', 'round');
+          const p1 = document.createElementNS(svgNS, 'path');
+          p1.setAttribute('d', 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z');
+          const p2 = document.createElementNS(svgNS, 'path');
+          p2.setAttribute('d', 'M19 10v2a7 7 0 0 1-14 0v-2');
+          const l1 = document.createElementNS(svgNS, 'line');
+          l1.setAttribute('x1', '12'); l1.setAttribute('y1', '19'); l1.setAttribute('x2', '12'); l1.setAttribute('y2', '23');
+          const l2 = document.createElementNS(svgNS, 'line');
+          l2.setAttribute('x1', '8'); l2.setAttribute('y1', '23'); l2.setAttribute('x2', '16'); l2.setAttribute('y2', '23');
+          trSvg.appendChild(p1);
+          trSvg.appendChild(p2);
+          trSvg.appendChild(l1);
+          trSvg.appendChild(l2);
+          trBtn.appendChild(trSvg);
+          const trLabel = document.createElement('span');
+          trLabel.className = 'yt-vtr-label';
+          trLabel.textContent = 'Перевести видео';
+          trBtn.appendChild(trLabel);
+
+          trBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            const tracks = getYouTubeCaptionTracks();
+            window.postMessage({
+              source: 'bh-yt-main',
+              action: 'toggle-video-translate',
+              tracks: tracks,
+              url: window.location.href
+            }, '*');
+          }, true);
+
+          bar.appendChild(btn);
+          bar.appendChild(trBtn);
+
+          bar.addEventListener('mouseenter', () => {
             if (pipHideTimer) clearTimeout(pipHideTimer);
-            btn.classList.add('visible');
+            bar.classList.add('visible');
           });
-          btn.addEventListener('mouseleave', () => {
+          bar.addEventListener('mouseleave', () => {
             if (pipHideTimer) clearTimeout(pipHideTimer);
             pipHideTimer = setTimeout(hideYouTubePipBtnNow, 2000);
           });
         }
 
-        if (btn.parentElement !== player) {
-          player.appendChild(btn);
+        if (bar.parentElement !== player) {
+          player.appendChild(bar);
         }
 
         const currentVideo = player.querySelector('video') || document.querySelector('video');
@@ -1602,7 +1708,7 @@ function initPictureInPictureEngine() {
         }
       }
 
-      // Отслеживание мыши: показываем кнопку только при наведении на верхнюю зону плеера
+      // Отслеживание мыши: показываем кнопки только при наведении на верхнюю зону плеера
       let lastMouseMoveTime = 0;
       window.addEventListener('mousemove', (e) => {
         const now = Date.now();
@@ -1631,8 +1737,8 @@ function initPictureInPictureEngine() {
         if (isInTopArea) {
           showYouTubePipBtn(2000);
         } else {
-          const btn = document.getElementById('yt-floating-pip-button');
-          if (btn && btn.classList.contains('visible') && !btn.matches(':hover') && !pipHideTimer) {
+          const bar = document.getElementById('yt-floating-top-actions');
+          if (bar && bar.classList.contains('visible') && !bar.matches(':hover') && !pipHideTimer) {
             pipHideTimer = setTimeout(hideYouTubePipBtnNow, 600);
           }
         }
@@ -1771,23 +1877,38 @@ function initPictureInPictureEngine() {
     } catch (e) {}
   });
 
-  // Universal PiP floating button for non-YouTube websites (Twitch, Rutube, VK Video, Kinopoisk, etc.)
+  // Universal PiP & Video Translate floating buttons for non-YouTube websites (Twitch, Rutube, VK Video, Kinopoisk, etc.)
   function injectPiPFloatingButton() {
     const isYT = (window.location.hostname || '').includes('youtube.com');
-    if (isYT) return; // YouTube handled natively by dedicated YouTube PiP engine
+    if (isYT) return; // YouTube handled natively by dedicated YouTube PiP & Translate engine
 
     const styleId = 'eclipse-pip-floating-styles';
     if (!document.getElementById(styleId)) {
       const style = document.createElement('style');
       style.id = styleId;
       style.textContent = `
-        .eclipse-pip-btn {
+        .eclipse-top-actions {
           position: absolute;
           z-index: 2147483647;
           display: flex;
           align-items: center;
           gap: 8px;
-          padding: 7px 18px;
+          opacity: 0;
+          pointer-events: none;
+          transform: translateX(-50%) translateY(-6px);
+          transition: opacity 0.25s ease, transform 0.25s ease;
+          user-select: none;
+        }
+        .eclipse-top-actions.visible, .eclipse-top-actions:hover {
+          opacity: 1 !important;
+          pointer-events: auto !important;
+          transform: translateX(-50%) translateY(0) !important;
+        }
+        .eclipse-pip-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 7px 16px;
           border-radius: 24px;
           background: rgba(10, 10, 18, 0.94);
           backdrop-filter: blur(16px);
@@ -1798,33 +1919,34 @@ function initPictureInPictureEngine() {
           font-size: 13px;
           font-weight: 600;
           letter-spacing: 0.2px;
+          white-space: nowrap;
           cursor: pointer;
-          opacity: 0;
-          pointer-events: none;
-          transform: translateX(-50%) translateY(-6px);
-          transition: opacity 0.25s ease, transform 0.25s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+          transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
           box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 18px var(--pip-neon-glow, rgba(168, 85, 247, 0.5));
           user-select: none;
         }
-        .eclipse-pip-btn.visible, .eclipse-pip-btn:hover {
-          opacity: 1 !important;
-          pointer-events: auto !important;
-          transform: translateX(-50%) translateY(0) scale(1) !important;
-        }
         .eclipse-pip-btn:hover {
-          transform: translateX(-50%) translateY(0) scale(1.04) !important;
+          transform: scale(1.04) !important;
           background: rgba(22, 22, 36, 0.98) !important;
           border-color: var(--pip-neon-hover, #c084fc) !important;
           box-shadow: 0 8px 30px rgba(0, 0, 0, 0.95), 0 0 24px var(--pip-neon-glow-strong, rgba(168, 85, 247, 0.8)) !important;
         }
         .eclipse-pip-btn:active {
-          transform: translateX(-50%) scale(0.97) !important;
+          transform: scale(0.97) !important;
+        }
+        .eclipse-pip-btn.vtr-active {
+          border-color: #10b981 !important;
+          background: rgba(6, 78, 59, 0.92) !important;
+          box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 20px rgba(16, 185, 129, 0.55) !important;
         }
         .eclipse-pip-btn svg {
           width: 16px;
           height: 16px;
           flex-shrink: 0;
           color: var(--pip-neon-hover, #c084fc);
+        }
+        .eclipse-pip-btn.vtr-active svg {
+          color: #34d399;
         }
       `;
       (document.head || document.documentElement).appendChild(style);
@@ -1833,14 +1955,19 @@ function initPictureInPictureEngine() {
     let hideTimer = null;
     let currentHoveredVideo = null;
 
-    function getOrCreateBtn() {
-      let btn = document.getElementById('eclipse-floating-pip-button');
-      if (!btn) {
-        btn = document.createElement('div');
+    function getOrCreateBar() {
+      let bar = document.getElementById('eclipse-floating-top-actions');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'eclipse-floating-top-actions';
+        bar.className = 'eclipse-top-actions';
+
+        const svgNS2 = 'http://www.w3.org/2000/svg';
+
+        // 1. Left Button: PiP
+        const btn = document.createElement('div');
         btn.id = 'eclipse-floating-pip-button';
         btn.className = 'eclipse-pip-btn';
-        // DOM API instead of innerHTML (safe for Trusted Types CSP)
-        const svgNS2 = 'http://www.w3.org/2000/svg';
         const svg2 = document.createElementNS(svgNS2, 'svg');
         svg2.setAttribute('viewBox', '0 0 24 24');
         svg2.setAttribute('width', '16');
@@ -1866,21 +1993,6 @@ function initPictureInPictureEngine() {
         pipText.className = 'eclipse-pip-text';
         pipText.textContent = 'Картинка в картинке';
         btn.appendChild(pipText);
-        document.body.appendChild(btn);
-
-        btn.addEventListener('mouseenter', () => {
-          if (hideTimer) clearTimeout(hideTimer);
-          btn.classList.add('visible');
-        });
-
-        btn.addEventListener('mouseleave', () => {
-          if (hideTimer) clearTimeout(hideTimer);
-          hideTimer = setTimeout(() => {
-            if (!btn.matches(':hover')) {
-              btn.classList.remove('visible');
-            }
-          }, 2000);
-        });
 
         btn.addEventListener('click', async (e) => {
           e.stopPropagation();
@@ -1901,8 +2013,66 @@ function initPictureInPictureEngine() {
             }
           }
         });
+
+        // 2. Right Button: Video Translation (TTS)
+        const trBtn = document.createElement('div');
+        trBtn.id = 'eclipse-floating-translate-button';
+        trBtn.className = 'eclipse-pip-btn';
+        const trSvg = document.createElementNS(svgNS2, 'svg');
+        trSvg.setAttribute('viewBox', '0 0 24 24');
+        trSvg.setAttribute('width', '16');
+        trSvg.setAttribute('height', '16');
+        trSvg.setAttribute('fill', 'none');
+        trSvg.setAttribute('stroke', 'currentColor');
+        trSvg.setAttribute('stroke-width', '2');
+        trSvg.setAttribute('stroke-linecap', 'round');
+        trSvg.setAttribute('stroke-linejoin', 'round');
+        const p1 = document.createElementNS(svgNS2, 'path');
+        p1.setAttribute('d', 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z');
+        const p2 = document.createElementNS(svgNS2, 'path');
+        p2.setAttribute('d', 'M19 10v2a7 7 0 0 1-14 0v-2');
+        const l1 = document.createElementNS(svgNS2, 'line');
+        l1.setAttribute('x1', '12'); l1.setAttribute('y1', '19'); l1.setAttribute('x2', '12'); l1.setAttribute('y2', '23');
+        const l2 = document.createElementNS(svgNS2, 'line');
+        l2.setAttribute('x1', '8'); l2.setAttribute('y1', '23'); l2.setAttribute('x2', '16'); l2.setAttribute('y2', '23');
+        trSvg.appendChild(p1);
+        trSvg.appendChild(p2);
+        trSvg.appendChild(l1);
+        trSvg.appendChild(l2);
+        trBtn.appendChild(trSvg);
+        const trText = document.createElement('span');
+        trText.className = 'eclipse-vtr-text';
+        trText.textContent = 'Перевести видео';
+        trBtn.appendChild(trText);
+
+        trBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const targetVideo = currentHoveredVideo || document.querySelector('video');
+          document.dispatchEvent(new CustomEvent('bh-universal-video-translate', {
+            detail: { video: targetVideo }
+          }));
+        });
+
+        bar.appendChild(btn);
+        bar.appendChild(trBtn);
+        document.body.appendChild(bar);
+
+        bar.addEventListener('mouseenter', () => {
+          if (hideTimer) clearTimeout(hideTimer);
+          bar.classList.add('visible');
+        });
+
+        bar.addEventListener('mouseleave', () => {
+          if (hideTimer) clearTimeout(hideTimer);
+          hideTimer = setTimeout(() => {
+            if (!bar.matches(':hover')) {
+              bar.classList.remove('visible');
+            }
+          }, 2000);
+        });
       }
-      return btn;
+      return bar;
     }
 
     function positionBtnForVideo(video, pRect) {
@@ -1912,38 +2082,39 @@ function initPictureInPictureEngine() {
 
       const isFullscreen = Boolean(document.fullscreenElement);
       const container = document.fullscreenElement || document.body;
-      const btn = getOrCreateBtn();
-      if (btn.parentElement !== container) {
-        container.appendChild(btn);
+      const bar = getOrCreateBar();
+      const btn = document.getElementById('eclipse-floating-pip-button');
+      if (bar.parentElement !== container) {
+        container.appendChild(bar);
       }
 
       currentHoveredVideo = video;
 
       const isPip = Boolean(document.pictureInPictureElement && (document.pictureInPictureElement === video || document.pictureInPictureElement.tagName === 'VIDEO'));
-      const textEl = btn.querySelector('.eclipse-pip-text');
+      const textEl = btn && btn.querySelector('.eclipse-pip-text');
       if (textEl) {
         textEl.textContent = isPip ? 'Вернуть видео' : 'Картинка в картинке';
       }
 
       if (isFullscreen) {
-        btn.style.position = 'fixed';
-        btn.style.top = '14px';
-        btn.style.left = '50%';
-        btn.style.transform = 'translateX(-50%)';
+        bar.style.position = 'fixed';
+        bar.style.top = '14px';
+        bar.style.left = '50%';
+        bar.style.transform = 'translateX(-50%)';
       } else {
         const top = Math.max(10, pRect.top + window.scrollY + 14);
         const centerX = pRect.left + window.scrollX + (pRect.width / 2);
 
-        btn.style.position = 'absolute';
-        btn.style.top = top + 'px';
-        btn.style.left = centerX + 'px';
-        btn.style.transform = 'translateX(-50%)';
+        bar.style.position = 'absolute';
+        bar.style.top = top + 'px';
+        bar.style.left = centerX + 'px';
+        bar.style.transform = 'translateX(-50%)';
       }
 
-      btn.classList.add('visible');
+      bar.classList.add('visible');
     }
 
-    // Отслеживание курсора: кнопка появляется только при наведении на верхнюю треть видео
+    // Отслеживание курсора: кнопки появляются только при наведении на верхнюю треть видео
     let lastUniversalMoveTime = 0;
     document.addEventListener('mousemove', (e) => {
       const now = Date.now();
@@ -1953,10 +2124,10 @@ function initPictureInPictureEngine() {
       const target = e.target;
       if (!target) return;
 
-      const btn = document.getElementById('eclipse-floating-pip-button');
-      if (btn && (btn === target || btn.contains(target))) {
+      const bar = document.getElementById('eclipse-floating-top-actions');
+      if (bar && (bar === target || bar.contains(target))) {
         if (hideTimer) clearTimeout(hideTimer);
-        btn.classList.add('visible');
+        bar.classList.add('visible');
         return;
       }
 
@@ -1983,25 +2154,26 @@ function initPictureInPictureEngine() {
           positionBtnForVideo(foundVideo, pRect);
           if (hideTimer) clearTimeout(hideTimer);
           hideTimer = setTimeout(() => {
-            if (btn && !btn.matches(':hover')) {
-              btn.classList.remove('visible');
+            const b = document.getElementById('eclipse-floating-top-actions');
+            if (b && !b.matches(':hover')) {
+              b.classList.remove('visible');
             }
-          }, 2000); // Ровно 2 секунды
+          }, 2000);
         } else {
-          if (btn && btn.classList.contains('visible') && !btn.matches(':hover') && !hideTimer) {
+          if (bar && bar.classList.contains('visible') && !bar.matches(':hover') && !hideTimer) {
             hideTimer = setTimeout(() => {
-              if (btn && !btn.matches(':hover')) {
-                btn.classList.remove('visible');
+              if (bar && !bar.matches(':hover')) {
+                bar.classList.remove('visible');
               }
             }, 600);
           }
         }
       } else {
-        if (btn && btn.classList.contains('visible') && !btn.matches(':hover')) {
+        if (bar && bar.classList.contains('visible') && !bar.matches(':hover')) {
           if (hideTimer) clearTimeout(hideTimer);
           hideTimer = setTimeout(() => {
-            if (btn && !btn.matches(':hover')) {
-              btn.classList.remove('visible');
+            if (bar && !bar.matches(':hover')) {
+              bar.classList.remove('visible');
             }
           }, 500);
         }
@@ -2014,6 +2186,550 @@ function initPictureInPictureEngine() {
   } else {
     injectPiPFloatingButton();
   }
+
+  // --- C. Video Voiceover Translation Engine (YouTube Captions + HTML5 TextTracks + Audio-Ducked TTS) ---
+  function initVideoTranslatorEngine() {
+    let isActive = false;
+    let targetLang = 'ru';
+    let activeVideo = null;
+    let savedVolume = 1.0;
+    let isDucked = false;
+    let cues = [];
+    let lastSpokenIdx = -1;
+    let isSpeakingCue = false;
+    let syncInterval = null;
+    let subOverlayEl = null;
+    let toastEl = null;
+    let audioCtx = null;
+    let activeAudioSource = null;
+    const ttsCache = new Map();
+    const ttsInflight = new Map();
+
+    ipcRenderer.invoke('settings-get').then((s) => {
+      if (s && s.translateTargetLang) targetLang = s.translateTargetLang;
+    }).catch(() => {});
+    ipcRenderer.on('settings-changed', (_e, s) => {
+      if (s && s.translateTargetLang) targetLang = s.translateTargetLang;
+    });
+
+    function notifyMainBtn(state, label) {
+      window.postMessage({ source: 'bh-vtr-preload', state, label }, '*');
+      const uBtn = document.getElementById('eclipse-floating-translate-button');
+      if (uBtn) {
+        uBtn.classList.toggle('vtr-active', state === 'active');
+        const txt = uBtn.querySelector('.eclipse-vtr-text');
+        if (txt) txt.textContent = label || (state === 'active' ? 'Остановить перевод' : 'Перевести видео');
+      }
+    }
+
+    function getPlayerBox(video) {
+      return document.fullscreenElement ||
+             document.getElementById('movie_player') ||
+             document.querySelector('.html5-video-player') ||
+             (video && video.parentElement) ||
+             document.body;
+    }
+
+    function showVideoToast(msg) {
+      try {
+        if (toastEl) toastEl.remove();
+        const box = getPlayerBox(activeVideo);
+        toastEl = document.createElement('div');
+        toastEl.id = 'bh-video-tr-toast';
+        toastEl.style.cssText = [
+          'position: fixed',
+          'top: 64px',
+          'left: 50%',
+          'transform: translateX(-50%)',
+          'z-index: 2147483647',
+          'background: rgba(12, 13, 22, 0.95)',
+          'border: 1px solid var(--pip-neon-color, #a855f7)',
+          'color: #f8fafc',
+          'padding: 8px 16px',
+          'border-radius: 10px',
+          'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          'font-size: 13px',
+          'font-weight: 600',
+          'box-shadow: 0 8px 24px rgba(0,0,0,0.8)',
+          'pointer-events: none'
+        ].join(';');
+        toastEl.textContent = msg;
+        (box || document.body).appendChild(toastEl);
+        setTimeout(() => {
+          if (toastEl) { toastEl.remove(); toastEl = null; }
+        }, 3200);
+      } catch (e) {}
+    }
+
+    function updateSubtitleOverlay(text, video) {
+      if (!text) {
+        if (subOverlayEl) subOverlayEl.style.display = 'none';
+        return;
+      }
+      const container = getPlayerBox(video);
+      if (!subOverlayEl) {
+        subOverlayEl = document.createElement('div');
+        subOverlayEl.id = 'bh-video-sub-overlay';
+        subOverlayEl.style.cssText = [
+          'position: absolute',
+          'bottom: 64px',
+          'left: 50%',
+          'transform: translateX(-50%)',
+          'max-width: 82%',
+          'padding: 6px 14px',
+          'border-radius: 10px',
+          'background: rgba(8, 10, 16, 0.84)',
+          'border: 1px solid rgba(255, 255, 255, 0.14)',
+          'color: #ffffff',
+          'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          'font-size: 15px',
+          'font-weight: 500',
+          'line-height: 1.35',
+          'text-align: center',
+          'pointer-events: none',
+          'z-index: 2147483640',
+          'box-shadow: 0 4px 16px rgba(0, 0, 0, 0.65)'
+        ].join(';');
+      }
+      if (subOverlayEl.parentElement !== container) {
+        container.appendChild(subOverlayEl);
+      }
+      subOverlayEl.textContent = text;
+      subOverlayEl.style.display = 'block';
+    }
+
+    function setDucking(duck) {
+      if (!activeVideo) return;
+      if (duck && !isDucked) {
+        if (activeVideo.volume > 0.25) savedVolume = activeVideo.volume;
+        activeVideo.volume = Math.max(0.05, savedVolume * 0.18);
+        isDucked = true;
+      } else if (!duck && isDucked) {
+        activeVideo.volume = Math.min(1, Math.max(0.05, savedVolume));
+        isDucked = false;
+      }
+    }
+
+    function stopCurrentSpeech() {
+      try {
+        if (activeAudioSource) {
+          activeAudioSource.onended = null;
+          activeAudioSource.stop();
+          activeAudioSource.disconnect();
+          activeAudioSource = null;
+        }
+      } catch (e) {}
+      try {
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+      } catch (e) {}
+      isSpeakingCue = false;
+      setDucking(false);
+    }
+
+    let boundVideoHandlers = null;
+
+    function detachVideoListeners() {
+      if (boundVideoHandlers && boundVideoHandlers.video) {
+        boundVideoHandlers.video.removeEventListener('pause', boundVideoHandlers.onPauseOrSeek);
+        boundVideoHandlers.video.removeEventListener('seeked', boundVideoHandlers.onPauseOrSeek);
+        boundVideoHandlers.video.removeEventListener('ended', boundVideoHandlers.onEndedOrReset);
+      }
+      boundVideoHandlers = null;
+    }
+
+    function stopVideoTranslation() {
+      isActive = false;
+      detachVideoListeners();
+      if (syncInterval) {
+        clearInterval(syncInterval);
+        syncInterval = null;
+      }
+      stopCurrentSpeech();
+      if (subOverlayEl) {
+        subOverlayEl.remove();
+        subOverlayEl = null;
+      }
+      cues = [];
+      lastSpokenIdx = -1;
+      ttsCache.clear();
+      ttsInflight.clear();
+      notifyMainBtn('idle', 'Перевести видео');
+    }
+
+    function groupCaptionCues(rawCues) {
+      const grouped = [];
+      let cur = null;
+      for (const item of rawCues) {
+        const txt = String(item.text || '').replace(/\s+/g, ' ').trim();
+        if (!txt || /^\[.*\]$/.test(txt)) continue;
+        if (!cur) {
+          cur = { startSec: item.startSec, endSec: item.endSec, text: txt };
+          continue;
+        }
+        const gap = item.startSec - cur.endSec;
+        const combinedLen = cur.text.length + 1 + txt.length;
+        const duration = item.endSec - cur.startSec;
+        const endsSentence = /[.!?…]$/.test(cur.text);
+
+        if (!endsSentence && gap < 1.15 && combinedLen <= 120 && duration <= 6.5) {
+          cur.text += ' ' + txt;
+          cur.endSec = Math.max(cur.endSec, item.endSec);
+        } else {
+          grouped.push(cur);
+          cur = { startSec: item.startSec, endSec: item.endSec, text: txt };
+        }
+      }
+      if (cur) grouped.push(cur);
+      for (let i = 0; i < grouped.length - 1; i++) {
+        if (grouped[i].endSec > grouped[i + 1].startSec - 0.05) {
+          grouped[i].endSec = Math.max(grouped[i].startSec + 0.3, grouped[i + 1].startSec - 0.05);
+        }
+      }
+      return grouped;
+    }
+
+    async function fetchCaptionText(url) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) return await res.text();
+      } catch (e) {}
+      return await ipcRenderer.invoke('translate-fetch-timedtext', { url });
+    }
+
+    function parseJson3Cues(jsonText) {
+      const data = JSON.parse(jsonText);
+      const raw = [];
+      const events = (data && Array.isArray(data.events)) ? data.events : [];
+      for (const ev of events) {
+        if (!ev || !Array.isArray(ev.segs) || typeof ev.tStartMs !== 'number') continue;
+        const text = ev.segs.map((s) => s.utf8 || '').join('').replace(/\n/g, ' ').trim();
+        if (!text) continue;
+        const startSec = ev.tStartMs / 1000;
+        const durSec = (ev.dDurationMs || 2500) / 1000;
+        raw.push({ startSec, endSec: startSec + durSec, text });
+      }
+      return raw;
+    }
+
+    function prefetchTts(text) {
+      if (!text || ttsCache.has(text) || ttsInflight.has(text)) return;
+      const p = ipcRenderer.invoke('translate-tts', { text, lang: targetLang })
+        .then((res) => {
+          if (res && res.dataUrl) ttsCache.set(text, res.dataUrl);
+        })
+        .catch(() => {})
+        .finally(() => { ttsInflight.delete(text); });
+      ttsInflight.set(text, p);
+    }
+
+    async function speakCue(cue, nextCueStartSec) {
+      if (!isActive || !cue || !cue.text) return;
+      stopCurrentSpeech();
+      isSpeakingCue = true;
+      setDucking(true);
+      updateSubtitleOverlay(cue.text, activeVideo);
+
+      const windowSec = Math.max(1.8, Math.min(8.0, (nextCueStartSec || (cue.endSec + 1.0)) - cue.startSec));
+
+      try {
+        let dataUrl = ttsCache.get(cue.text);
+        if (!dataUrl && ttsInflight.has(cue.text)) {
+          await ttsInflight.get(cue.text);
+          dataUrl = ttsCache.get(cue.text);
+        }
+        if (!dataUrl) {
+          const res = await ipcRenderer.invoke('translate-tts', { text: cue.text, lang: targetLang });
+          if (res && res.dataUrl) {
+            dataUrl = res.dataUrl;
+            ttsCache.set(cue.text, dataUrl);
+          }
+        }
+        if (!isActive) return;
+
+        if (dataUrl) {
+          const base64 = dataUrl.split(',')[1];
+          const binary = atob(base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          if (!audioCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioCtx();
+          }
+          if (audioCtx.state === 'suspended') await audioCtx.resume();
+          const decoded = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+          if (!isActive) return;
+
+          const rate = Math.min(1.55, Math.max(1.0, (decoded.duration / windowSec) * 1.04));
+          await new Promise((resolve) => {
+            const src = audioCtx.createBufferSource();
+            src.buffer = decoded;
+            src.playbackRate.value = rate;
+            src.connect(audioCtx.destination);
+            activeAudioSource = src;
+            src.onended = () => {
+              if (activeAudioSource === src) activeAudioSource = null;
+              resolve();
+            };
+            src.start(0);
+          });
+        } else {
+          throw new Error('No audio URL');
+        }
+      } catch (err) {
+        if (!isActive) return;
+        await new Promise((resolve) => {
+          if (!window.speechSynthesis) return resolve();
+          try {
+            window.speechSynthesis.cancel();
+            const utt = new SpeechSynthesisUtterance(cue.text);
+            utt.lang = targetLang === 'ru' ? 'ru-RU' : targetLang;
+            utt.rate = 1.15;
+            utt.onend = () => resolve();
+            utt.onerror = () => resolve();
+            window.speechSynthesis.speak(utt);
+          } catch (e) {
+            resolve();
+          }
+        });
+      } finally {
+        if (isActive) {
+          isSpeakingCue = false;
+          setDucking(false);
+        }
+      }
+    }
+
+    function startSyncLoop(video) {
+      detachVideoListeners();
+      activeVideo = video;
+      savedVolume = video.volume > 0.1 ? video.volume : 1.0;
+
+      const onPauseOrSeek = () => {
+        stopCurrentSpeech();
+        if (activeVideo && activeVideo.paused) {
+          lastSpokenIdx = -1;
+        }
+      };
+      const onEndedOrReset = () => stopVideoTranslation();
+
+      video.addEventListener('pause', onPauseOrSeek);
+      video.addEventListener('seeked', onPauseOrSeek);
+      video.addEventListener('ended', onEndedOrReset);
+      boundVideoHandlers = { video, onPauseOrSeek, onEndedOrReset };
+
+      if (syncInterval) clearInterval(syncInterval);
+      syncInterval = setInterval(() => {
+        if (!isActive || !activeVideo || !activeVideo.isConnected) {
+          stopVideoTranslation();
+          return;
+        }
+        if (activeVideo.paused) return;
+
+        const curT = activeVideo.currentTime;
+        let idx = -1;
+        for (let i = 0; i < cues.length; i++) {
+          const nextStart = i < cues.length - 1 ? cues[i + 1].startSec : Infinity;
+          if (curT >= cues[i].startSec - 0.15 && curT < nextStart - 0.05 && curT <= cues[i].endSec + 1.2) {
+            idx = i;
+            break;
+          }
+        }
+
+        if (idx === -1) {
+          if (!isSpeakingCue) {
+            updateSubtitleOverlay('', activeVideo);
+            setDucking(false);
+          }
+          return;
+        }
+
+        // Prefetch upcoming 2 cues for zero-lag voiceover
+        if (cues[idx + 1]) prefetchTts(cues[idx + 1].text);
+        if (cues[idx + 2]) prefetchTts(cues[idx + 2].text);
+
+        if (idx !== lastSpokenIdx && !isSpeakingCue) {
+          lastSpokenIdx = idx;
+          const nextStart = cues[idx + 1] ? cues[idx + 1].startSec : (cues[idx].endSec + 1.5);
+          speakCue(cues[idx], nextStart);
+        }
+      }, 120);
+    }
+
+    async function extractTracksFromWatchHtml(pageUrl) {
+      const html = await fetch(pageUrl).then((r) => r.text());
+      const marker = '"captionTracks":';
+      const idx = html.indexOf(marker);
+      if (idx === -1) return [];
+      const startArr = html.indexOf('[', idx);
+      if (startArr === -1) return [];
+      let depth = 0;
+      let endArr = -1;
+      for (let i = startArr; i < html.length; i++) {
+        if (html[i] === '[') depth++;
+        else if (html[i] === ']') {
+          depth--;
+          if (depth === 0) { endArr = i + 1; break; }
+        }
+      }
+      if (endArr === -1) return [];
+      return JSON.parse(html.slice(startArr, endArr));
+    }
+
+    async function startYouTubeVideoTranslate(initialTracks, pageUrl) {
+      const video = document.querySelector('#movie_player video') || document.querySelector('video');
+      if (!video) {
+        showVideoToast('Видеоплеер не найден');
+        notifyMainBtn('idle');
+        return;
+      }
+      activeVideo = video;
+      notifyMainBtn('loading', 'Получение субтитров...');
+
+      try {
+        let tracks = Array.isArray(initialTracks) && initialTracks.length > 0 ? initialTracks : [];
+        if (tracks.length === 0 && pageUrl) {
+          tracks = await extractTracksFromWatchHtml(pageUrl);
+        }
+        if (!tracks || tracks.length === 0) {
+          showVideoToast('У этого видео нет субтитров для перевода');
+          notifyMainBtn('idle');
+          return;
+        }
+
+        // Prefer non-target language manual track, then auto-generated
+        const nonTarget = tracks.filter((t) => !(t.languageCode || '').toLowerCase().startsWith(targetLang.toLowerCase()));
+        if (nonTarget.length === 0) {
+          showVideoToast('Видео уже на выбранном языке');
+          notifyMainBtn('idle');
+          return;
+        }
+        const track = nonTarget.find((t) => t.languageCode === 'en' && t.kind !== 'asr') ||
+                      nonTarget.find((t) => t.kind !== 'asr') ||
+                      nonTarget.find((t) => t.languageCode === 'en') ||
+                      nonTarget[0];
+
+        if (!track || !track.baseUrl) {
+          showVideoToast('Не найдена дорожка субтитров');
+          notifyMainBtn('idle');
+          return;
+        }
+
+        notifyMainBtn('loading', 'Перевод дорожки...');
+        let parsedCues = [];
+        let alreadyTranslated = false;
+
+        // First try YouTube's built-in tlang parameter (fast), otherwise fetch original & batch-translate
+        try {
+          const tlangUrl = `${track.baseUrl}&tlang=${encodeURIComponent(targetLang)}&fmt=json3`;
+          const tJson = await fetchCaptionText(tlangUrl);
+          parsedCues = groupCaptionCues(parseJson3Cues(tJson));
+          if (parsedCues.length > 0) alreadyTranslated = true;
+        } catch (e) {}
+
+        if (!alreadyTranslated) {
+          const origJson = await fetchCaptionText(`${track.baseUrl}&fmt=json3`);
+          parsedCues = groupCaptionCues(parseJson3Cues(origJson));
+          if (parsedCues.length > 0) {
+            const texts = parsedCues.map((c) => c.text);
+            const resp = await ipcRenderer.invoke('translate-batch', {
+              texts,
+              targetLang,
+              sourceLang: track.languageCode || 'auto'
+            });
+            const trs = (resp && resp.translations) || texts;
+            parsedCues = parsedCues.map((c, i) => ({ ...c, text: trs[i] || c.text }));
+          }
+        }
+
+        if (parsedCues.length === 0) {
+          showVideoToast('Субтитры пустые');
+          notifyMainBtn('idle');
+          return;
+        }
+
+        cues = parsedCues;
+        isActive = true;
+        lastSpokenIdx = -1;
+        notifyMainBtn('active', 'Остановить перевод');
+        showVideoToast(`🎙️ Перевод видео запущен (${cues.length} фраз)`);
+        if (cues[0]) prefetchTts(cues[0].text);
+        if (cues[1]) prefetchTts(cues[1].text);
+        startSyncLoop(video);
+      } catch (err) {
+        showVideoToast('Ошибка перевода видео: ' + err.message);
+        notifyMainBtn('idle');
+      }
+    }
+
+    async function startUniversalVideoTranslate(video) {
+      const v = video || document.querySelector('video');
+      if (!v) return;
+      activeVideo = v;
+      try {
+        const textTracks = Array.from(v.textTracks || []);
+        let usableTrack = textTracks.find((t) => (t.kind === 'subtitles' || t.kind === 'captions'));
+        if (!usableTrack) {
+          showVideoToast('У этого видео нет дорожки субтитров');
+          notifyMainBtn('idle');
+          return;
+        }
+        if (usableTrack.mode === 'disabled') usableTrack.mode = 'hidden';
+        await new Promise((r) => setTimeout(r, 250));
+        const rawCues = Array.from(usableTrack.cues || []).map((c) => ({
+          startSec: c.startTime,
+          endSec: c.endTime,
+          text: String(c.text || '').replace(/<[^>]+>/g, ' ')
+        }));
+        const grouped = groupCaptionCues(rawCues);
+        if (grouped.length === 0) {
+          showVideoToast('Дорожка субтитров пуста');
+          notifyMainBtn('idle');
+          return;
+        }
+        notifyMainBtn('loading', 'Перевод субтитров...');
+        const resp = await ipcRenderer.invoke('translate-batch', {
+          texts: grouped.map((g) => g.text),
+          targetLang,
+          sourceLang: 'auto'
+        });
+        const trs = (resp && resp.translations) || grouped.map((g) => g.text);
+        cues = grouped.map((g, i) => ({ ...g, text: trs[i] || g.text }));
+        isActive = true;
+        lastSpokenIdx = -1;
+        notifyMainBtn('active', 'Остановить перевод');
+        showVideoToast(`🎙️ Перевод видео запущен (${cues.length} фраз)`);
+        startSyncLoop(v);
+      } catch (err) {
+        showVideoToast('Ошибка перевода: ' + err.message);
+        notifyMainBtn('idle');
+      }
+    }
+
+    window.addEventListener('message', (ev) => {
+      if (!ev || !ev.data || ev.data.source !== 'bh-yt-main') return;
+      if (ev.data.action === 'toggle-video-translate') {
+        if (isActive) {
+          stopVideoTranslation();
+        } else {
+          startYouTubeVideoTranslate(ev.data.tracks, ev.data.url);
+        }
+      }
+    });
+
+    document.addEventListener('bh-universal-video-translate', (ev) => {
+      if (isActive) {
+        stopVideoTranslation();
+      } else {
+        startUniversalVideoTranslate(ev.detail && ev.detail.video);
+      }
+    });
+
+    window.addEventListener('yt-navigate-finish', () => {
+      if (isActive) stopVideoTranslation();
+    });
+  }
+
+  initVideoTranslatorEngine();
 }
 
 try { initYouTubeTheaterMode(); } catch(e) { console.warn(e); }
@@ -2891,4 +3607,602 @@ function initMyinstantsOptimizer() {
 }
 
 initMyinstantsOptimizer();
+
+// 11. Built-in Translator (Selection Popup + Full-Page Translation, Trusted-Types Safe)
+function initBuiltInTranslator() {
+  if (window.__bh_translator_init__) return;
+  window.__bh_translator_init__ = true;
+
+  const isInternal = window.location.protocol === 'eclipse:' || window.location.protocol === 'blackhole:' || window.location.protocol === 'file:';
+  if (isInternal) return;
+
+  const LANGS = [
+    { code: 'ru', label: 'Русский' },
+    { code: 'en', label: 'English' },
+    { code: 'uk', label: 'Українська' },
+    { code: 'de', label: 'Deutsch' },
+    { code: 'fr', label: 'Français' },
+    { code: 'es', label: 'Español' },
+    { code: 'it', label: 'Italiano' },
+    { code: 'zh-CN', label: '中文' },
+    { code: 'ja', label: '日本語' },
+    { code: 'ko', label: '한국어' },
+    { code: 'tr', label: 'Türkçe' }
+  ];
+
+  let preferredTargetLang = 'ru';
+  let lastPointerPos = { x: Math.round(window.innerWidth / 2), y: 120 };
+
+  ipcRenderer.invoke('settings-get').then((s) => {
+    if (s && s.translateTargetLang) preferredTargetLang = s.translateTargetLang;
+  }).catch(() => {});
+
+  ipcRenderer.on('settings-changed', (_e, s) => {
+    if (s && s.translateTargetLang) preferredTargetLang = s.translateTargetLang;
+  });
+
+  document.addEventListener('contextmenu', (e) => {
+    lastPointerPos = { x: e.clientX, y: e.clientY };
+  }, true);
+
+  function ensureTranslatorStyles() {
+    const id = 'bh-translator-styles';
+    if (document.getElementById(id)) return;
+    const st = document.createElement('style');
+    st.id = id;
+    st.textContent = `
+      #bh-selection-translate-popup {
+        position: fixed;
+        z-index: 2147483647;
+        width: 340px;
+        max-width: calc(100vw - 24px);
+        background: rgba(12, 13, 22, 0.96);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border: 1.5px solid var(--pip-neon-color, #a855f7);
+        border-radius: 14px;
+        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.85), 0 0 22px var(--pip-neon-glow, rgba(168, 85, 247, 0.35));
+        color: #f8fafc;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 13px;
+        line-height: 1.45;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        box-sizing: border-box;
+      }
+      #bh-selection-translate-popup * { box-sizing: border-box; font-family: inherit; }
+      .bh-tr-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        padding-bottom: 8px;
+      }
+      .bh-tr-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+        font-size: 12.5px;
+        color: #e2e8f0;
+      }
+      .bh-tr-lang-badge {
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 5px;
+        padding: 1px 6px;
+        font-size: 11px;
+        text-transform: uppercase;
+        color: #cbd5e1;
+      }
+      .bh-tr-select {
+        background: #171928;
+        color: #f8fafc;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 6px;
+        padding: 3px 6px;
+        font-size: 12px;
+        outline: none;
+        cursor: pointer;
+      }
+      .bh-tr-icon-btn {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #cbd5e1;
+        border-radius: 7px;
+        height: 26px;
+        min-width: 26px;
+        padding: 0 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        transition: all 0.15s ease;
+      }
+      .bh-tr-icon-btn:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: var(--pip-neon-color, #a855f7);
+        color: #ffffff;
+      }
+      .bh-tr-source {
+        font-size: 11.5px;
+        color: #94a3b8;
+        max-height: 52px;
+        overflow-y: auto;
+        border-left: 2px solid rgba(255, 255, 255, 0.16);
+        padding-left: 8px;
+      }
+      .bh-tr-result {
+        font-size: 13.5px;
+        color: #ffffff;
+        max-height: 190px;
+        overflow-y: auto;
+        user-select: text;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .bh-tr-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding-top: 4px;
+      }
+      #bh-page-translate-bar {
+        position: fixed;
+        top: 12px;
+        right: 16px;
+        z-index: 2147483647;
+        background: rgba(12, 13, 22, 0.96);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border: 1.5px solid var(--pip-neon-color, #a855f7);
+        border-radius: 12px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8), 0 0 18px var(--pip-neon-glow, rgba(168, 85, 247, 0.35));
+        color: #f8fafc;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 12.5px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+    `;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  // Shared Web Audio API TTS player (bypasses page media-src CSP) with SpeechSynthesis fallback
+  let _bhAudioCtx = null;
+  let _bhActiveSource = null;
+
+  async function stopSharedTts() {
+    try {
+      if (_bhActiveSource) {
+        _bhActiveSource.stop();
+        _bhActiveSource.disconnect();
+        _bhActiveSource = null;
+      }
+    } catch (e) {}
+    try {
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+
+  async function playTtsViaWebAudio(dataUrl, playbackRate = 1.0) {
+    const base64 = dataUrl.split(',')[1];
+    if (!base64) throw new Error('No audio payload');
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    if (!_bhAudioCtx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      _bhAudioCtx = new AudioCtx();
+    }
+    if (_bhAudioCtx.state === 'suspended') {
+      await _bhAudioCtx.resume();
+    }
+    const decoded = await _bhAudioCtx.decodeAudioData(bytes.buffer.slice(0));
+    return new Promise((resolve) => {
+      const src = _bhAudioCtx.createBufferSource();
+      src.buffer = decoded;
+      src.playbackRate.value = playbackRate;
+      src.connect(_bhAudioCtx.destination);
+      _bhActiveSource = src;
+      src.onended = () => {
+        if (_bhActiveSource === src) _bhActiveSource = null;
+        resolve();
+      };
+      src.start(0);
+    });
+  }
+
+  function playTtsFallbackSpeech(text, lang, rate = 1.05) {
+    return new Promise((resolve) => {
+      if (!window.speechSynthesis) return resolve();
+      try {
+        window.speechSynthesis.cancel();
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = lang === 'ru' ? 'ru-RU' : lang;
+        utt.rate = rate;
+        utt.onend = () => resolve();
+        utt.onerror = () => resolve();
+        window.speechSynthesis.speak(utt);
+      } catch (e) {
+        resolve();
+      }
+    });
+  }
+
+  // --- Selection Translation Popup ---
+  let activePopup = null;
+
+  function closeSelectionPopup() {
+    if (activePopup) {
+      activePopup.remove();
+      activePopup = null;
+    }
+    stopSharedTts();
+  }
+
+  document.addEventListener('mousedown', (e) => {
+    if (activePopup && !activePopup.contains(e.target)) {
+      closeSelectionPopup();
+    }
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activePopup) {
+      closeSelectionPopup();
+    }
+  }, true);
+
+  async function showSelectionTranslatePopup(rawText, initialTargetLang) {
+    const cleanText = String(rawText || '').trim();
+    if (!cleanText) return;
+    ensureTranslatorStyles();
+    closeSelectionPopup();
+
+    let rect = null;
+    try {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const r = sel.getRangeAt(0).getBoundingClientRect();
+        if (r && (r.width > 0 || r.height > 0)) rect = r;
+      }
+    } catch (e) {}
+
+    const popup = document.createElement('div');
+    popup.id = 'bh-selection-translate-popup';
+
+    const head = document.createElement('div');
+    head.className = 'bh-tr-head';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'bh-tr-title-wrap';
+    const globeSpan = document.createElement('span');
+    globeSpan.textContent = '🌐';
+    const srcBadge = document.createElement('span');
+    srcBadge.className = 'bh-tr-lang-badge';
+    srcBadge.textContent = 'auto';
+    const arrowSpan = document.createElement('span');
+    arrowSpan.textContent = '→';
+    const langSelect = document.createElement('select');
+    langSelect.className = 'bh-tr-select';
+    LANGS.forEach((l) => {
+      const opt = document.createElement('option');
+      opt.value = l.code;
+      opt.textContent = l.label;
+      langSelect.appendChild(opt);
+    });
+    let currentTarget = initialTargetLang || preferredTargetLang || 'ru';
+    langSelect.value = currentTarget;
+
+    titleWrap.appendChild(globeSpan);
+    titleWrap.appendChild(srcBadge);
+    titleWrap.appendChild(arrowSpan);
+    titleWrap.appendChild(langSelect);
+
+    const headBtns = document.createElement('div');
+    headBtns.style.display = 'flex';
+    headBtns.style.gap = '6px';
+
+    const speakBtn = document.createElement('button');
+    speakBtn.type = 'button';
+    speakBtn.className = 'bh-tr-icon-btn';
+    speakBtn.title = 'Озвучить перевод';
+    speakBtn.textContent = '🔊';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'bh-tr-icon-btn';
+    closeBtn.title = 'Закрыть';
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', closeSelectionPopup);
+
+    headBtns.appendChild(speakBtn);
+    headBtns.appendChild(closeBtn);
+    head.appendChild(titleWrap);
+    head.appendChild(headBtns);
+
+    const srcBox = document.createElement('div');
+    srcBox.className = 'bh-tr-source';
+    srcBox.textContent = cleanText.length > 260 ? cleanText.slice(0, 260) + '...' : cleanText;
+
+    const resBox = document.createElement('div');
+    resBox.className = 'bh-tr-result';
+    resBox.textContent = 'Перевод...';
+
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'bh-tr-actions';
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'bh-tr-icon-btn';
+    copyBtn.textContent = '📋 Копировать';
+    actionsRow.appendChild(copyBtn);
+
+    popup.appendChild(head);
+    popup.appendChild(srcBox);
+    popup.appendChild(resBox);
+    popup.appendChild(actionsRow);
+
+    (document.body || document.documentElement).appendChild(popup);
+    activePopup = popup;
+
+    // Clamp position inside viewport near selection or pointer
+    const anchorX = rect ? rect.left : lastPointerPos.x;
+    const anchorY = rect ? rect.bottom + 8 : lastPointerPos.y + 10;
+    const pRect = popup.getBoundingClientRect();
+    const left = Math.max(12, Math.min(window.innerWidth - pRect.width - 12, anchorX));
+    let top = anchorY;
+    if (top + pRect.height > window.innerHeight - 12) {
+      top = Math.max(12, (rect ? rect.top - pRect.height - 8 : window.innerHeight - pRect.height - 16));
+    }
+    popup.style.left = `${Math.round(left)}px`;
+    popup.style.top = `${Math.round(top)}px`;
+
+    let latestTranslated = '';
+    async function runTranslate(lang, allowAutoSwap) {
+      resBox.textContent = 'Перевод...';
+      try {
+        const resp = await ipcRenderer.invoke('translate-text', {
+          text: cleanText,
+          targetLang: lang,
+          sourceLang: 'auto',
+          autoSwap: allowAutoSwap
+        });
+        if (!activePopup) return;
+        latestTranslated = (resp && resp.translatedText) || '';
+        resBox.textContent = latestTranslated || 'Не удалось перевести';
+        if (resp && resp.detectedLang) srcBadge.textContent = resp.detectedLang;
+        if (resp && resp.targetLang) {
+          currentTarget = resp.targetLang;
+          langSelect.value = currentTarget;
+        }
+      } catch (err) {
+        resBox.textContent = 'Ошибка перевода: ' + err.message;
+      }
+    }
+
+    langSelect.addEventListener('change', () => {
+      currentTarget = langSelect.value;
+      preferredTargetLang = currentTarget;
+      ipcRenderer.invoke('settings-update', { translateTargetLang: currentTarget }).catch(() => {});
+      runTranslate(currentTarget, false);
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      if (!latestTranslated) return;
+      try {
+        await navigator.clipboard.writeText(latestTranslated);
+        copyBtn.textContent = '✓ Скопировано';
+        setTimeout(() => { copyBtn.textContent = '📋 Копировать'; }, 1500);
+      } catch (e) {}
+    });
+
+    speakBtn.addEventListener('click', async () => {
+      if (!latestTranslated) return;
+      await stopSharedTts();
+      speakBtn.textContent = '⏳';
+      try {
+        const tts = await ipcRenderer.invoke('translate-tts', { text: latestTranslated.slice(0, 360), lang: currentTarget });
+        speakBtn.textContent = '🔊';
+        if (tts && tts.dataUrl) {
+          await playTtsViaWebAudio(tts.dataUrl, 1.0);
+        } else {
+          await playTtsFallbackSpeech(latestTranslated, currentTarget, 1.0);
+        }
+      } catch (e) {
+        speakBtn.textContent = '🔊';
+        await playTtsFallbackSpeech(latestTranslated, currentTarget, 1.0);
+      }
+    });
+
+    runTranslate(currentTarget, true);
+  }
+
+  ipcRenderer.on('translate-selection-request', (_e, payload = {}) => {
+    const fallbackSel = window.getSelection ? String(window.getSelection()).trim() : '';
+    showSelectionTranslatePopup(payload.text || fallbackSel, payload.targetLang);
+  });
+
+  // --- Full-Page DOM Translator ---
+  const originalTextMap = new Map();
+  let isPageTranslated = false;
+  let isPageTranslating = false;
+  let pageBarEl = null;
+
+  function restorePageTranslation() {
+    for (const [node, orig] of originalTextMap.entries()) {
+      try {
+        if (node && node.parentNode) {
+          node.nodeValue = orig;
+        }
+      } catch (e) {}
+    }
+    originalTextMap.clear();
+    isPageTranslated = false;
+    if (pageBarEl) {
+      pageBarEl.remove();
+      pageBarEl = null;
+    }
+  }
+
+  function showOrUpdatePageBar(statusStr, targetLang) {
+    ensureTranslatorStyles();
+    if (!pageBarEl) {
+      pageBarEl = document.createElement('div');
+      pageBarEl.id = 'bh-page-translate-bar';
+
+      const statusSpan = document.createElement('span');
+      statusSpan.className = 'bh-pg-status';
+      statusSpan.style.fontWeight = '600';
+
+      const sel = document.createElement('select');
+      sel.className = 'bh-tr-select';
+      LANGS.forEach((l) => {
+        const opt = document.createElement('option');
+        opt.value = l.code;
+        opt.textContent = l.label;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', () => {
+        preferredTargetLang = sel.value;
+        ipcRenderer.invoke('settings-update', { translateTargetLang: sel.value }).catch(() => {});
+        translateWholePage(sel.value);
+      });
+
+      const restoreBtn = document.createElement('button');
+      restoreBtn.type = 'button';
+      restoreBtn.className = 'bh-tr-icon-btn';
+      restoreBtn.textContent = '↩ Оригинал';
+      restoreBtn.addEventListener('click', restorePageTranslation);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'bh-tr-icon-btn';
+      closeBtn.textContent = '✕';
+      closeBtn.title = 'Скрыть панель';
+      closeBtn.addEventListener('click', () => {
+        if (pageBarEl) {
+          pageBarEl.remove();
+          pageBarEl = null;
+        }
+      });
+
+      pageBarEl.appendChild(statusSpan);
+      pageBarEl.appendChild(sel);
+      pageBarEl.appendChild(restoreBtn);
+      pageBarEl.appendChild(closeBtn);
+      (document.body || document.documentElement).appendChild(pageBarEl);
+    }
+
+    const stEl = pageBarEl.querySelector('.bh-pg-status');
+    const selEl = pageBarEl.querySelector('.bh-tr-select');
+    if (stEl) stEl.textContent = statusStr;
+    if (selEl && targetLang) selEl.value = targetLang;
+  }
+
+  function collectTranslatableNodes() {
+    const root = document.body;
+    if (!root) return [];
+    const skipTags = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME', 'OBJECT', 'CODE', 'PRE', 'SVG', 'TEXTAREA', 'INPUT', 'SELECT', 'CANVAS', 'VIDEO', 'AUDIO']);
+    const nodes = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const val = node.nodeValue;
+        if (!val || !val.trim() || !/[a-zA-Zа-яА-ЯёЁ\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(val)) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        let parent = node.parentElement;
+        while (parent) {
+          if (skipTags.has(parent.tagName)) return NodeFilter.FILTER_REJECT;
+          if (parent.isContentEditable) return NodeFilter.FILTER_REJECT;
+          if (parent.id && (parent.id.startsWith('bh-') || parent.id.startsWith('eclipse-') || parent.id.startsWith('yt-floating'))) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          if (parent.classList && parent.classList.contains('notranslate')) return NodeFilter.FILTER_REJECT;
+          if (parent.getAttribute && parent.getAttribute('translate') === 'no') return NodeFilter.FILTER_REJECT;
+          parent = parent.parentElement;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let cur;
+    while ((cur = walker.nextNode())) {
+      nodes.push(cur);
+    }
+    return nodes;
+  }
+
+  async function translateWholePage(targetLang) {
+    if (isPageTranslating) return;
+    isPageTranslating = true;
+    const tl = targetLang || preferredTargetLang || 'ru';
+
+    try {
+      const nodes = collectTranslatableNodes();
+      if (nodes.length === 0) {
+        showOrUpdatePageBar('🌐 Нет текста для перевода', tl);
+        return;
+      }
+
+      const sources = nodes.map((n) => {
+        if (!originalTextMap.has(n)) {
+          originalTextMap.set(n, n.nodeValue);
+        }
+        return originalTextMap.get(n);
+      });
+
+      const chunkSize = 40;
+      const total = sources.length;
+      let doneCount = 0;
+      showOrUpdatePageBar('🌐 Перевод страницы: 0%', tl);
+
+      for (let i = 0; i < total; i += chunkSize) {
+        const sliceNodes = nodes.slice(i, i + chunkSize);
+        const sliceTexts = sources.slice(i, i + chunkSize);
+        const coreTexts = sliceTexts.map((t) => t.trim());
+        const resp = await ipcRenderer.invoke('translate-batch', {
+          texts: coreTexts,
+          targetLang: tl,
+          sourceLang: 'auto'
+        });
+        const translated = (resp && resp.translations) || coreTexts;
+        for (let k = 0; k < sliceNodes.length; k++) {
+          const orig = sliceTexts[k];
+          const tr = translated[k];
+          if (typeof tr === 'string' && tr.trim()) {
+            const lead = (orig.match(/^\s*/) || [''])[0];
+            const trail = (orig.match(/\s*$/) || [''])[0];
+            sliceNodes[k].nodeValue = `${lead}${tr.trim()}${trail}`;
+          }
+        }
+        doneCount += sliceNodes.length;
+        const pct = Math.min(100, Math.round((doneCount / total) * 100));
+        showOrUpdatePageBar(pct < 100 ? `🌐 Перевод страницы: ${pct}%` : `🌐 Переведено → ${tl.toUpperCase()}`, tl);
+      }
+
+      isPageTranslated = true;
+    } catch (err) {
+      showOrUpdatePageBar('🌐 Ошибка перевода: ' + err.message, tl);
+    } finally {
+      isPageTranslating = false;
+    }
+  }
+
+  ipcRenderer.on('trigger-page-translate', (_e, opts = {}) => {
+    if (opts.toggle && isPageTranslated) {
+      restorePageTranslation();
+    } else {
+      translateWholePage(opts.targetLang || preferredTargetLang);
+    }
+  });
+}
+
+try { initBuiltInTranslator(); } catch (e) { console.warn(e); }
+
 

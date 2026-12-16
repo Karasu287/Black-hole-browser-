@@ -1608,6 +1608,13 @@ class ViewManager {
         label: 'Копировать',
         role: 'copy'
       }));
+      menu.append(new MenuItem({
+        label: `🌐 Перевести «${query.length > 22 ? query.substring(0, 19) + '...' : query}»`,
+        click: () => {
+          const targetLang = storage.getSettings().translateTargetLang || 'ru';
+          wc.send('translate-selection-request', { text: query, targetLang });
+        }
+      }));
       menu.append(new MenuItem({ type: 'separator' }));
     }
 
@@ -1679,6 +1686,16 @@ class ViewManager {
       label: 'Перезагрузить',
       click: () => wc.reload()
     }));
+    const currentUrl = (tab && tab.url) || '';
+    if (/^https?:\/\//i.test(currentUrl)) {
+      menu.append(new MenuItem({
+        label: '🌐 Перевести всю страницу',
+        click: () => {
+          const targetLang = storage.getSettings().translateTargetLang || 'ru';
+          wc.send('trigger-page-translate', { toggle: true, targetLang });
+        }
+      }));
+    }
     menu.append(new MenuItem({ type: 'separator' }));
     menu.append(new MenuItem({
       label: 'Просмотреть код',
