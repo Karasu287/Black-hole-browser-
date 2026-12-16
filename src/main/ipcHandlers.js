@@ -671,6 +671,17 @@ function setupIpcHandlers(mainWindow) {
     return await translator.fetchTimedText(payload.url);
   });
 
+  ipcMain.handle('translate-yt-captions', async (_event, payload = {}) => {
+    const settings = storage.getSettings();
+    const targetLang = payload.targetLang || settings.translateTargetLang || 'ru';
+    return await translator.fetchYouTubeCaptions({
+      videoId: payload.videoId,
+      targetLang,
+      apiKey: payload.apiKey,
+      visitorData: payload.visitorData
+    });
+  });
+
   ipcMain.handle('translate-active-page', async (event, payload = {}) => {
     const vm = getViewManager(event, defaultViewManager);
     const activeTab = vm ? vm.getActiveTab() : null;

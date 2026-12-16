@@ -1098,6 +1098,113 @@ function initPictureInPictureEngine() {
       if (window.__eclipse_pip_main_world_injected__) return;
       window.__eclipse_pip_main_world_injected__ = true;
 
+      // 0. Passive YouTube /api/timedtext XHR & Fetch Capture (preserves pot= signature)
+      var _bhTimedTextStore = window.__bh_timedtext_store__ = window.__bh_timedtext_store__ || [];
+      function _bhGetVideoIdFromUrl(u) {
+        try {
+          var parsed = new URL(u, window.location.origin);
+          return parsed.searchParams.get('v') || '';
+        } catch (e) {
+          var m = String(u || '').match(/[?&]v=([^&#]+)/);
+          return m ? m[1] : '';
+        }
+      }
+      function _bhRecordTimedText(reqUrl, bodyText) {
+        try {
+          if (!reqUrl || String(reqUrl).indexOf('/api/timedtext') === -1) return;
+          if (typeof bodyText !== 'string' || !bodyText.trim()) return;
+          var parsed = new URL(reqUrl, window.location.origin);
+          var videoId = parsed.searchParams.get('v') || _bhGetVideoIdFromUrl(window.location.href);
+          var lang = parsed.searchParams.get('lang') || '';
+          var tlang = parsed.searchParams.get('tlang') || '';
+          var fmt = parsed.searchParams.get('fmt') || '';
+          var entry = {
+            url: reqUrl,
+            body: bodyText,
+            videoId: videoId,
+            lang: lang,
+            tlang: tlang,
+            fmt: fmt,
+            ts: Date.now()
+          };
+          var replaced = false;
+          for (var i = 0; i < _bhTimedTextStore.length; i++) {
+            var it = _bhTimedTextStore[i];
+            if (it.videoId === videoId && it.lang === lang && it.tlang === tlang) {
+              _bhTimedTextStore[i] = entry;
+              replaced = true;
+              break;
+            }
+          }
+          if (!replaced) {
+            _bhTimedTextStore.push(entry);
+            if (_bhTimedTextStore.length > 25) _bhTimedTextStore.shift();
+          }
+          window.postMessage({
+            source: 'bh-yt-main',
+            action: 'timedtext-captured',
+            entry: entry
+          }, '*');
+        } catch (e) {}
+      }
+      try {
+        var origXhrOpen = XMLHttpRequest.prototype.open;
+        var origXhrSend = XMLHttpRequest.prototype.send;
+        XMLHttpRequest.prototype.open = function(method, url) {
+          try {
+            if (typeof url === 'string' && url.indexOf('/api/timedtext') !== -1) {
+              this.__bh_tt_url = url;
+            } else {
+              this.__bh_tt_url = null;
+            }
+          } catch (e) {}
+          return origXhrOpen.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.send = function() {
+          if (this.__bh_tt_url && !this.__bh_tt_hooked) {
+            this.__bh_tt_hooked = true;
+            var xhr = this;
+            xhr.addEventListener('load', function() {
+              try {
+                var rt = xhr.responseType || '';
+                var txt = '';
+                if (!rt || rt === 'text') {
+                  txt = xhr.responseText;
+                } else if (rt === 'json' && xhr.response) {
+                  txt = JSON.stringify(xhr.response);
+                }
+                if (txt) _bhRecordTimedText(xhr.__bh_tt_url, txt);
+              } catch (e) {}
+            });
+          }
+          return origXhrSend.apply(this, arguments);
+        };
+      } catch (e) {}
+      try {
+        if (typeof window.fetch === 'function') {
+          var origFetch = window.fetch;
+          window.fetch = function(input) {
+            var reqUrl = '';
+            try {
+              reqUrl = typeof input === 'string' ? input : (input && input.url) || '';
+            } catch (e) {}
+            var p = origFetch.apply(this, arguments);
+            if (reqUrl && reqUrl.indexOf('/api/timedtext') !== -1) {
+              p.then(function(resp) {
+                try {
+                  if (resp && resp.ok && typeof resp.clone === 'function') {
+                    resp.clone().text().then(function(txt) {
+                      _bhRecordTimedText(reqUrl, txt);
+                    }).catch(function() {});
+                  }
+                } catch (e) {}
+              }).catch(function() {});
+            }
+            return p;
+          };
+        }
+      } catch (e) {}
+
       // 1. Helper to find active video
       function getActiveVideo() {
         if (document.pictureInPictureElement && document.pictureInPictureElement.tagName === 'VIDEO') {
@@ -1441,23 +1548,80 @@ function initPictureInPictureEngine() {
 
       let pipHideTimer = null;
 
+      let _bhCaptionWasOnBeforeTranslate = null;
+
       function updateTranslateBtnState(btn, state, customText) {
         if (!btn) return;
-        const label = btn.querySelector('.yt-vtr-label');
         btn.classList.remove('vtr-active', 'vtr-loading');
         if (state === 'active') {
           btn.classList.add('vtr-active');
-          if (label) label.textContent = customText || 'Остановить перевод';
+          btn.title = customText || 'Остановить перевод видео';
         } else if (state === 'loading') {
           btn.classList.add('vtr-loading');
-          if (label) label.textContent = customText || 'Переводим...';
+          btn.title = customText || 'Переводим...';
         } else {
-          if (label) label.textContent = customText || 'Перевести видео';
+          btn.title = customText || 'Перевести видео (озвучка)';
         }
+        btn.setAttribute('aria-label', btn.title);
       }
 
       window.addEventListener('message', (ev) => {
         if (!ev || !ev.data || ev.data.source !== 'bh-vtr-preload') return;
+        if (ev.data.action === 'ensure-yt-captions') {
+          try {
+            const vid = ev.data.videoId || _bhGetVideoIdFromUrl(window.location.href);
+            const matches = [];
+            for (let i = 0; i < _bhTimedTextStore.length; i++) {
+              const it = _bhTimedTextStore[i];
+              if ((!vid || it.videoId === vid) && it.body && it.body.trim()) {
+                matches.push(it);
+              }
+            }
+            if (matches.length > 0) {
+              window.postMessage({
+                source: 'bh-yt-main',
+                action: 'timedtext-captured',
+                entry: matches[matches.length - 1],
+                videoId: vid
+              }, '*');
+              return;
+            }
+            const ccBtn = document.querySelector('.ytp-subtitles-button');
+            const p = getYouTubePlayer();
+            if (_bhCaptionWasOnBeforeTranslate === null) {
+              _bhCaptionWasOnBeforeTranslate = ccBtn ? (ccBtn.getAttribute('aria-pressed') === 'true') : false;
+            }
+            if (p && typeof p.loadModule === 'function') {
+              try { p.loadModule('captions'); } catch (e) {}
+            }
+            if (p && typeof p.setOption === 'function' && ev.data.languageCode) {
+              try { p.setOption('captions', 'track', { languageCode: ev.data.languageCode }); } catch (e) {}
+            }
+            setTimeout(() => {
+              const nowMatch = _bhTimedTextStore.some((it) => (!vid || it.videoId === vid) && it.body && it.body.trim());
+              if (!nowMatch && ccBtn && ccBtn.getAttribute('aria-pressed') !== 'true') {
+                try { ccBtn.click(); } catch (e) {}
+              }
+            }, 260);
+          } catch (e) {}
+          return;
+        }
+        if (ev.data.action === 'restore-yt-captions') {
+          try {
+            const ccBtn = document.querySelector('.ytp-subtitles-button');
+            const p = getYouTubePlayer();
+            if (_bhCaptionWasOnBeforeTranslate === false) {
+              if (ccBtn && ccBtn.getAttribute('aria-pressed') === 'true') {
+                try { ccBtn.click(); } catch (e) {}
+              }
+              if (p && typeof p.setOption === 'function') {
+                try { p.setOption('captions', 'track', {}); } catch (e) {}
+              }
+            }
+            _bhCaptionWasOnBeforeTranslate = null;
+          } catch (e) {}
+          return;
+        }
         const trBtn = document.getElementById('yt-floating-translate-button');
         updateTranslateBtnState(trBtn, ev.data.state, ev.data.label);
       });
@@ -1573,6 +1737,15 @@ function initPictureInPictureEngine() {
             '#yt-floating-pip-button:active, #yt-floating-translate-button:active {',
             '  transform: scale(0.97) !important;',
             '}',
+            '#yt-floating-translate-button {',
+            '  width: 34px !important;',
+            '  height: 34px !important;',
+            '  padding: 0 !important;',
+            '  border-radius: 50% !important;',
+            '  justify-content: center !important;',
+            '  gap: 0 !important;',
+            '  flex-shrink: 0 !important;',
+            '}',
             '#yt-floating-translate-button.vtr-active {',
             '  border-color: #10b981 !important;',
             '  background: rgba(6, 78, 59, 0.92) !important;',
@@ -1580,12 +1753,22 @@ function initPictureInPictureEngine() {
             '}',
             '#yt-floating-translate-button.vtr-loading {',
             '  border-color: #06b6d4 !important;',
+            '  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 20px rgba(6, 182, 212, 0.55) !important;',
             '}',
-            '#yt-floating-pip-button svg, #yt-floating-translate-button svg {',
+            '#yt-floating-pip-button svg {',
             '  width: 16px !important;',
             '  height: 16px !important;',
             '  flex-shrink: 0 !important;',
             '  color: var(--pip-neon-hover, #c084fc) !important;',
+            '}',
+            '#yt-floating-translate-button svg {',
+            '  width: 17px !important;',
+            '  height: 17px !important;',
+            '  flex-shrink: 0 !important;',
+            '  color: var(--pip-neon-hover, #c084fc) !important;',
+            '}',
+            '#yt-floating-translate-button.vtr-loading svg {',
+            '  color: #22d3ee !important;',
             '}',
             '#yt-floating-translate-button.vtr-active svg {',
             '  color: #34d399 !important;',
@@ -1642,45 +1825,47 @@ function initPictureInPictureEngine() {
             }
           }, true);
 
-          // 2. Right Button: Yandex-style Video Voiceover Translator (TTS)
+          // 2. Right Button: Compact circular Video Voiceover Translator (文/A icon)
           const trBtn = document.createElement('div');
           trBtn.id = 'yt-floating-translate-button';
+          trBtn.title = 'Перевести видео (озвучка)';
+          trBtn.setAttribute('aria-label', 'Перевести видео (озвучка)');
           const trSvg = document.createElementNS(svgNS, 'svg');
           trSvg.setAttribute('viewBox', '0 0 24 24');
-          trSvg.setAttribute('width', '16');
-          trSvg.setAttribute('height', '16');
+          trSvg.setAttribute('width', '17');
+          trSvg.setAttribute('height', '17');
           trSvg.setAttribute('fill', 'none');
           trSvg.setAttribute('stroke', 'currentColor');
           trSvg.setAttribute('stroke-width', '2');
           trSvg.setAttribute('stroke-linecap', 'round');
           trSvg.setAttribute('stroke-linejoin', 'round');
-          const p1 = document.createElementNS(svgNS, 'path');
-          p1.setAttribute('d', 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z');
-          const p2 = document.createElementNS(svgNS, 'path');
-          p2.setAttribute('d', 'M19 10v2a7 7 0 0 1-14 0v-2');
-          const l1 = document.createElementNS(svgNS, 'line');
-          l1.setAttribute('x1', '12'); l1.setAttribute('y1', '19'); l1.setAttribute('x2', '12'); l1.setAttribute('y2', '23');
-          const l2 = document.createElementNS(svgNS, 'line');
-          l2.setAttribute('x1', '8'); l2.setAttribute('y1', '23'); l2.setAttribute('x2', '16'); l2.setAttribute('y2', '23');
-          trSvg.appendChild(p1);
-          trSvg.appendChild(p2);
-          trSvg.appendChild(l1);
-          trSvg.appendChild(l2);
+          const trPaths = [
+            'M5 8l6 6',
+            'M4 14l6-6 2-3',
+            'M2 5h12',
+            'M7 2h1',
+            'M22 22l-5-10-5 10',
+            'M14 18h6'
+          ];
+          trPaths.forEach((d) => {
+            const pathEl = document.createElementNS(svgNS, 'path');
+            pathEl.setAttribute('d', d);
+            trSvg.appendChild(pathEl);
+          });
           trBtn.appendChild(trSvg);
-          const trLabel = document.createElement('span');
-          trLabel.className = 'yt-vtr-label';
-          trLabel.textContent = 'Перевести видео';
-          trBtn.appendChild(trLabel);
 
           trBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             e.preventDefault();
             const tracks = getYouTubeCaptionTracks();
+            const cfgData = (window.ytcfg && window.ytcfg.data_) ? window.ytcfg.data_ : {};
             window.postMessage({
               source: 'bh-yt-main',
               action: 'toggle-video-translate',
               tracks: tracks,
-              url: window.location.href
+              url: window.location.href,
+              apiKey: cfgData.INNERTUBE_API_KEY || '',
+              visitorData: cfgData.VISITOR_DATA || ''
             }, '*');
           }, true);
 
@@ -1934,16 +2119,36 @@ function initPictureInPictureEngine() {
         .eclipse-pip-btn:active {
           transform: scale(0.97) !important;
         }
+        #eclipse-floating-translate-button {
+          width: 34px;
+          height: 34px;
+          padding: 0;
+          border-radius: 50%;
+          justify-content: center;
+          gap: 0;
+          flex-shrink: 0;
+        }
         .eclipse-pip-btn.vtr-active {
           border-color: #10b981 !important;
           background: rgba(6, 78, 59, 0.92) !important;
           box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 20px rgba(16, 185, 129, 0.55) !important;
+        }
+        .eclipse-pip-btn.vtr-loading {
+          border-color: #06b6d4 !important;
+          box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 20px rgba(6, 182, 212, 0.55) !important;
         }
         .eclipse-pip-btn svg {
           width: 16px;
           height: 16px;
           flex-shrink: 0;
           color: var(--pip-neon-hover, #c084fc);
+        }
+        #eclipse-floating-translate-button svg {
+          width: 17px;
+          height: 17px;
+        }
+        .eclipse-pip-btn.vtr-loading svg {
+          color: #22d3ee;
         }
         .eclipse-pip-btn.vtr-active svg {
           color: #34d399;
@@ -2014,36 +2219,27 @@ function initPictureInPictureEngine() {
           }
         });
 
-        // 2. Right Button: Video Translation (TTS)
+        // 2. Right Button: Compact circular Video Translation (文/A icon)
         const trBtn = document.createElement('div');
         trBtn.id = 'eclipse-floating-translate-button';
         trBtn.className = 'eclipse-pip-btn';
+        trBtn.title = 'Перевести видео (озвучка)';
+        trBtn.setAttribute('aria-label', 'Перевести видео (озвучка)');
         const trSvg = document.createElementNS(svgNS2, 'svg');
         trSvg.setAttribute('viewBox', '0 0 24 24');
-        trSvg.setAttribute('width', '16');
-        trSvg.setAttribute('height', '16');
+        trSvg.setAttribute('width', '17');
+        trSvg.setAttribute('height', '17');
         trSvg.setAttribute('fill', 'none');
         trSvg.setAttribute('stroke', 'currentColor');
         trSvg.setAttribute('stroke-width', '2');
         trSvg.setAttribute('stroke-linecap', 'round');
         trSvg.setAttribute('stroke-linejoin', 'round');
-        const p1 = document.createElementNS(svgNS2, 'path');
-        p1.setAttribute('d', 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z');
-        const p2 = document.createElementNS(svgNS2, 'path');
-        p2.setAttribute('d', 'M19 10v2a7 7 0 0 1-14 0v-2');
-        const l1 = document.createElementNS(svgNS2, 'line');
-        l1.setAttribute('x1', '12'); l1.setAttribute('y1', '19'); l1.setAttribute('x2', '12'); l1.setAttribute('y2', '23');
-        const l2 = document.createElementNS(svgNS2, 'line');
-        l2.setAttribute('x1', '8'); l2.setAttribute('y1', '23'); l2.setAttribute('x2', '16'); l2.setAttribute('y2', '23');
-        trSvg.appendChild(p1);
-        trSvg.appendChild(p2);
-        trSvg.appendChild(l1);
-        trSvg.appendChild(l2);
+        ['M5 8l6 6', 'M4 14l6-6 2-3', 'M2 5h12', 'M7 2h1', 'M22 22l-5-10-5 10', 'M14 18h6'].forEach((d) => {
+          const pathEl = document.createElementNS(svgNS2, 'path');
+          pathEl.setAttribute('d', d);
+          trSvg.appendChild(pathEl);
+        });
         trBtn.appendChild(trSvg);
-        const trText = document.createElement('span');
-        trText.className = 'eclipse-vtr-text';
-        trText.textContent = 'Перевести видео';
-        trBtn.appendChild(trText);
 
         trBtn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -2198,12 +2394,66 @@ function initPictureInPictureEngine() {
     let lastSpokenIdx = -1;
     let isSpeakingCue = false;
     let syncInterval = null;
+    let domCaptionObserver = null;
+    let domCaptionDebounce = null;
+    let lastDomCaptionText = '';
     let subOverlayEl = null;
     let toastEl = null;
     let audioCtx = null;
     let activeAudioSource = null;
     const ttsCache = new Map();
     const ttsInflight = new Map();
+    const capturedTimedTextByVideo = new Map();
+    const timedTextWaiters = new Map();
+
+    function extractVideoIdFromUrl(u) {
+      try {
+        const parsed = new URL(u, window.location.href);
+        return parsed.searchParams.get('v') || '';
+      } catch (e) {
+        const m = String(u || '').match(/[?&]v=([^&#]+)/);
+        return m ? m[1] : '';
+      }
+    }
+
+    function recordPreloadTimedText(entry) {
+      if (!entry || !entry.body || !String(entry.body).trim()) return;
+      const vid = entry.videoId || extractVideoIdFromUrl(window.location.href) || '__default__';
+      const list = capturedTimedTextByVideo.get(vid) || [];
+      const idx = list.findIndex((it) => it.lang === entry.lang && it.tlang === entry.tlang);
+      if (idx >= 0) list[idx] = entry;
+      else list.push(entry);
+      capturedTimedTextByVideo.set(vid, list);
+      const waiters = timedTextWaiters.get(vid);
+      if (waiters && waiters.length > 0) {
+        timedTextWaiters.delete(vid);
+        waiters.forEach((resolve) => {
+          try { resolve(list); } catch (e) {}
+        });
+      }
+    }
+
+    function waitForCapturedTimedText(videoId, timeoutMs = 2800) {
+      const vid = videoId || extractVideoIdFromUrl(window.location.href) || '__default__';
+      const existing = capturedTimedTextByVideo.get(vid);
+      if (existing && existing.length > 0) {
+        return Promise.resolve(existing);
+      }
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          const list = timedTextWaiters.get(vid) || [];
+          timedTextWaiters.set(vid, list.filter((fn) => fn !== done));
+          resolve(capturedTimedTextByVideo.get(vid) || []);
+        }, timeoutMs);
+        const done = (entries) => {
+          clearTimeout(timer);
+          resolve(entries || []);
+        };
+        const list = timedTextWaiters.get(vid) || [];
+        list.push(done);
+        timedTextWaiters.set(vid, list);
+      });
+    }
 
     ipcRenderer.invoke('settings-get').then((s) => {
       if (s && s.translateTargetLang) targetLang = s.translateTargetLang;
@@ -2217,8 +2467,10 @@ function initPictureInPictureEngine() {
       const uBtn = document.getElementById('eclipse-floating-translate-button');
       if (uBtn) {
         uBtn.classList.toggle('vtr-active', state === 'active');
-        const txt = uBtn.querySelector('.eclipse-vtr-text');
-        if (txt) txt.textContent = label || (state === 'active' ? 'Остановить перевод' : 'Перевести видео');
+        uBtn.classList.toggle('vtr-loading', state === 'loading');
+        const tip = label || (state === 'active' ? 'Остановить перевод видео' : (state === 'loading' ? 'Переводим...' : 'Перевести видео (озвучка)'));
+        uBtn.title = tip;
+        uBtn.setAttribute('aria-label', tip);
       }
     }
 
@@ -2234,13 +2486,18 @@ function initPictureInPictureEngine() {
       try {
         if (toastEl) toastEl.remove();
         const box = getPlayerBox(activeVideo);
+        const useAbs = Boolean(box && box !== document.body);
         toastEl = document.createElement('div');
         toastEl.id = 'bh-video-tr-toast';
         toastEl.style.cssText = [
-          'position: fixed',
-          'top: 64px',
+          `position: ${useAbs ? 'absolute' : 'fixed'}`,
+          'top: 58px',
           'left: 50%',
           'transform: translateX(-50%)',
+          'max-width: calc(100% - 32px)',
+          'white-space: nowrap',
+          'overflow: hidden',
+          'text-overflow: ellipsis',
           'z-index: 2147483647',
           'background: rgba(12, 13, 22, 0.95)',
           'border: 1px solid var(--pip-neon-color, #a855f7)',
@@ -2337,6 +2594,16 @@ function initPictureInPictureEngine() {
       boundVideoHandlers = null;
     }
 
+    function setNativeYtCaptionsHidden(hide) {
+      try {
+        const container = document.querySelector('.ytp-caption-window-container');
+        if (container) {
+          container.style.opacity = hide ? '0' : '';
+          container.style.pointerEvents = hide ? 'none' : '';
+        }
+      } catch (e) {}
+    }
+
     function stopVideoTranslation() {
       isActive = false;
       detachVideoListeners();
@@ -2344,6 +2611,17 @@ function initPictureInPictureEngine() {
         clearInterval(syncInterval);
         syncInterval = null;
       }
+      if (domCaptionObserver) {
+        domCaptionObserver.disconnect();
+        domCaptionObserver = null;
+      }
+      if (domCaptionDebounce) {
+        clearTimeout(domCaptionDebounce);
+        domCaptionDebounce = null;
+      }
+      lastDomCaptionText = '';
+      setNativeYtCaptionsHidden(false);
+      window.postMessage({ source: 'bh-vtr-preload', action: 'restore-yt-captions' }, '*');
       stopCurrentSpeech();
       if (subOverlayEl) {
         subOverlayEl.remove();
@@ -2353,7 +2631,7 @@ function initPictureInPictureEngine() {
       lastSpokenIdx = -1;
       ttsCache.clear();
       ttsInflight.clear();
-      notifyMainBtn('idle', 'Перевести видео');
+      notifyMainBtn('idle', 'Перевести видео (озвучка)');
     }
 
     function groupCaptionCues(rawCues) {
@@ -2396,19 +2674,104 @@ function initPictureInPictureEngine() {
       return await ipcRenderer.invoke('translate-fetch-timedtext', { url });
     }
 
-    function parseJson3Cues(jsonText) {
-      const data = JSON.parse(jsonText);
-      const raw = [];
-      const events = (data && Array.isArray(data.events)) ? data.events : [];
-      for (const ev of events) {
-        if (!ev || !Array.isArray(ev.segs) || typeof ev.tStartMs !== 'number') continue;
-        const text = ev.segs.map((s) => s.utf8 || '').join('').replace(/\n/g, ' ').trim();
-        if (!text) continue;
-        const startSec = ev.tStartMs / 1000;
-        const durSec = (ev.dDurationMs || 2500) / 1000;
-        raw.push({ startSec, endSec: startSec + durSec, text });
+    function decodeCaptionEntities(str) {
+      return String(str || '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;|&apos;/g, "'")
+        .replace(/&#(\d+);/g, (_m, dec) => String.fromCharCode(Number(dec)))
+        .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCharCode(parseInt(hex, 16)))
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function parseVttTimestamp(ts) {
+      const parts = String(ts || '').trim().split(':').map(Number);
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return Number(ts) || 0;
+    }
+
+    function parseAnyCaptionPayload(rawText) {
+      if (!rawText || typeof rawText !== 'string') return [];
+      const trimmed = rawText.trim();
+      if (!trimmed) return [];
+
+      // 1. JSON3 format
+      if (trimmed.startsWith('{')) {
+        try {
+          const data = JSON.parse(trimmed);
+          const raw = [];
+          const events = (data && Array.isArray(data.events)) ? data.events : [];
+          for (const ev of events) {
+            if (!ev || !Array.isArray(ev.segs) || typeof ev.tStartMs !== 'number') continue;
+            const text = ev.segs.map((s) => s.utf8 || '').join('').replace(/\n/g, ' ').trim();
+            if (!text) continue;
+            const startSec = ev.tStartMs / 1000;
+            const durSec = (ev.dDurationMs || 2500) / 1000;
+            raw.push({ startSec, endSec: startSec + durSec, text });
+          }
+          return raw;
+        } catch (e) {
+          return [];
+        }
       }
-      return raw;
+
+      // 2. YouTube XML srv3 (<p t="ms" d="ms">...</p>) & srv1 (<text start="sec" dur="sec">...</text>)
+      if (trimmed.startsWith('<')) {
+        const raw = [];
+        const pRegex = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+        let match;
+        while ((match = pRegex.exec(trimmed)) !== null) {
+          const attrs = match[1] || '';
+          const tMatch = attrs.match(/\bt="(\d+(?:\.\d+)?)"/);
+          if (!tMatch) continue;
+          const dMatch = attrs.match(/\bd="(\d+(?:\.\d+)?)"/);
+          const startSec = Number(tMatch[1]) / 1000;
+          const durSec = dMatch ? (Number(dMatch[1]) / 1000) : 2.5;
+          const text = decodeCaptionEntities(match[2]);
+          if (text) raw.push({ startSec, endSec: startSec + Math.max(0.4, durSec), text });
+        }
+        if (raw.length > 0) return raw;
+
+        const textRegex = /<text\b([^>]*)>([\s\S]*?)<\/text>/gi;
+        while ((match = textRegex.exec(trimmed)) !== null) {
+          const attrs = match[1] || '';
+          const sMatch = attrs.match(/\bstart="([^"]+)"/);
+          if (!sMatch) continue;
+          const dMatch = attrs.match(/\bdur="([^"]+)"/);
+          const startSec = Number(sMatch[1]) || 0;
+          const durSec = dMatch ? (Number(dMatch[1]) || 2.5) : 2.5;
+          const text = decodeCaptionEntities(match[2]);
+          if (text) raw.push({ startSec, endSec: startSec + Math.max(0.4, durSec), text });
+        }
+        return raw;
+      }
+
+      // 3. WebVTT / SRT format
+      if (trimmed.startsWith('WEBVTT') || trimmed.includes('-->')) {
+        const raw = [];
+        const blocks = trimmed.replace(/\r/g, '').split('\n\n');
+        for (const blk of blocks) {
+          const lines = blk.split('\n').map((l) => l.trim()).filter(Boolean);
+          const arrowIdx = lines.findIndex((l) => l.includes('-->'));
+          if (arrowIdx === -1) continue;
+          const times = lines[arrowIdx].split('-->');
+          if (times.length < 2) continue;
+          const startSec = parseVttTimestamp(times[0].replace(',', '.').split(' ')[0]);
+          const endSec = parseVttTimestamp(times[1].trim().replace(',', '.').split(' ')[0]);
+          const text = decodeCaptionEntities(lines.slice(arrowIdx + 1).join(' '));
+          if (text && !isNaN(startSec)) {
+            raw.push({ startSec, endSec: Math.max(startSec + 0.5, endSec || (startSec + 2.5)), text });
+          }
+        }
+        return raw;
+      }
+
+      return [];
     }
 
     function prefetchTts(text) {
@@ -2575,7 +2938,7 @@ function initPictureInPictureEngine() {
       return JSON.parse(html.slice(startArr, endArr));
     }
 
-    async function startYouTubeVideoTranslate(initialTracks, pageUrl) {
+    async function startYouTubeVideoTranslate(initialTracks, pageUrl, ytMeta = {}) {
       const video = document.querySelector('#movie_player video') || document.querySelector('video');
       if (!video) {
         showVideoToast('Видеоплеер не найден');
@@ -2586,63 +2949,118 @@ function initPictureInPictureEngine() {
       notifyMainBtn('loading', 'Получение субтитров...');
 
       try {
-        let tracks = Array.isArray(initialTracks) && initialTracks.length > 0 ? initialTracks : [];
-        if (tracks.length === 0 && pageUrl) {
-          tracks = await extractTracksFromWatchHtml(pageUrl);
-        }
-        if (!tracks || tracks.length === 0) {
-          showVideoToast('У этого видео нет субтитров для перевода');
-          notifyMainBtn('idle');
-          return;
-        }
-
-        // Prefer non-target language manual track, then auto-generated
-        const nonTarget = tracks.filter((t) => !(t.languageCode || '').toLowerCase().startsWith(targetLang.toLowerCase()));
-        if (nonTarget.length === 0) {
-          showVideoToast('Видео уже на выбранном языке');
-          notifyMainBtn('idle');
-          return;
-        }
-        const track = nonTarget.find((t) => t.languageCode === 'en' && t.kind !== 'asr') ||
-                      nonTarget.find((t) => t.kind !== 'asr') ||
-                      nonTarget.find((t) => t.languageCode === 'en') ||
-                      nonTarget[0];
-
-        if (!track || !track.baseUrl) {
-          showVideoToast('Не найдена дорожка субтитров');
-          notifyMainBtn('idle');
-          return;
-        }
-
-        notifyMainBtn('loading', 'Перевод дорожки...');
         let parsedCues = [];
         let alreadyTranslated = false;
+        let sourceLang = 'auto';
+        const videoId = extractVideoIdFromUrl(pageUrl || window.location.href);
 
-        // First try YouTube's built-in tlang parameter (fast), otherwise fetch original & batch-translate
-        try {
-          const tlangUrl = `${track.baseUrl}&tlang=${encodeURIComponent(targetLang)}&fmt=json3`;
-          const tJson = await fetchCaptionText(tlangUrl);
-          parsedCues = groupCaptionCues(parseJson3Cues(tJson));
-          if (parsedCues.length > 0) alreadyTranslated = true;
-        } catch (e) {}
-
-        if (!alreadyTranslated) {
-          const origJson = await fetchCaptionText(`${track.baseUrl}&fmt=json3`);
-          parsedCues = groupCaptionCues(parseJson3Cues(origJson));
-          if (parsedCues.length > 0) {
-            const texts = parsedCues.map((c) => c.text);
-            const resp = await ipcRenderer.invoke('translate-batch', {
-              texts,
+        // Tier 1: Fetch non-PoT XML captions via Main Process InnerTube (ANDROID / MWEB)
+        if (videoId) {
+          try {
+            const ytRes = await ipcRenderer.invoke('translate-yt-captions', {
+              videoId,
               targetLang,
-              sourceLang: track.languageCode || 'auto'
+              apiKey: ytMeta.apiKey || '',
+              visitorData: ytMeta.visitorData || ''
             });
-            const trs = (resp && resp.translations) || texts;
-            parsedCues = parsedCues.map((c, i) => ({ ...c, text: trs[i] || c.text }));
+            if (ytRes && ytRes.alreadyTargetLang) {
+              showVideoToast('Видео уже на выбранном языке');
+              notifyMainBtn('idle');
+              return;
+            }
+            if (ytRes && ytRes.success && ytRes.payload) {
+              parsedCues = groupCaptionCues(parseAnyCaptionPayload(ytRes.payload));
+              if (ytRes.languageCode) sourceLang = ytRes.languageCode;
+            }
+          } catch (e) {}
+        }
+
+        // Fall back to player caption tracks when InnerTube didn't return cues
+        let track = null;
+        if (parsedCues.length === 0) {
+          let tracks = Array.isArray(initialTracks) && initialTracks.length > 0 ? initialTracks : [];
+          if (tracks.length === 0 && pageUrl) {
+            tracks = await extractTracksFromWatchHtml(pageUrl);
+          }
+          if (!tracks || tracks.length === 0) {
+            showVideoToast('У этого видео нет субтитров для перевода');
+            notifyMainBtn('idle');
+            return;
+          }
+
+          const nonTarget = tracks.filter((t) => !(t.languageCode || '').toLowerCase().startsWith(targetLang.toLowerCase()));
+          if (nonTarget.length === 0) {
+            showVideoToast('Видео уже на выбранном языке');
+            notifyMainBtn('idle');
+            return;
+          }
+          track = nonTarget.find((t) => t.languageCode === 'en' && t.kind !== 'asr') ||
+                  nonTarget.find((t) => t.kind !== 'asr') ||
+                  nonTarget.find((t) => t.languageCode === 'en') ||
+                  nonTarget[0];
+
+          if (!track || !track.baseUrl) {
+            showVideoToast('Не найдена дорожка субтитров');
+            notifyMainBtn('idle');
+            return;
+          }
+          sourceLang = track.languageCode || 'auto';
+
+          // Tier 2a: Capture YouTube player's own signed /api/timedtext XHR/fetch
+          try {
+            window.postMessage({
+              source: 'bh-vtr-preload',
+              action: 'ensure-yt-captions',
+              videoId,
+              languageCode: track.languageCode,
+              tlang: targetLang
+            }, '*');
+            const capturedList = await waitForCapturedTimedText(videoId, 2400);
+            window.postMessage({ source: 'bh-vtr-preload', action: 'restore-yt-captions' }, '*');
+
+            if (capturedList && capturedList.length > 0) {
+              const tEntry = capturedList.find((e) => (e.tlang || '').toLowerCase() === targetLang.toLowerCase()) ||
+                             capturedList.find((e) => (e.lang || '').toLowerCase().startsWith(targetLang.toLowerCase()));
+              const origEntry = capturedList[capturedList.length - 1];
+              if (tEntry) {
+                parsedCues = groupCaptionCues(parseAnyCaptionPayload(tEntry.body));
+                if (parsedCues.length > 0) alreadyTranslated = true;
+              }
+              if (parsedCues.length === 0 && origEntry) {
+                parsedCues = groupCaptionCues(parseAnyCaptionPayload(origEntry.body));
+              }
+            }
+          } catch (e) {}
+
+          // Tier 2b: Direct track.baseUrl fetch fallback (works when pot= is not enforced)
+          if (parsedCues.length === 0) {
+            for (const candidateUrl of [`${track.baseUrl}&fmt=json3`, track.baseUrl]) {
+              try {
+                const oRaw = await fetchCaptionText(candidateUrl);
+                parsedCues = groupCaptionCues(parseAnyCaptionPayload(oRaw));
+                if (parsedCues.length > 0) break;
+              } catch (e) {}
+            }
           }
         }
 
+        if (parsedCues.length > 0 && !alreadyTranslated) {
+          notifyMainBtn('loading', 'Перевод дорожки...');
+          const texts = parsedCues.map((c) => c.text);
+          const resp = await ipcRenderer.invoke('translate-batch', {
+            texts,
+            targetLang,
+            sourceLang
+          });
+          const trs = (resp && resp.translations) || texts;
+          parsedCues = parsedCues.map((c, i) => ({ ...c, text: trs[i] || c.text }));
+        }
+
+        // Tier 3: Live DOM caption fallback if static timedtext returned empty
         if (parsedCues.length === 0) {
-          showVideoToast('Субтитры пустые');
+          const startedLive = startYouTubeLiveDomTranslate(video, sourceLang);
+          if (startedLive) return;
+          showVideoToast('Не удалось получить субтитры этого видео');
           notifyMainBtn('idle');
           return;
         }
@@ -2650,8 +3068,8 @@ function initPictureInPictureEngine() {
         cues = parsedCues;
         isActive = true;
         lastSpokenIdx = -1;
-        notifyMainBtn('active', 'Остановить перевод');
-        showVideoToast(`🎙️ Перевод видео запущен (${cues.length} фраз)`);
+        notifyMainBtn('active', 'Остановить перевод видео');
+        showVideoToast(`Перевод видео запущен (${cues.length} фраз)`);
         if (cues[0]) prefetchTts(cues[0].text);
         if (cues[1]) prefetchTts(cues[1].text);
         startSyncLoop(video);
@@ -2661,10 +3079,54 @@ function initPictureInPictureEngine() {
       }
     }
 
+    function startYouTubeLiveDomTranslate(video, sourceLang) {
+      const player = document.getElementById('movie_player');
+      if (!player) return false;
+      window.postMessage({
+        source: 'bh-vtr-preload',
+        action: 'ensure-yt-captions',
+        videoId: extractVideoIdFromUrl(window.location.href),
+        languageCode: sourceLang === 'auto' ? '' : sourceLang
+      }, '*');
+      setNativeYtCaptionsHidden(true);
+      isActive = true;
+      activeVideo = video;
+      notifyMainBtn('active', 'Остановить перевод видео');
+      showVideoToast('Включён потоковый перевод субтитров');
+
+      const handleLiveSegmentText = () => {
+        if (!isActive) return;
+        const segs = Array.from(player.querySelectorAll('.ytp-caption-segment'));
+        const rawText = segs.map((s) => (s.textContent || '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        if (!rawText || rawText === lastDomCaptionText) return;
+        lastDomCaptionText = rawText;
+        if (domCaptionDebounce) clearTimeout(domCaptionDebounce);
+        domCaptionDebounce = setTimeout(async () => {
+          if (!isActive || lastDomCaptionText !== rawText) return;
+          try {
+            const resp = await ipcRenderer.invoke('translate-text', {
+              text: rawText,
+              targetLang,
+              sourceLang: sourceLang || 'auto'
+            });
+            const trText = (resp && resp.translatedText) || rawText;
+            if (!isActive) return;
+            await speakCue({ text: trText, startSec: video.currentTime, endSec: video.currentTime + 3 }, video.currentTime + 3.5);
+          } catch (e) {}
+        }, 320);
+      };
+
+      domCaptionObserver = new MutationObserver(handleLiveSegmentText);
+      domCaptionObserver.observe(player, { childList: true, subtree: true, characterData: true });
+      handleLiveSegmentText();
+      return true;
+    }
+
     async function startUniversalVideoTranslate(video) {
       const v = video || document.querySelector('video');
       if (!v) return;
       activeVideo = v;
+      notifyMainBtn('loading', 'Загрузка субтитров...');
       try {
         const textTracks = Array.from(v.textTracks || []);
         let usableTrack = textTracks.find((t) => (t.kind === 'subtitles' || t.kind === 'captions'));
@@ -2707,11 +3169,18 @@ function initPictureInPictureEngine() {
 
     window.addEventListener('message', (ev) => {
       if (!ev || !ev.data || ev.data.source !== 'bh-yt-main') return;
+      if (ev.data.action === 'timedtext-captured' && ev.data.entry) {
+        recordPreloadTimedText(ev.data.entry);
+        return;
+      }
       if (ev.data.action === 'toggle-video-translate') {
         if (isActive) {
           stopVideoTranslation();
         } else {
-          startYouTubeVideoTranslate(ev.data.tracks, ev.data.url);
+          startYouTubeVideoTranslate(ev.data.tracks, ev.data.url, {
+            apiKey: ev.data.apiKey,
+            visitorData: ev.data.visitorData
+          });
         }
       }
     });

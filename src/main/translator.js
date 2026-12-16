@@ -1,6 +1,16 @@
 const https = require('https');
 const { URL } = require('url');
 
+function getRuntimeFetch() {
+  try {
+    const electron = require('electron');
+    if (electron && electron.net && typeof electron.net.fetch === 'function') {
+      return electron.net.fetch.bind(electron.net);
+    }
+  } catch (e) {}
+  return global.fetch.bind(global);
+}
+
 const SUPPORTED_LANGUAGES = [
   { code: 'ru', label: 'Русский' },
   { code: 'en', label: 'English' },
@@ -263,6 +273,110 @@ class TranslatorService {
     }
     const { buffer } = await httpsGetBuffer(url, 12000);
     return buffer.toString('utf8');
+  }
+
+  async fetchYouTubeCaptions(options = {}) {
+    const { videoId, targetLang = 'ru', apiKey: initialKey, visitorData: initialVisitor } = options;
+    const cleanId = String(videoId || '').trim();
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(cleanId)) {
+      throw new Error('Invalid YouTube videoId');
+    }
+
+    const doFetch = getRuntimeFetch();
+    let apiKey = initialKey || '';
+    let visitorData = initialVisitor || '';
+
+    if (!apiKey || !visitorData) {
+      const watchResp = await doFetch(`https://www.youtube.com/watch?v=${encodeURIComponent(cleanId)}`, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9'
+        }
+      });
+      if (watchResp.ok) {
+        const html = await watchResp.text();
+        if (!apiKey) apiKey = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1] || '';
+        if (!visitorData) visitorData = (html.match(/"VISITOR_DATA":"([^"]+)"/) || [])[1] || '';
+      }
+    }
+
+    const clients = [
+      {
+        clientId: '3',
+        clientName: 'ANDROID',
+        clientVersion: '20.10.38',
+        ua: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip',
+        extraClient: { osName: 'Android', osVersion: '14' }
+      },
+      {
+        clientId: '2',
+        clientName: 'MWEB',
+        clientVersion: '2.20250312.04.00',
+        ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36',
+        extraClient: {}
+      }
+    ];
+
+    const tl = String(targetLang || 'ru').toLowerCase();
+    for (const c of clients) {
+      try {
+        const playerUrl = `https://www.youtube.com/youtubei/v1/player${apiKey ? `?key=${encodeURIComponent(apiKey)}&prettyPrint=false` : '?prettyPrint=false'}`;
+        const pResp = await doFetch(playerUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': c.ua,
+            'X-Youtube-Client-Name': c.clientId,
+            'X-Youtube-Client-Version': c.clientVersion,
+            ...(visitorData ? { 'X-Goog-Visitor-Id': visitorData } : {})
+          },
+          body: JSON.stringify({
+            videoId: cleanId,
+            context: {
+              client: {
+                clientName: c.clientName,
+                clientVersion: c.clientVersion,
+                hl: 'en',
+                gl: 'US',
+                ...(visitorData ? { visitorData } : {}),
+                ...c.extraClient
+              }
+            }
+          })
+        });
+        if (!pResp.ok) continue;
+        const data = await pResp.json();
+        const tracks = (data && data.captions && data.captions.playerCaptionsTracklistRenderer && data.captions.playerCaptionsTracklistRenderer.captionTracks) || [];
+        if (!Array.isArray(tracks) || tracks.length === 0) continue;
+
+        const nonTarget = tracks.filter((t) => !(t.languageCode || '').toLowerCase().startsWith(tl));
+        if (nonTarget.length === 0) {
+          return { success: false, alreadyTargetLang: true, tracksCount: tracks.length };
+        }
+        const track = nonTarget.find((t) => t.languageCode === 'en' && t.kind !== 'asr') ||
+                      nonTarget.find((t) => t.kind !== 'asr') ||
+                      nonTarget.find((t) => t.languageCode === 'en') ||
+                      nonTarget[0];
+        if (!track || !track.baseUrl) continue;
+
+        const ttUrl = track.baseUrl.startsWith('/') ? `https://www.youtube.com${track.baseUrl}` : track.baseUrl;
+        const ttResp = await doFetch(ttUrl, { headers: { 'User-Agent': c.ua } });
+        if (!ttResp.ok) continue;
+        const payload = await ttResp.text();
+        const trimmed = String(payload || '').trim();
+        if (!trimmed || trimmed.startsWith('<html') || trimmed.includes('<title>Sorry')) continue;
+
+        return {
+          success: true,
+          payload,
+          languageCode: track.languageCode || 'auto',
+          tracksCount: tracks.length,
+          client: c.clientName
+        };
+      } catch (e) {}
+    }
+
+    return { success: false, tracksCount: 0 };
   }
 }
 
