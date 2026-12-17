@@ -2093,6 +2093,93 @@ function setupSettingsUI() {
     });
   }
 
+  function updateCustomDnsVisibility(mode) {
+    const customRow = document.getElementById('setting-dns-custom-row');
+    const strictRow = document.getElementById('setting-dns-strict-row');
+    if (customRow) {
+      customRow.classList.toggle('hidden', mode !== 'custom');
+    }
+    if (strictRow) {
+      const isOff = mode === 'off';
+      strictRow.style.opacity = isOff ? '0.45' : '1';
+      strictRow.style.pointerEvents = isOff ? 'none' : 'auto';
+    }
+  }
+
+  function renderDnsStatusUI(info) {
+    const statusEl = document.getElementById('setting-dns-status');
+    if (!statusEl || !info) return;
+    if (info.secureDnsMode === 'off') {
+      if (info.emptyCustom) {
+        statusEl.textContent = info.invalidEntries && info.invalidEntries.length
+          ? `Укажите DoH URL (https://.../dns-query) или известный IP (не распознано: ${info.invalidEntries.join(', ')})`
+          : 'Введите свой DoH-адрес и нажмите «Применить» (сейчас работает системный DNS)';
+        statusEl.style.color = '#fbbf24';
+      } else {
+        statusEl.textContent = 'Отключён — используется системный DNS Windows';
+        statusEl.style.color = 'var(--text-muted)';
+      }
+      return;
+    }
+
+    const modeLabel = info.secureDnsMode === 'secure' ? 'Строгий DoH' : 'Приоритетный DoH';
+    const serversList = Array.isArray(info.secureDnsServers) ? info.secureDnsServers.join(', ') : '';
+    let suffix = '';
+    if (info.invalidEntries && info.invalidEntries.length > 0) {
+      suffix = ` • Не распознаны как DoH: ${info.invalidEntries.join(', ')}`;
+      statusEl.style.color = '#fbbf24';
+    } else {
+      statusEl.style.color = '#10b981';
+    }
+    statusEl.textContent = `${modeLabel}: ${serversList}${suffix}`;
+  }
+
+  async function refreshDnsStatusUI() {
+    if (window.electronAPI && typeof window.electronAPI.getDnsStatus === 'function') {
+      try {
+        renderDnsStatusUI(await window.electronAPI.getDnsStatus());
+      } catch (e) {}
+    }
+  }
+  window.refreshDnsStatusUI = refreshDnsStatusUI;
+
+  const dnsModeSelect = document.getElementById('setting-dns-mode');
+  if (dnsModeSelect) {
+    dnsModeSelect.addEventListener('change', async (e) => {
+      const mode = e.target.value || 'auto';
+      updateCustomDnsVisibility(mode);
+      await window.electronAPI.updateSettings({ dnsMode: mode });
+      await refreshDnsStatusUI();
+    });
+  }
+
+  const dnsStrictToggle = document.getElementById('setting-dns-strict-toggle');
+  if (dnsStrictToggle) {
+    dnsStrictToggle.addEventListener('change', async (e) => {
+      await window.electronAPI.updateSettings({ dnsStrictMode: Boolean(e.target.checked) });
+      await refreshDnsStatusUI();
+    });
+  }
+
+  const dnsCustomInput = document.getElementById('setting-dns-custom-input');
+  const applyCustomDnsBtn = document.getElementById('btn-apply-custom-dns');
+  async function saveCustomDnsFromInput() {
+    if (!dnsCustomInput) return;
+    await window.electronAPI.updateSettings({
+      dnsMode: 'custom',
+      customDnsServers: dnsCustomInput.value.trim()
+    });
+    if (dnsModeSelect) dnsModeSelect.value = 'custom';
+    updateCustomDnsVisibility('custom');
+    await refreshDnsStatusUI();
+  }
+  if (applyCustomDnsBtn) {
+    applyCustomDnsBtn.addEventListener('click', saveCustomDnsFromInput);
+  }
+  if (dnsCustomInput) {
+    dnsCustomInput.addEventListener('blur', saveCustomDnsFromInput);
+  }
+
   const pipAutoToggle = document.getElementById('setting-pip-auto-toggle');
   if (pipAutoToggle) {
     pipAutoToggle.addEventListener('change', (e) => {
@@ -2131,7 +2218,7 @@ function setupSettingsUI() {
   const videoSpeedModeSelect = document.getElementById('setting-video-speed-mode');
   if (videoSpeedModeSelect) {
     videoSpeedModeSelect.addEventListener('change', (e) => {
-      saveSetting('videoTranslateSpeedMode', e.target.value || 'gentle');
+      saveSetting('videoTranslateSpeedMode', e.target.value || 'fixed');
     });
   }
 
@@ -2957,6 +3044,27 @@ function applySettings(settings) {
   const dpiBypassToggle = document.getElementById('setting-dpi-bypass-toggle');
   if (dpiBypassToggle) dpiBypassToggle.checked = settings.youtubeDpiBypassEnabled !== false;
 
+  const dnsModeSelect = document.getElementById('setting-dns-mode');
+  const currentDnsMode = settings.dnsMode || 'auto';
+  if (dnsModeSelect) dnsModeSelect.value = currentDnsMode;
+
+  const dnsStrictToggle = document.getElementById('setting-dns-strict-toggle');
+  if (dnsStrictToggle) dnsStrictToggle.checked = Boolean(settings.dnsStrictMode);
+
+  const dnsCustomInput = document.getElementById('setting-dns-custom-input');
+  if (dnsCustomInput) dnsCustomInput.value = settings.customDnsServers || '';
+
+  const customRow = document.getElementById('setting-dns-custom-row');
+  if (customRow) customRow.classList.toggle('hidden', currentDnsMode !== 'custom');
+
+  const strictRow = document.getElementById('setting-dns-strict-row');
+  if (strictRow) {
+    const isOff = currentDnsMode === 'off';
+    strictRow.style.opacity = isOff ? '0.45' : '1';
+    strictRow.style.pointerEvents = isOff ? 'none' : 'auto';
+  }
+  if (window.refreshDnsStatusUI) window.refreshDnsStatusUI();
+
   const vtabToggle = document.getElementById('setting-vertical-tabs-toggle');
   if (vtabToggle) vtabToggle.checked = Boolean(settings.verticalTabsEnabled);
 
@@ -2979,7 +3087,7 @@ function applySettings(settings) {
   if (videoVoiceSelect) videoVoiceSelect.value = settings.videoTranslateVoice || 'adaptive';
 
   const videoSpeedModeSelect = document.getElementById('setting-video-speed-mode');
-  if (videoSpeedModeSelect) videoSpeedModeSelect.value = settings.videoTranslateSpeedMode || 'gentle';
+  if (videoSpeedModeSelect) videoSpeedModeSelect.value = settings.videoTranslateSpeedMode || 'fixed';
 
   toggleBookmarksBar(settings.showBookmarksBar !== false);
   updateDefaultBrowserUI();
@@ -4746,8 +4854,16 @@ function setupShortcuts() {
     }
 
     if (window.electronAPI.onTriggerSettings) {
-      window.electronAPI.onTriggerSettings(() => {
+      window.electronAPI.onTriggerSettings((data) => {
         openModal(modalSettings);
+        if (data && data.section === 'dns') {
+          const generalTabBtn = document.querySelector('.settings-nav-tab[data-tab="general"]');
+          if (generalTabBtn) generalTabBtn.click();
+          setTimeout(() => {
+            const dnsGroup = document.getElementById('setting-group-dns');
+            if (dnsGroup) dnsGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 80);
+        }
       });
     }
 

@@ -1,4 +1,5 @@
 const { app, BrowserWindow, session, protocol, globalShortcut, nativeTheme, nativeImage } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const viewManager = require('./viewManager');
 const extensionManager = require('./extensionManager');
@@ -6,6 +7,7 @@ const popupManager = require('./popupManager');
 const adBlocker = require('./adBlocker');
 const updateManager = require('./updateManager');
 const dpiBypass = require('./dpiBypass');
+const dnsManager = require('./dnsManager');
 const storage = require('./storage');
 const downloadManager = require('./downloadManager');
 const defaultBrowser = require('./defaultBrowser');
@@ -137,9 +139,14 @@ if (process.argv.includes('--enable-cdp')) {
 }
 
 // --- Performance & Chromium Optimization Switches ---
-app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('enable-accelerated-video-decode');
-app.commandLine.appendSwitch('enable-accelerated-2d-canvas');
+const initialBootSettings = storage.getSettings();
+if (initialBootSettings && initialBootSettings.hardwareAcceleration === false) {
+  app.disableHardwareAcceleration();
+} else {
+  app.commandLine.appendSwitch('enable-gpu-rasterization');
+  app.commandLine.appendSwitch('enable-accelerated-video-decode');
+  app.commandLine.appendSwitch('enable-accelerated-2d-canvas');
+}
 app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar,ParallelDownloading');
 // CRITICAL: Disable QUIC (HTTP/3 UDP) and Post-Quantum Kyber (ML-KEM) key exchange.
 // In Russia, TSPU heavily throttles UDP port 443 on GoogleVideo IPs, and oversized Kyber ClientHello (3.5KB)
@@ -568,6 +575,10 @@ if (!gotTheLock) {
     try {
       downloadManager.setupSessionDownloads(session.fromPartition('incognito'));
     } catch (e) {}
+
+    // Apply Secure DNS (DNS-over-HTTPS) settings
+    global.applyDnsSettings = () => dnsManager.applyDnsSettings(storage.getSettings());
+    global.applyDnsSettings();
 
     // Handle certificate errors gracefully
     app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {

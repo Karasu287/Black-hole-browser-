@@ -449,7 +449,7 @@ class ViewManager {
     tab.lastActive = Date.now();
 
     if (tab.url && tab.url !== 'about:blank' && !tab.url.startsWith('eclipse://') && !tab.url.startsWith('blackhole://')) {
-      tab.view.webContents.loadURL(tab.url);
+      this.loadUrlWithErrorFallback(tabId, tab.url);
     } else if (tab.url.startsWith('eclipse://newtab') || tab.url.startsWith('blackhole://newtab')) {
       this.loadInternalPage(tab.view, 'newtab');
     } else if (tab.url.startsWith('eclipse://history') || tab.url.startsWith('blackhole://history')) {
@@ -741,10 +741,13 @@ class ViewManager {
     wc.on('did-start-navigation', (event, url, isInPlace, isMainFrame) => {
       if (isMainFrame && url) {
         this.applyWebColorScheme(wc);
-        if (url.startsWith('eclipse://') || url.startsWith('blackhole://')) {
-          const isDark = nativeTheme.shouldUseDarkColors;
+        const isErrPage = this.isErrorPageUrl(url);
+        const isDark = this.isAppDarkTheme();
+        if (isErrPage || url.startsWith('eclipse://') || url.startsWith('blackhole://')) {
           try { view.setBackgroundColor(isDark ? '#0b0d14' : '#f8fafc'); } catch(e) {}
         } else if (url.startsWith('http://') || url.startsWith('https://')) {
+          const tab = this.tabs.get(tabId);
+          if (tab && !isInPlace) tab._failedLoadState = null;
           try { view.setBackgroundColor('#ffffff'); } catch(e) {}
         }
       }
@@ -814,25 +817,37 @@ class ViewManager {
     });
 
     wc.on('did-fail-load', (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-      if (isMainFrame) {
-        const tab = this.tabs.get(tabId);
-        if (tab) {
-          tab._isMainFrameNavigating = false;
-          if (tab.isLoading) {
-            tab.isLoading = false;
-            tab.canGoBack = getCanGoBack();
-            tab.canGoForward = getCanGoForward();
-            this.notifyTabState(tabId);
-          }
-        }
+      if (!isMainFrame) return;
+      const tab = this.tabs.get(tabId);
+      if (!tab) return;
+
+      tab._isMainFrameNavigating = false;
+      tab.isLoading = false;
+      tab.canGoBack = getCanGoBack();
+      tab.canGoForward = getCanGoForward();
+
+      const isErrPage = this.isErrorPageUrl(validatedURL);
+      if (errorCode !== -3 && !isErrPage && validatedURL && /^https?:/i.test(validatedURL)) {
+        tab._failedLoadState = {
+          url: validatedURL,
+          errorCode,
+          errorDescription: errorDescription || 'ERR_FAILED'
+        };
+        tab.url = validatedURL;
+        tab.title = 'Не удалось открыть страницу';
+        setImmediate(() => {
+          this.showErrorPage(tabId, validatedURL, errorCode, errorDescription);
+        });
       }
+
+      this.notifyTabState(tabId);
     });
 
     wc.on('page-title-updated', (event, title) => {
       const tab = this.tabs.get(tabId);
       if (tab) {
         tab.title = title || (this.isIncognito ? 'Инкогнито' : 'Новая вкладка');
-        if (!this.isIncognito && tab.url && !tab.url.startsWith('eclipse://')) {
+        if (!this.isIncognito && !tab._failedLoadState && tab.url && !tab.url.startsWith('eclipse://')) {
           storage.addHistory({
             title: tab.title,
             url: tab.url,
@@ -855,7 +870,12 @@ class ViewManager {
       adBlocker.resetTabStats(wc.id);
       const tab = this.tabs.get(tabId);
       if (tab) {
-        tab.url = url;
+        if (this.isErrorPageUrl(url) && tab._failedLoadState) {
+          tab.url = tab._failedLoadState.url;
+        } else {
+          tab._failedLoadState = null;
+          tab.url = url;
+        }
         tab.canGoBack = getCanGoBack();
         tab.canGoForward = getCanGoForward();
         this.notifyTabState(tabId);
@@ -1054,10 +1074,10 @@ class ViewManager {
           if (matched.digit) this.switchToTabIndex(matched.digit - 1);
           break;
         case 'reload-page':
-          wc.reload();
+          this.reloadTab(tabId, false);
           break;
         case 'hard-reload':
-          wc.reloadIgnoringCache();
+          this.reloadTab(tabId, true);
           break;
         case 'focus-omnibox':
           if (this.mainWindow && !this.mainWindow.isDestroyed()) {
@@ -1684,7 +1704,7 @@ class ViewManager {
     }));
     menu.append(new MenuItem({
       label: 'Перезагрузить',
-      click: () => wc.reload()
+      click: () => this.reloadTab(tabId, false)
     }));
     const currentUrl = (tab && tab.url) || '';
     if (/^https?:\/\//i.test(currentUrl)) {
@@ -1703,6 +1723,66 @@ class ViewManager {
     }));
 
     menu.popup();
+  }
+
+  isErrorPageUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    const lower = url.toLowerCase();
+    return lower.startsWith('file://') && lower.includes('/renderer/error.html');
+  }
+
+  isAppDarkTheme() {
+    const theme = storage.getTheme ? storage.getTheme() : 'dark';
+    return theme === 'dark' || theme === 'dark-oled' || (theme === 'system' && nativeTheme.shouldUseDarkColors);
+  }
+
+  showErrorPage(tabId, failedUrl, errorCode = -2, errorDescription = 'ERR_FAILED') {
+    const tab = this.tabs.get(tabId);
+    if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) return;
+    if (!failedUrl || this.isErrorPageUrl(failedUrl) || !/^https?:/i.test(failedUrl)) return;
+
+    const wc = tab.view.webContents;
+    tab._failedLoadState = {
+      url: failedUrl,
+      errorCode,
+      errorDescription: errorDescription || 'ERR_FAILED'
+    };
+    tab._isMainFrameNavigating = false;
+    tab.isLoading = false;
+    tab.url = failedUrl;
+    tab.title = 'Не удалось открыть страницу';
+
+    try {
+      tab.view.setBackgroundColor(this.isAppDarkTheme() ? '#0b0d14' : '#f8fafc');
+    } catch (e) {}
+
+    const errorPath = path.join(__dirname, '../renderer/error.html');
+    wc.loadFile(errorPath, {
+      query: {
+        url: failedUrl,
+        code: String(errorCode),
+        desc: errorDescription || 'ERR_FAILED'
+      }
+    }).catch(() => {});
+    this.notifyTabState(tabId);
+  }
+
+  loadUrlWithErrorFallback(tabId, targetUrl) {
+    const tab = this.tabs.get(tabId);
+    if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) return;
+    tab.view.webContents.loadURL(targetUrl).catch((err) => {
+      console.warn('Navigation error:', err && err.message ? err.message : err);
+      const code = (err && typeof err.errno === 'number') ? err.errno : -2;
+      if (code === -3 || (err && err.code === 'ERR_ABORTED')) return;
+      setTimeout(() => {
+        const curTab = this.tabs.get(tabId);
+        if (!curTab || !curTab.view || !curTab.view.webContents || curTab.view.webContents.isDestroyed()) return;
+        const wcUrl = curTab.view.webContents.getURL() || '';
+        if (!this.isErrorPageUrl(wcUrl) && (!curTab._failedLoadState || wcUrl === '')) {
+          this.showErrorPage(tabId, targetUrl, code, (err && err.code) || 'ERR_FAILED');
+        }
+      }, 30);
+    });
   }
 
   loadInternalPage(view, page) {
@@ -1765,7 +1845,15 @@ class ViewManager {
 
     if (view) {
       this.setupViewEvents(id, view);
+    }
 
+    if (active) {
+      this.switchTab(id);
+    } else {
+      this.notifyTabsUpdate();
+    }
+
+    if (view) {
       if (url.startsWith('eclipse://incognito') || url.startsWith('blackhole://incognito') || url.startsWith('chrome://incognito') || url.startsWith('about:incognito')) {
         this.loadInternalPage(view, 'incognito');
       } else if (url.startsWith('eclipse://newtab') || url.startsWith('blackhole://newtab') || url.startsWith('chrome://newtab') || url.startsWith('about:newtab')) {
@@ -1775,16 +1863,8 @@ class ViewManager {
       } else if (url.startsWith('eclipse://downloads') || url.startsWith('blackhole://downloads') || url.startsWith('chrome://downloads') || url.startsWith('about:downloads')) {
         this.loadInternalPage(view, 'downloads');
       } else if (url && url !== 'about:blank') {
-        view.webContents.loadURL(url).catch(err => {
-          console.warn('Navigation error:', err.message);
-        });
+        this.loadUrlWithErrorFallback(id, url);
       }
-    }
-
-    if (active) {
-      this.switchTab(id);
-    } else {
-      this.notifyTabsUpdate();
     }
 
     return {
@@ -2199,13 +2279,12 @@ class ViewManager {
       finalUrl = 'https://' + finalUrl;
     }
 
+    tab._failedLoadState = null;
     tab.url = finalUrl;
     tab._isMainFrameNavigating = true;
     tab.isLoading = true;
     this.notifyTabState(tab.id);
-    tab.view.webContents.loadURL(finalUrl).catch(e => {
-      console.warn('Navigation loadURL error:', e.message);
-    });
+    this.loadUrlWithErrorFallback(tab.id, finalUrl);
   }
 
   goBack() {
@@ -2236,17 +2315,31 @@ class ViewManager {
     }
   }
 
+  reloadTab(tabId, ignoreCache = false) {
+    const tab = this.tabs.get(tabId);
+    if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) return;
+    tab._isMainFrameNavigating = true;
+    tab.isLoading = true;
+    this.notifyTabState(tabId);
+
+    if (tab._failedLoadState && tab._failedLoadState.url) {
+      const retryUrl = tab._failedLoadState.url;
+      tab._failedLoadState = null;
+      tab.url = retryUrl;
+      this.loadUrlWithErrorFallback(tabId, retryUrl);
+      return;
+    }
+
+    if (ignoreCache) {
+      tab.view.webContents.reloadIgnoringCache();
+    } else {
+      tab.view.webContents.reload();
+    }
+  }
+
   reload(ignoreCache = false) {
-    const tab = this.tabs.get(this.activeTabId);
-    if (tab && tab.view) {
-      tab._isMainFrameNavigating = true;
-      tab.isLoading = true;
-      this.notifyTabState(this.activeTabId);
-      if (ignoreCache) {
-        tab.view.webContents.reloadIgnoringCache();
-      } else {
-        tab.view.webContents.reload();
-      }
+    if (this.activeTabId) {
+      this.reloadTab(this.activeTabId, ignoreCache);
     }
   }
 
@@ -2805,7 +2898,7 @@ class ViewManager {
       label: 'Перезагрузить',
       click: () => {
         if (tab.view) {
-          tab.view.webContents.reload();
+          this.reloadTab(tabId, false);
         } else if (isSleeping) {
           this.wakeTab(tabId);
         }

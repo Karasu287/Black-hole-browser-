@@ -8,6 +8,7 @@ const popupManager = require('./popupManager');
 const adBlocker = require('./adBlocker');
 const updateManager = require('./updateManager');
 const dpiBypass = require('./dpiBypass');
+const dnsManager = require('./dnsManager');
 const storage = require('./storage');
 const downloadManager = require('./downloadManager');
 const defaultBrowser = require('./defaultBrowser');
@@ -573,6 +574,14 @@ function setupIpcHandlers(mainWindow) {
         dpiBypass.toggle(newSettings.youtubeDpiBypassEnabled);
       }
     }
+    if (
+      newSettings &&
+      (newSettings.dnsMode !== undefined ||
+        newSettings.dnsStrictMode !== undefined ||
+        newSettings.customDnsServers !== undefined)
+    ) {
+      dnsManager.applyDnsSettings(updated);
+    }
 
     // Broadcast settings and neon theme update to all windows and views
     BrowserWindow.getAllWindows().forEach(win => {
@@ -639,6 +648,21 @@ function setupIpcHandlers(mainWindow) {
 
   ipcMain.handle('dpi-toggle', (event, enable) => {
     return dpiBypass.toggle(enable);
+  });
+
+  // --- Secure DNS (DoH) & Quick Settings ---
+  ipcMain.handle('dns-get-status', () => {
+    return dnsManager.resolveDnsConfig(storage.getSettings());
+  });
+
+  ipcMain.handle('open-settings-modal', (event, section) => {
+    const win = getWindow(event, mainWindow);
+    if (win && !win.isDestroyed()) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+      win.webContents.send('trigger-settings', { section: section || null });
+    }
+    return true;
   });
 
   // --- Built-in Translator & Video TTS ---

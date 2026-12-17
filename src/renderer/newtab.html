@@ -2061,7 +2061,7 @@
           <span>История обновлений (Changelog)</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="changelog-badge-latest">v1.16.1 • Новейшая</span>
+          <span class="changelog-badge-latest">v1.16.2 • Новейшая</span>
           <button type="button" class="btn-hide-changelog" id="btn-hide-changelog-header" title="Скрыть блок истории обновлений">
             <span>Скрыть</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -2070,7 +2070,41 @@
       </div>
 
       <div class="changelog-card">
-        <!-- Version 1.16.1 (Current) -->
+        <!-- Version 1.16.2 (Current) -->
+        <div class="version-block">
+          <div class="version-header">
+            <div class="version-title-group">
+              <span class="version-pill">v1.16.2</span>
+              <span class="version-name">Безопасный DNS (DoH) со своими серверами, страница ошибки сети и чистые голоса озвучки</span>
+            </div>
+            <span class="version-date">18 Декабря 2026</span>
+          </div>
+          <ul class="version-items-list">
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-purple">Безопасный DNS</span>
+                <strong>Встроенный DNS-over-HTTPS и свои DNS:</strong> авторежим (Google + Cloudflare DoH), пресеты Quad9 и AdGuard, поле для ввода своих DoH URL или популярных IP (<code>1.1.1.1</code>, <code>8.8.8.8</code> и др.) и строгий режим без отката на DNS провайдера.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-blue">Ошибки загрузки</span>
+                <strong>Информативная страница вместо белого экрана:</strong> при <code>ERR_NAME_NOT_RESOLVED</code>, обрывах и ошибках прокси показывается код ошибки, подсказки по DNS/Zapret, кнопка повтора и быстрый переход в настройки DNS.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-green">Озвучка и стабильность</span>
+                <strong>Естественные голоса и диагностика:</strong> убраны искажения тембра в озвучке видео (режим по умолчанию <code>1.0x</code>, <code>preservesPitch = true</code>, 4 чистых голоса), восстановлена запись краш-логов и учёт переключателя GPU.
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Version 1.16.1 -->
         <div class="version-block">
           <div class="version-header">
             <div class="version-title-group">
@@ -3786,7 +3820,7 @@
       document.body.classList.toggle('changelog-collapsed', Boolean(hidden));
       if (hidden) {
         changelogWrapper.classList.add('changelog-hidden');
-        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.1';
+        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.2';
         if (btnBottomLeft) {
           btnBottomLeft.title = 'Показать историю обновлений (Changelog)';
         }

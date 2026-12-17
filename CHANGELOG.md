@@ -2,6 +2,40 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.2] — 2026-12-18
+
+### 🇬🇧 English: Built-in Secure DNS (Custom DoH), Network Error Page & Natural Video Voiceover
+- **Built-in Secure DNS (DNS-over-HTTPS) & Custom DNS Support (`dnsManager.js`)**:
+  - Configured Chromium's built-in host resolver (`app.configureHostResolver`) at startup and dynamically on settings change without restarting the browser.
+  - Added presets (`auto` with Google + Cloudflare DoH, `google`, `cloudflare`, `quad9`, `adguard`, `off`) plus a **Custom DNS** mode accepting `https://.../dns-query` DoH templates and automatic DoH mapping for well-known public DNS IPs (`1.1.1.1`, `8.8.8.8`, `9.9.9.9`, `94.140.14.14`, `208.67.222.222`).
+  - Added a **Strict Secure DNS** toggle (`secure` mode without fallback to ISP DNS) to resolve `ERR_NAME_NOT_RESOLVED` on blocked or poisoned DNS servers.
+- **Themed Network Error Page (`error.html`) Instead of Blank White Screen**:
+  - Replaced silent `#ffffff` white screens on `did-fail-load` and failed `loadURL` navigations (except `-3 ERR_ABORTED`) with a dedicated `error.html` diagnostic page showing the target URL, Chromium error code (`ERR_NAME_NOT_RESOLVED`, `ERR_CONNECTION_REFUSED`, `ERR_CONNECTION_RESET`, proxy/offline codes), troubleshooting tips, **Retry**, **DNS & Bypass Settings**, and **Home** actions.
+  - Preserved the attempted URL in the omnibox and reload behavior (`reloadTab`) while preventing failed loads from polluting history; fixed `createTab` order (`switchTab` before `loadURL`) so Electron 33 always emits `did-fail-load` reliably.
+- **Natural Video Voiceover Cleanup**:
+  - Removed the artificial low-pitched `male_baritone` («Dmitry», `pitchScale: 0.87`) profile and migrated saved settings to `male` (`Microsoft Pavel`), leaving 4 clean voices (`Адаптивный`, `Мужской (Pavel)`, `Женский (Elena)`, `Женский (Irina)`).
+  - Changed default speed mode to `fixed` (`1.0x`), capped adaptive rates (`gentle` `<= 1.14x`, `fast` `<= 1.25x`), and locked `preservesPitch = true` and `pitchScale = 1.0` across all playback paths to eliminate distorted cartoon voices.
+- **Crash Logging & GPU Acceleration Toggle Fix**:
+  - Added missing `require('fs')` in `main.js` so `browser_crash.log` writes properly again, and wired `hardwareAcceleration === false` to `app.disableHardwareAcceleration()` before `whenReady()`.
+
+---
+
+### 🇷🇺 Русский: Встроенный Безопасный DNS (DoH), страница ошибки сети и естественная озвучка видео
+- **Встроенный Безопасный DNS (DNS-over-HTTPS) и свои DNS-серверы (`dnsManager.js`)**:
+  - Подключён встроенный резолвер Chromium (`app.configureHostResolver`) с применением при запуске и мгновенно при смене настроек без перезапуска браузера.
+  - Добавлены режимы `Авто (Google + Cloudflare DoH)`, `Google DNS`, `Cloudflare DNS`, `Quad9`, `AdGuard DNS`, `Отключён` и **«Свои DNS-серверы»** с поддержкой DoH-адресов (`https://.../dns-query`) и автоматической конвертацией популярных IP (`1.1.1.1`, `8.8.8.8`, `9.9.9.9`, `94.140.14.14`, `208.67.222.222`).
+  - Добавлен переключатель **«Только защищённый DNS»** (`secure` без отката на DNS провайдера) для обхода `ERR_NAME_NOT_RESOLVED`.
+- **Страница сетевой ошибки (`error.html`) вместо белого экрана**:
+  - При `did-fail-load` и ошибках `loadURL` (кроме отмены `-3 ERR_ABORTED`) вместо пустого белого экрана `#ffffff` теперь открывается информативная страница ошибки с адресом, кодом (`ERR_NAME_NOT_RESOLVED`, `ERR_CONNECTION_RESET`, `ERR_CONNECTION_REFUSED`, ошибки прокси/сети), подсказками и кнопками **«Повторить»**, **«Настройки DNS и обхода»** и **«На главную»**.
+  - Адрес в омнибоксе и кнопка обновления (`F5`) сохраняют целевой URL, ошибочные страницы не попадают в историю, а в `createTab` перенесён порядок `switchTab` до `loadURL` для стабильного срабатывания `did-fail-load` в Electron 33.
+- **Естественное звучание озвучки видео**:
+  - Удалён искажённый заниженный профиль `male_baritone` («Dmitry» с `pitchScale: 0.87`) с миграцией на `Мужской (Pavel)`; в плеере и настройках оставлены 4 чистых голоса (`Адаптивный`, `Pavel`, `Elena`, `Irina`).
+  - Режимом по умолчанию сделана фиксированная скорость `1.0x`, снижены пределы ускорения (`Плавная` до `1.14x`, `Быстрая` до `1.25x`), везде зафиксированы `preservesPitch = true` и `pitchScale = 1.0`.
+- **Диагностика и настройка GPU**:
+  - Исправлен пропуск `require('fs')` в `main.js` (восстановлена запись `browser_crash.log`) и подключён реальный вызов `app.disableHardwareAcceleration()` при выключении аппаратного ускорения в настройках.
+
+---
+
 ## [v1.16.1] — 2026-12-16
 
 ### 🇬🇧 English: Built-in Selection/Page Translator, Seamless Video Voiceover & Voice Profiles

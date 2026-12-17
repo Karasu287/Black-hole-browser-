@@ -9,7 +9,8 @@ try {
                        window.location.pathname.endsWith('history.html') ||
                        window.location.pathname.endsWith('downloads.html') ||
                        window.location.pathname.endsWith('newtab.html') ||
-                       window.location.pathname.endsWith('incognito.html')
+                       window.location.pathname.endsWith('incognito.html') ||
+                       window.location.pathname.endsWith('error.html')
                      ));
 
   if (isInternal && contextBridge && typeof contextBridge.exposeInMainWorld === 'function') {
@@ -45,6 +46,7 @@ try {
       createTab: (options) => ipcRenderer.invoke('tabs-create', options),
       closeTab: (id) => ipcRenderer.invoke('tabs-close', id),
       openExternal: (url) => ipcRenderer.invoke('open-external', url),
+      openSettings: (section) => ipcRenderer.invoke('open-settings-modal', section),
       checkVirusTotal: (filePathOrUrl) => ipcRenderer.invoke('check-virustotal', filePathOrUrl)
     });
   }
@@ -1550,7 +1552,7 @@ function initPictureInPictureEngine() {
 
       let _bhCaptionWasOnBeforeTranslate = null;
       let _bhVoiceProfile = 'adaptive';
-      let _bhSpeedMode = 'gentle';
+      let _bhSpeedMode = 'fixed';
 
       function _bhSyncVoicePopoverUI() {
         const pop = document.getElementById('yt-vtr-voice-popover');
@@ -2013,7 +2015,6 @@ function initPictureInPictureEngine() {
           const voiceOptions = [
             ['adaptive', 'Адаптивный (диалоги)'],
             ['male', 'Мужской (Pavel)'],
-            ['male_baritone', 'Мужской (Dmitry)'],
             ['female', 'Женский (Elena)'],
             ['female_system', 'Женский (Irina)']
           ];
@@ -2558,7 +2559,7 @@ function initPictureInPictureEngine() {
 
         // 2. Right Button: Split Capsule Video Translation [文/A | chevron] + Quick Voice Menu
         let univVoice = 'adaptive';
-        let univSpeed = 'gentle';
+        let univSpeed = 'fixed';
         const trBtn = document.createElement('div');
         trBtn.id = 'eclipse-floating-translate-button';
         trBtn.className = 'eclipse-pip-btn';
@@ -2625,7 +2626,6 @@ function initPictureInPictureEngine() {
         [
           ['adaptive', 'Адаптивный (диалоги)'],
           ['male', 'Мужской (Pavel)'],
-          ['male_baritone', 'Мужской (Dmitry)'],
           ['female', 'Женский (Elena)'],
           ['female_system', 'Женский (Irina)']
         ].forEach(([val, lbl]) => {
@@ -2850,7 +2850,7 @@ function initPictureInPictureEngine() {
     let isActive = false;
     let targetLang = 'ru';
     let voiceProfile = 'adaptive';
-    let speedMode = 'gentle';
+    let speedMode = 'fixed';
     let activeVideo = null;
     let savedVolume = 1.0;
     let isDucked = false;
@@ -2931,8 +2931,9 @@ function initPictureInPictureEngine() {
     function applyTranslatorSettings(s) {
       if (!s) return;
       if (s.translateTargetLang) targetLang = s.translateTargetLang;
-      if (s.videoTranslateVoice && s.videoTranslateVoice !== voiceProfile) {
-        voiceProfile = s.videoTranslateVoice;
+      const incomingVoice = s.videoTranslateVoice === 'male_baritone' ? 'male' : s.videoTranslateVoice;
+      if (incomingVoice && incomingVoice !== voiceProfile) {
+        voiceProfile = incomingVoice;
         ttsCache.clear();
         ttsInflight.clear();
       }
@@ -2949,8 +2950,9 @@ function initPictureInPictureEngine() {
     }
 
     function applyVoiceSettingsFromPlayer(nextVoice, nextSpeed) {
-      const voiceChanged = nextVoice && nextVoice !== voiceProfile;
-      if (nextVoice) voiceProfile = nextVoice;
+      const normalizedVoice = nextVoice === 'male_baritone' ? 'male' : nextVoice;
+      const voiceChanged = normalizedVoice && normalizedVoice !== voiceProfile;
+      if (normalizedVoice) voiceProfile = normalizedVoice;
       if (nextSpeed) speedMode = nextSpeed;
       if (voiceChanged) {
         ttsCache.clear();
@@ -3424,9 +3426,9 @@ function initPictureInPictureEngine() {
     function computeAdaptiveRate(speechDur, slotSec) {
       if (!speechDur || !isFinite(speechDur) || speedMode === 'fixed') return 1.0;
       const ratio = speechDur / Math.max(1.2, slotSec);
-      if (ratio <= 1.06) return 1.0;
-      const maxRate = speedMode === 'fast' ? 1.38 : 1.22;
-      const damping = speedMode === 'fast' ? 0.78 : 0.62;
+      if (ratio <= 1.08) return 1.0;
+      const maxRate = speedMode === 'fast' ? 1.25 : 1.14;
+      const damping = speedMode === 'fast' ? 0.65 : 0.45;
       return Math.min(maxRate, Math.max(1.0, 1.0 + (ratio - 1.0) * damping));
     }
 
@@ -3538,16 +3540,14 @@ function initPictureInPictureEngine() {
         if (!isActive || playToken !== activePlayToken || (activeVideo && activeVideo.paused)) return;
 
         if (entry && entry.dataUrl) {
-          const pitchScale = entry.pitchScale || 1.0;
-          const usePreservesPitch = !(pitchScale < 0.99);
           let playedHtmlAudio = false;
 
           try {
             await new Promise((resolve, reject) => {
               const audio = new Audio(entry.dataUrl);
-              audio.preservesPitch = usePreservesPitch;
-              audio.mozPreservesPitch = usePreservesPitch;
-              audio.webkitPreservesPitch = usePreservesPitch;
+              audio.preservesPitch = true;
+              audio.mozPreservesPitch = true;
+              audio.webkitPreservesPitch = true;
               audio.volume = 1.0;
               activeAudioEl = audio;
 
@@ -3579,13 +3579,11 @@ function initPictureInPictureEngine() {
                 }
 
                 const rawDur = (entry.activeEndSec > entry.activeStartSec ? (entry.activeEndSec - entry.activeStartSec) : audio.duration) || 2.0;
-                const effSpeechDur = rawDur / pitchScale;
-                const adaptive = computeAdaptiveRate(effSpeechDur, windowSec);
-                const finalRate = pitchScale * adaptive;
+                const finalRate = computeAdaptiveRate(rawDur, windowSec);
 
-                audio.preservesPitch = usePreservesPitch;
-                audio.mozPreservesPitch = usePreservesPitch;
-                audio.webkitPreservesPitch = usePreservesPitch;
+                audio.preservesPitch = true;
+                audio.mozPreservesPitch = true;
+                audio.webkitPreservesPitch = true;
                 audio.playbackRate = finalRate;
 
                 if (entry.activeStartSec > 0.025 && (!audio.duration || entry.activeStartSec < audio.duration - 0.15)) {
@@ -3648,11 +3646,10 @@ function initPictureInPictureEngine() {
             const speechStart = entry.activeStartSec || 0;
             const speechEnd = (entry.activeEndSec > speechStart + 0.1) ? entry.activeEndSec : decoded.duration;
             const speechDur = speechEnd - speechStart;
-            const adaptive = computeAdaptiveRate(speechDur / pitchScale, windowSec);
             await new Promise((resolve) => {
               const src = audioCtx.createBufferSource();
               src.buffer = decoded;
-              src.playbackRate.value = pitchScale * Math.min(1.15, adaptive);
+              src.playbackRate.value = 1.0;
               src.connect(audioCtx.destination);
               activeAudioSource = src;
               src.onended = () => {
@@ -3673,8 +3670,8 @@ function initPictureInPictureEngine() {
             window.speechSynthesis.cancel();
             const utt = new SpeechSynthesisUtterance(cue.text);
             utt.lang = targetLang === 'ru' ? 'ru-RU' : targetLang;
-            utt.rate = speedMode === 'fixed' ? 1.0 : 1.08;
-            utt.pitch = voiceProfile === 'male_baritone' ? 0.85 : 1.0;
+            utt.rate = speedMode === 'fixed' ? 1.0 : 1.06;
+            utt.pitch = 1.0;
             utt.onend = () => resolve();
             utt.onerror = () => resolve();
             window.speechSynthesis.speak(utt);

@@ -448,6 +448,48 @@
               </div>
             </div>
 
+            <div class="setting-group" id="setting-group-dns">
+              <h3>Безопасный DNS (DNS-over-HTTPS)</h3>
+              <div class="setting-item">
+                <div>
+                  <div class="setting-label">DNS-сервер (DoH)</div>
+                  <div class="setting-desc">Решает проблему ERR_NAME_NOT_RESOLVED, если DNS провайдера блокирует или не находит YouTube и другие сайты</div>
+                  <div class="setting-desc" id="setting-dns-status" style="margin-top: 4px; color: var(--accent-primary);">Определение состояния DNS...</div>
+                </div>
+                <select id="setting-dns-mode" class="form-select">
+                  <option value="auto" selected>Авто (Google + Cloudflare DoH)</option>
+                  <option value="google">Google DNS (dns.google)</option>
+                  <option value="cloudflare">Cloudflare DNS (1.1.1.1)</option>
+                  <option value="quad9">Quad9 DNS (9.9.9.9)</option>
+                  <option value="adguard">AdGuard DNS (без рекламы)</option>
+                  <option value="custom">Свои DNS-серверы (DoH / IP)</option>
+                  <option value="off">Отключён (системный DNS Windows)</option>
+                </select>
+              </div>
+
+              <div class="setting-item hidden" id="setting-dns-custom-row" style="flex-direction: column; align-items: stretch; gap: 10px;">
+                <div>
+                  <div class="setting-label">Свои DNS-серверы</div>
+                  <div class="setting-desc">Укажите один или несколько DoH URL (например, <code>https://dns.google/dns-query</code>, <code>https://dns.nextdns.io/ваш_id</code>) или известные IP (<code>1.1.1.1</code>, <code>8.8.8.8</code>, <code>9.9.9.9</code>, <code>94.140.14.14</code>) через запятую или с новой строки</div>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: flex-start;">
+                  <textarea id="setting-dns-custom-input" class="form-input" rows="2" placeholder="https://dns.google/dns-query&#10;1.1.1.1" style="flex: 1; resize: vertical; font-family: Consolas, monospace; min-height: 44px;"></textarea>
+                  <button type="button" id="btn-apply-custom-dns" class="btn btn-primary">Применить</button>
+                </div>
+              </div>
+
+              <div class="setting-item" id="setting-dns-strict-row">
+                <div>
+                  <div class="setting-label">Только защищённый DNS (без отката на DNS провайдера)</div>
+                  <div class="setting-desc">Принудительно отправляет все DNS-запросы только по DoH (режим secure). Если выключено, используется приоритетный DoH с резервом для локальной сети</div>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-dns-strict-toggle">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
             <div class="setting-group">
               <h3>🎬 Picture-in-Picture Pro (Плавающее видео)</h3>
               <div class="setting-item">
@@ -532,7 +574,6 @@
                 <select id="setting-video-voice" class="form-select">
                   <option value="adaptive" selected>Адаптивный (диалоги)</option>
                   <option value="male">Мужской (Pavel)</option>
-                  <option value="male_baritone">Мужской (Dmitry)</option>
                   <option value="female">Женский (Elena)</option>
                   <option value="female_system">Женский (Irina)</option>
                 </select>
@@ -541,12 +582,12 @@
               <div class="setting-item">
                 <div>
                   <div class="setting-label">Подстройка темпа озвучки</div>
-                  <div class="setting-desc">Сохраняет естественный тембр голоса (без «бурундучьего» эффекта при ускорении)</div>
+                  <div class="setting-desc">Фиксированная скорость полностью исключает искажение тембра</div>
                 </div>
                 <select id="setting-video-speed-mode" class="form-select">
-                  <option value="gentle" selected>Плавная (до 1.22x, без искажения тона)</option>
-                  <option value="fixed">Фиксированная 1.0x (без ускорения)</option>
-                  <option value="fast">Быстрая для длинных фраз (до 1.38x, без писка)</option>
+                  <option value="fixed" selected>Фиксированная 1.0x (естественный голос)</option>
+                  <option value="gentle">Плавная (до 1.14x, без искажения тона)</option>
+                  <option value="fast">Быстрая для длинных фраз (до 1.25x)</option>
                 </select>
               </div>
             </div>
@@ -896,7 +937,7 @@
                   <div class="update-app-avatar">🪐</div>
                   <div class="update-app-meta">
                     <div class="update-app-name">Black hole Browser</div>
-                    <div class="update-app-version">Версия: <span id="settings-current-version" class="text-neon-cyan">v1.16.1</span> (64-bit Windows)</div>
+                    <div class="update-app-version">Версия: <span id="settings-current-version" class="text-neon-cyan">v1.16.2</span> (64-bit Windows)</div>
                     <div class="update-status-line" id="settings-update-status">
                       <span class="status-indicator-dot" id="settings-status-indicator"></span>
                       <span id="settings-update-status-text">Проверка наличия обновлений...</span>
@@ -1011,7 +1052,7 @@
         </div>
 
         <div class="modal-footer settings-footer">
-          <div class="settings-credits" id="settings-credits" title="✨">Black hole Browser v1.16.1 • made by Karasu x Gemini x Claude Opus 4.6 (Antigravity)</div>
+          <div class="settings-credits" id="settings-credits" title="✨">Black hole Browser v1.16.2 • made by Karasu x Gemini x Claude Opus 4.6 (Antigravity)</div>
           <a href="https://github.com/Karasu287/Black-hole-browser-" target="_blank" class="settings-github-link" title="Перейти в репозиторий проекта на GitHub">
             <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
             <span>GitHub</span>
@@ -1323,7 +1364,7 @@
             <div class="update-header-text">
               <div class="update-app-title" id="update-prompt-title">Новая версия готова к установке</div>
               <div class="update-version-diff">
-                <span class="ver-curr" id="update-prompt-ver-curr">v1.16.1</span>
+                <span class="ver-curr" id="update-prompt-ver-curr">v1.16.2</span>
                 <span class="ver-arrow">➔</span>
                 <span class="ver-new" id="update-prompt-ver-new">v1.14.0</span>
                 <span class="ver-date" id="update-prompt-ver-date"></span>

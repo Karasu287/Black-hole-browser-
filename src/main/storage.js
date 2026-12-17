@@ -28,6 +28,9 @@ class StorageManager {
       openNewTabOnStartup: true,
       youtubeTheaterMode: true,
       youtubeDpiBypassEnabled: true,
+      dnsMode: 'auto',
+      dnsStrictMode: false,
+      customDnsServers: '',
       verticalTabsEnabled: false,
       verticalTabsCollapsed: false,
       verticalTabsWidth: 240,
@@ -41,7 +44,7 @@ class StorageManager {
       neonGlowEnabled: true,
       translateTargetLang: 'ru',
       videoTranslateVoice: 'adaptive',
-      videoTranslateSpeedMode: 'gentle',
+      videoTranslateSpeedMode: 'fixed',
       pipProEnabled: true,
       pipAutoTabSwitch: true,
       pipFloatingButtonEnabled: true,
@@ -129,8 +132,12 @@ class StorageManager {
       if (fileToLoad && fs.existsSync(fileToLoad)) {
         const raw = fs.readFileSync(fileToLoad, 'utf8');
         const parsed = JSON.parse(raw);
+        const mergedSettings = { ...this.defaultSettings, ...(parsed.settings || {}) };
+        if (mergedSettings.videoTranslateVoice === 'male_baritone') {
+          mergedSettings.videoTranslateVoice = 'male';
+        }
         return {
-          settings: { ...this.defaultSettings, ...(parsed.settings || {}) },
+          settings: mergedSettings,
           bookmarks: parsed.bookmarks || this.getDefaultBookmarks(),
           history: parsed.history || [],
           extensions: parsed.extensions || [],

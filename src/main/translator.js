@@ -447,13 +447,13 @@ class TranslatorService {
       throw new Error('Empty text for TTS');
     }
 
-    const voiceProfile = (options && options.voiceProfile) || 'adaptive';
+    const rawProfile = (options && options.voiceProfile) || 'adaptive';
+    const voiceProfile = rawProfile === 'male_baritone' ? 'male' : rawProfile;
     const speakerGender = (options && options.speakerGender) || null;
-    const desiredRate = Math.min(1.4, Math.max(0.85, Number(options && options.rate) || 1.0));
-    const isBaritone = (voiceProfile === 'male_baritone');
+    const desiredRate = Math.min(1.25, Math.max(0.95, Number(options && options.rate) || 1.0));
 
     let preferWinRtGender = null;
-    if (voiceProfile === 'male' || isBaritone) {
+    if (voiceProfile === 'male') {
       preferWinRtGender = 'Male';
     } else if (voiceProfile === 'female_system') {
       preferWinRtGender = 'Female';
@@ -463,17 +463,16 @@ class TranslatorService {
 
     if (preferWinRtGender) {
       try {
-        const winRate = isBaritone ? Math.min(1.45, desiredRate * 1.15) : desiredRate;
-        const winRes = await this.synthesizeWinRtTts(clean, lang, preferWinRtGender, winRate);
+        const winRes = await this.synthesizeWinRtTts(clean, lang, preferWinRtGender, desiredRate);
         if (winRes && winRes.b64) {
           const trimmedWav = this.trimWavSilence(Buffer.from(winRes.b64, 'base64'));
           return {
             success: true,
             dataUrl: `data:audio/wav;base64,${trimmedWav.toString('base64')}`,
             engine: 'winrt',
-            voice: isBaritone ? 'Мужской (Dmitry)' : (winRes.voice || preferWinRtGender),
+            voice: winRes.voice || preferWinRtGender,
             gender: winRes.gender || preferWinRtGender,
-            pitchScale: isBaritone ? 0.87 : 1.0
+            pitchScale: 1.0
           };
         }
       } catch (e) {}

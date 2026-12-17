@@ -121,9 +121,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   resetAdBlockStats: () => ipcRenderer.invoke('adblock-reset-stats'),
   getAdBlockStats: () => ipcRenderer.invoke('adblock-get-stats'),
 
-  // ⚡ YouTube DPI Bypass
+  // ⚡ YouTube DPI Bypass & Secure DNS
   getDpiBypassStatus: () => ipcRenderer.invoke('dpi-get-status'),
   toggleDpiBypass: (enable) => ipcRenderer.invoke('dpi-toggle', enable),
+  getDnsStatus: () => ipcRenderer.invoke('dns-get-status'),
   onDpiBypassStateChanged: (callback) => {
     ipcRenderer.on('dpi-bypass-state-changed', (event, data) => callback(data));
   },
@@ -229,7 +230,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('trigger-toggle-bookmarks-bar', () => callback());
   },
   onTriggerSettings: (callback) => {
-    ipcRenderer.on('trigger-settings', () => callback());
+    ipcRenderer.on('trigger-settings', (event, data) => callback(data));
   },
   onTriggerPasswords: (callback) => {
     ipcRenderer.on('trigger-passwords', () => callback());
