@@ -2061,7 +2061,7 @@
           <span>История обновлений (Changelog)</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="changelog-badge-latest">v1.16.2 • Новейшая</span>
+          <span class="changelog-badge-latest">v1.16.3 • Новейшая</span>
           <button type="button" class="btn-hide-changelog" id="btn-hide-changelog-header" title="Скрыть блок истории обновлений">
             <span>Скрыть</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -2070,7 +2070,34 @@
       </div>
 
       <div class="changelog-card">
-        <!-- Version 1.16.2 (Current) -->
+        <!-- Version 1.16.3 (Current) -->
+        <div class="version-block">
+          <div class="version-header">
+            <div class="version-title-group">
+              <span class="version-pill">v1.16.3</span>
+              <span class="version-name">Исправление белого экрана при входе через Steam (OpenID) и автозеркало CDN</span>
+            </div>
+            <span class="version-date">20 Декабря 2026</span>
+          </div>
+          <ul class="version-items-list">
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-purple">Авторизация Steam</span>
+                <strong>Устранён белый экран и зависания на разных сайтах:</strong> при троттлинге <code>*.fastly.steamstatic.com</code> и <code>*.cloudflare.steamstatic.com</code> классические скрипты (<code>login.js</code>), стили и шрифты автоматически переводятся на официальное зеркало <code>*.akamai.steamstatic.com</code>.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-blue">CSP и React</span>
+                <strong>Чистая загрузка интерфейса Steam:</strong> расширена поддержка CSP для Akamai-зеркала, домены Steam внесены в белый список Shield, а ES-модули Vite/SSR оставлены на едином origin без ошибки <code>ServiceTransportProvider</code> в шапке.
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Version 1.16.2 -->
         <div class="version-block">
           <div class="version-header">
             <div class="version-title-group">
@@ -3820,7 +3847,7 @@
       document.body.classList.toggle('changelog-collapsed', Boolean(hidden));
       if (hidden) {
         changelogWrapper.classList.add('changelog-hidden');
-        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.2';
+        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.3';
         if (btnBottomLeft) {
           btnBottomLeft.title = 'Показать историю обновлений (Changelog)';
         }

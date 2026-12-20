@@ -1,14 +1,13 @@
 {
-  "version": "1.16.2",
-  "releaseDate": "2026-12-18",
-  "title": "Black Hole Browser v1.16.2 (Built-in Secure DNS / Custom DoH, Network Error Page & Natural Video Voiceover)",
+  "version": "1.16.3",
+  "releaseDate": "2026-12-20",
+  "title": "Black Hole Browser v1.16.3 (Steam OpenID Login & CDN Failover Hotfix)",
   "changelog": [
-    "Встроенный Безопасный DNS (DNS-over-HTTPS): автоопределение (Google + Cloudflare DoH), пресеты (Google, Cloudflare, Quad9, AdGuard), ввод своих DNS-серверов (DoH URL или популярные IP) и строгий режим (secure) без отката на DNS провайдера",
-    "Страница сетевой ошибки вместо белого экрана: при ERR_NAME_NOT_RESOLVED, обрывах и ошибках прокси отображается подробный статус, код ошибки, подсказки, кнопка «Повторить» и быстрый переход в настройки DNS",
-    "Естественная озвучка видео: убраны искажённые голоса (удалён заниженный профиль Dmitry с pitchScale 0.87 и агрессивное ускорение), скорость по умолчанию переведена на фиксированные 1.0x при сохранении тембра (preservesPitch)",
-    "Стабильность и диагностика: восстановлена запись краш-логов в browser_crash.log и подключён реальный учёт переключателя аппаратного ускорения GPU (disableHardwareAcceleration) при запуске браузера"
+    "Исправление белого экрана и зависания входа через Steam (OpenID) на сайтах: при сбое или троттлинге Fastly/Cloudflare CDN Steam браузер автоматически переключает скрипты, стили и шрифты на официальное зеркало Akamai",
+    "Динамическое расширение Content-Security-Policy (CSP) на доменах Steam (steamcommunity.com и steampowered.com) и добавление доменов Steam в белый список Shield, чтобы ресурсы входа не блокировались даже при активной фильтрации",
+    "Устранена ошибка React «called useActiveServiceTransportContext outside of ServiceTransportProvider» в шапке Steam: Vite и SSR ES-модули сохраняют исходный origin без 307-редиректа и не создают дублей контекста в памяти"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.2/Black_Hole_Browser_Setup_v1.16.2.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.2",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.3/Black_Hole_Browser_Setup_v1.16.3.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.3",
   "mandatory": false
 }

@@ -1,4 +1,4 @@
-const { session, ipcMain, app } = require('electron');
+const { session, ipcMain, app, net } = require('electron');
 const storage = require('./storage');
 
 class AdBlocker {
@@ -8,6 +8,9 @@ class AdBlocker {
     this.tabStats = new Map(); // tabWebContentsId -> count
     this.tabUrlMap = new Map(); // tabWebContentsId -> url
     this.totalBlocked = 0;
+    this.steamUseAkamaiMirror = false;
+    this._steamProbePromise = null;
+    this._lastSteamProbeAt = 0;
     
     // Exact domains to block (fast Set lookup)
     this.blockedDomains = new Set([
@@ -157,6 +160,73 @@ class AdBlocker {
     this.totalBlocked = storage.getAdBlockStats()?.totalBlocked || 0;
 
     this.registerWebRequestFilter();
+    this.probeSteamCdn().catch(() => {});
+  }
+
+  async probeSteamCdn(force = false) {
+    const now = Date.now();
+    if (this._steamProbePromise) return this._steamProbePromise;
+    if (!force && this._lastSteamProbeAt && now - this._lastSteamProbeAt < 60000) {
+      return this.steamUseAkamaiMirror;
+    }
+
+    this._lastSteamProbeAt = now;
+    const fetchUrl = (targetUrl, timeoutMs) => {
+      const fn = (net && typeof net.fetch === 'function') ? net.fetch.bind(net) : fetch;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      return fn(targetUrl, { method: 'GET', signal: ctrl.signal })
+        .then((res) => {
+          clearTimeout(timer);
+          return Boolean(res && res.ok);
+        })
+        .catch(() => {
+          clearTimeout(timer);
+          return false;
+        });
+    };
+
+    this._steamProbePromise = (async () => {
+      try {
+        const fastlyUrl = 'https://community.fastly.steamstatic.com/public/shared/javascript/login.js?v=zs0orvgIkDAM&l=russian&_cdn=fastly';
+        const akamaiUrl = 'https://community.akamai.steamstatic.com/public/shared/javascript/login.js?v=zs0orvgIkDAM&l=russian&_cdn=akamai';
+        const [fastlyOk, akamaiOk] = await Promise.all([
+          fetchUrl(fastlyUrl, 2200),
+          fetchUrl(akamaiUrl, 4500)
+        ]);
+        if (!fastlyOk && akamaiOk) {
+          this.steamUseAkamaiMirror = true;
+          console.log('[Black hole Shield] Steam Fastly CDN stalled/blocked — switched to official Akamai mirror');
+        } else if (fastlyOk) {
+          this.steamUseAkamaiMirror = false;
+        }
+      } catch (e) {} finally {
+        this._steamProbePromise = null;
+      }
+      return this.steamUseAkamaiMirror;
+    })();
+
+    return this._steamProbePromise;
+  }
+
+  getSteamMirrorRedirect(url) {
+    if (!this.steamUseAkamaiMirror || !url) return null;
+    try {
+      const parsed = new URL(url);
+      if (/\.(fastly|cloudflare)\.steamstatic\.com$/i.test(parsed.hostname)) {
+        // Keep Vite/SSR ES modules on their original origin so relative import('./chunk')
+        // never creates a second React/Context module instance across fastly vs akamai URLs.
+        if (
+          /\/public\/(?:shared\/)?javascript\/applications\//i.test(parsed.pathname) ||
+          /\/steamcommunity\/public\/ssr\/.*\.m?js$/i.test(parsed.pathname)
+        ) {
+          return null;
+        }
+        parsed.hostname = parsed.hostname.replace(/\.(fastly|cloudflare)\.steamstatic\.com$/i, '.akamai.steamstatic.com');
+        return parsed.toString();
+      }
+    } catch (e) {}
+    return null;
   }
 
   registerWebRequestFilter() {
@@ -168,19 +238,34 @@ class AdBlocker {
 
   attachSessionFilter(ses) {
     if (!ses || !ses.webRequest) return;
+    const steamSlowTimers = new Map();
 
     ses.webRequest.onBeforeRequest((details, callback) => {
       try {
-        if (!this.enabled) {
-          return callback({ cancel: false });
-        }
-
         const url = details.url || '';
         const wcId = details.webContentsId;
         const resourceType = details.resourceType || '';
 
         // Never block internal browser protocols
         if (url.startsWith('eclipse://') || url.startsWith('blackhole://') || url.startsWith('chrome://') || url.startsWith('devtools://') || url.startsWith('file://')) {
+          return callback({ cancel: false });
+        }
+
+        // Steam CDN mirror failover (Fastly/Cloudflare -> Akamai) even if AdBlocker is toggled off
+        const mirrorUrl = this.getSteamMirrorRedirect(url);
+        if (mirrorUrl) {
+          return callback({ redirectURL: mirrorUrl });
+        }
+
+        if (/^https:\/\/[a-z0-9-]+\.(fastly|cloudflare)\.steamstatic\.com\//i.test(url)) {
+          const t = setTimeout(() => {
+            steamSlowTimers.delete(details.id);
+            this.probeSteamCdn(true).catch(() => {});
+          }, 3000);
+          steamSlowTimers.set(details.id, t);
+        }
+
+        if (!this.enabled) {
           return callback({ cancel: false });
         }
 
@@ -208,6 +293,52 @@ class AdBlocker {
       } catch (err) {
         return callback({ cancel: false });
       }
+    });
+
+    const clearSlowTimer = (id) => {
+      const t = steamSlowTimers.get(id);
+      if (t) {
+        clearTimeout(t);
+        steamSlowTimers.delete(id);
+      }
+    };
+
+    ses.webRequest.onCompleted((details) => {
+      clearSlowTimer(details.id);
+    });
+
+    ses.webRequest.onErrorOccurred((details) => {
+      clearSlowTimer(details.id);
+      const url = details.url || '';
+      const err = details.error || '';
+      if (
+        /^https:\/\/[a-z0-9-]+\.(fastly|cloudflare)\.steamstatic\.com\//i.test(url) &&
+        err !== 'net::ERR_ABORTED' &&
+        err !== 'net::ERR_CACHE_MISS'
+      ) {
+        this.probeSteamCdn(true).catch(() => {});
+      }
+    });
+
+    ses.webRequest.onHeadersReceived((details, callback) => {
+      try {
+        const url = details.url || '';
+        const responseHeaders = details.responseHeaders;
+        if (responseHeaders && /steampowered\.com|steamcommunity\.com/i.test(url)) {
+          for (const key of Object.keys(responseHeaders)) {
+            if (key.toLowerCase() === 'content-security-policy' && Array.isArray(responseHeaders[key])) {
+              responseHeaders[key] = responseHeaders[key].map((val) =>
+                String(val).replace(/(https?:\/\/)?([a-z0-9-]+)\.(?:fastly|cloudflare)\.steamstatic\.com([^\s;]*)/gi, (full, proto, sub, rest) => {
+                  const p = proto || '';
+                  return `${full} ${p}${sub}.akamai.steamstatic.com${rest || ''}`;
+                })
+              );
+            }
+          }
+          return callback({ responseHeaders });
+        }
+      } catch (e) {}
+      return callback({});
     });
   }
 
@@ -257,8 +388,12 @@ class AdBlocker {
         return false;
       }
 
-      // 3. Whitelist security challenges, OAuth/Auth services, Anti-bot, Captchas & Anime sites & Gamma AI
-      if (hostname.includes('gamma.app') || hostname.includes('clerk.com') || hostname.includes('clerk.gamma.app') ||
+      // 3. Whitelist security challenges, OAuth/Auth services, Steam, Anti-bot, Captchas & Anime sites & Gamma AI
+      if (hostname === 'steamcommunity.com' || hostname.endsWith('.steamcommunity.com') ||
+          hostname === 'steampowered.com' || hostname.endsWith('.steampowered.com') ||
+          hostname === 'steamstatic.com' || hostname.endsWith('.steamstatic.com') ||
+          hostname === 'steamusercontent.com' || hostname.endsWith('.steamusercontent.com') ||
+          hostname.includes('gamma.app') || hostname.includes('clerk.com') || hostname.includes('clerk.gamma.app') ||
           hostname.includes('riotgames.com') || hostname.includes('riotcdn.net') || hostname.includes('leagueoflegends.com') ||
           hostname.includes('arkoselabs.com') || hostname.includes('datadome.co') ||
           hostname.includes('ggsel.net') || hostname.includes('ggsel.com') ||

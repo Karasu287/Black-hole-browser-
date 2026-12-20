@@ -2,6 +2,27 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.3] — 2026-12-20
+
+### 🇬🇧 English: Steam OpenID Login & CDN Failover Hotfix
+- **Automatic Steam CDN Failover (`adBlocker.js`)**:
+  - Added startup and on-timeout (`> 3s` / error) probing via `net.fetch` (`probeSteamCdn`) to detect stalled or ISP-throttled `*.fastly.steamstatic.com` and `*.cloudflare.steamstatic.com` assets (such as blocking `login.js` scripts that caused permanent 45–53s white screens on `steamcommunity.com/openid/login`).
+  - Automatically redirects classic scripts, stylesheets, fonts, and media from stalled Fastly/Cloudflare Steam CDNs to the official `*.akamai.steamstatic.com` mirror across both default and incognito sessions (even when AdBlocker is disabled).
+- **Steam CSP Compatibility & React Context Fix**:
+  - Preserved Vite/SSR ES module paths (`/public/javascript/applications/`, `/steamcommunity/public/ssr/*.js`) on their original origin so relative `import('./chunk~...')` never instantiates duplicate React Context instances (`ServiceTransportProvider` / `ConfigContext` errors in the Steam header).
+  - Extended `Content-Security-Policy` headers on `steamcommunity.com` and `steampowered.com` responses (`onHeadersReceived`) to allow `*.akamai.steamstatic.com`, and added Steam core/CDN domains to the Shield whitelist.
+
+---
+
+### 🇷🇺 Русский: Исправление белого экрана при входе через Steam (OpenID) и фоллбек Steam CDN
+- **Автопереключение CDN Steam (`adBlocker.js`)**:
+  - Добавлена фоновая проверка (`probeSteamCdn` через `net.fetch`) и отслеживание зависаний (> 3с) или ошибок для `*.fastly.steamstatic.com` и `*.cloudflare.steamstatic.com`. При троттлинге классические скрипты (включая `login.js`), стили, шрифты и картинки автоматически перенаправляются на официальное зеркало `*.akamai.steamstatic.com` в обычной и инкогнито сессиях (даже при выключенном Shield).
+- **Совместимость с CSP и устранение ошибки React в шапке Steam**:
+  - ES-модули Vite и SSR (`/public/javascript/applications/`, `/steamcommunity/public/ssr/*.js`) исключены из 307-редиректа, благодаря чему не создаются две копии React-контекстов и не возникает ошибка `called useActiveServiceTransportContext outside of ServiceTransportProvider`.
+  - В `onHeadersReceived` для `steamcommunity.com` и `steampowered.com` заголовок `Content-Security-Policy` автоматически дополняется зеркалом `*.akamai.steamstatic.com`, а домены Steam добавлены в белый список Shield.
+
+---
+
 ## [v1.16.2] — 2026-12-18
 
 ### 🇬🇧 English: Built-in Secure DNS (Custom DoH), Network Error Page & Natural Video Voiceover
