@@ -151,6 +151,9 @@ class AdBlocker {
       /\/imasdk/i,
       /\/prebid.*\.js/i
     ];
+
+    this._patternGateRegex = /ad|yabs|yandex|context|clck|direct|begun|metrika|vast|vpaid|roll|ima|prebid/i;
+    this._hostBlockCache = new Map();
   }
 
   init(mainWindow) {
@@ -246,8 +249,34 @@ class AdBlocker {
         const wcId = details.webContentsId;
         const resourceType = details.resourceType || '';
 
-        // Never block internal browser protocols
-        if (url.startsWith('eclipse://') || url.startsWith('blackhole://') || url.startsWith('chrome://') || url.startsWith('devtools://') || url.startsWith('file://')) {
+        // Bridge extension service-worker chrome.downloads.download calls safely to main process
+        if (url.startsWith('https://blackhole.ext.local/__bh_download__')) {
+          let bodyText = '';
+          try {
+            if (details.uploadData && details.uploadData.length > 0) {
+              bodyText = details.uploadData.map(part => part.bytes ? part.bytes.toString('utf8') : '').join('');
+            }
+          } catch (e) {}
+          if (bodyText) {
+            setImmediate(() => {
+              try {
+                const extensionManager = require('./extensionManager');
+                extensionManager.handleExtensionDownloadRequest(bodyText);
+              } catch (e) {}
+            });
+          }
+          return callback({ cancel: true });
+        }
+
+        // Never block internal browser protocols or high-frequency video stream chunks
+        if (
+          url.startsWith('eclipse://') ||
+          url.startsWith('blackhole://') ||
+          url.startsWith('chrome://') ||
+          url.startsWith('devtools://') ||
+          url.startsWith('file://') ||
+          url.includes('.googlevideo.com/videoplayback')
+        ) {
           return callback({ cancel: false });
         }
 
@@ -269,15 +298,19 @@ class AdBlocker {
           return callback({ cancel: false });
         }
 
-        // Check if current tab domain is whitelisted
-        const initiator = details.initiator || details.referrer || '';
+        // Check if current tab domain is whitelisted (skip URL parsing completely if whitelist is empty)
         let domain = '';
-        try {
-          if (initiator) domain = new URL(initiator).hostname.toLowerCase();
-        } catch (e) {}
-
-        if (domain && storage.isDomainWhitelisted(domain)) {
-          return callback({ cancel: false });
+        const whitelist = storage.getAdBlockWhitelist ? storage.getAdBlockWhitelist() : [];
+        if (whitelist && whitelist.length > 0) {
+          const initiator = details.initiator || details.referrer || '';
+          if (initiator) {
+            try {
+              domain = new URL(initiator).hostname.toLowerCase();
+            } catch (e) {}
+            if (domain && storage.isDomainWhitelisted(domain)) {
+              return callback({ cancel: false });
+            }
+          }
         }
 
         // Check URL against Ad Block database
@@ -340,6 +373,31 @@ class AdBlocker {
       } catch (e) {}
       return callback({});
     });
+  }
+
+  isHostnameBlocked(hostname) {
+    if (!hostname) return false;
+    const cached = this._hostBlockCache.get(hostname);
+    if (cached !== undefined) return cached;
+
+    let blocked = this.blockedDomains.has(hostname);
+    if (!blocked) {
+      let dotIdx = hostname.indexOf('.');
+      while (dotIdx !== -1) {
+        const suffix = hostname.slice(dotIdx + 1);
+        if (this.blockedDomains.has(suffix)) {
+          blocked = true;
+          break;
+        }
+        dotIdx = hostname.indexOf('.', dotIdx + 1);
+      }
+    }
+
+    if (this._hostBlockCache.size > 1024) {
+      this._hostBlockCache.clear();
+    }
+    this._hostBlockCache.set(hostname, blocked);
+    return blocked;
   }
 
   shouldBlockUrl(url, resourceType = '') {
@@ -410,11 +468,7 @@ class AdBlocker {
       // 4. Critical safety guard for media streaming (video/audio chunks)
       // If resource is media (e.g. video segments, audio), NEVER block it unless the host itself is explicitly an ad network
       if (resourceType === 'media') {
-        if (this.blockedDomains.has(hostname)) return true;
-        for (const blocked of this.blockedDomains) {
-          if (hostname.endsWith('.' + blocked)) return true;
-        }
-        return false;
+        return this.isHostnameBlocked(hostname);
       }
 
       // 5. Protect legitimate image and poster resources from over-zealous path blocking
@@ -423,30 +477,12 @@ class AdBlocker {
                               pathname.endsWith('.avif') || pathname.endsWith('.gif') ||
                               pathname.endsWith('.svg') || pathname.endsWith('.ico');
       if (isImageResource) {
-        let isExplicitAdNetwork = this.blockedDomains.has(hostname);
-        if (!isExplicitAdNetwork) {
-          for (const blocked of this.blockedDomains) {
-            if (hostname.endsWith('.' + blocked)) {
-              isExplicitAdNetwork = true;
-              break;
-            }
-          }
-        }
-        if (!isExplicitAdNetwork) {
-          return false;
-        }
+        return this.isHostnameBlocked(hostname);
       }
 
-      // 6. Direct domain check
-      if (this.blockedDomains.has(hostname)) {
+      // 6 & 7. Direct + Suffix domain check via O(labels) Set lookup + cache
+      if (this.isHostnameBlocked(hostname)) {
         return true;
-      }
-
-      // 7. Suffix / Subdomain check (e.g. ad.doubleclick.net -> doubleclick.net)
-      for (const blocked of this.blockedDomains) {
-        if (hostname.endsWith('.' + blocked)) {
-          return true;
-        }
       }
 
       // 8. Never block main frame navigation via pattern rules
@@ -454,10 +490,12 @@ class AdBlocker {
         return false;
       }
 
-      // 9. Pattern / Path check
-      for (const pattern of this.blockedPatterns) {
-        if (pattern.test(url)) {
-          return true;
+      // 9. Pattern / Path check with fast substring gate
+      if (this._patternGateRegex.test(url)) {
+        for (const pattern of this.blockedPatterns) {
+          if (pattern.test(url)) {
+            return true;
+          }
         }
       }
     } catch (e) {}

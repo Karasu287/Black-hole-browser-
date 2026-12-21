@@ -600,6 +600,12 @@ function setupIpcHandlers(mainWindow) {
               }
             }
           });
+          if (vm._spareNewTab && vm._spareNewTab.view && vm._spareNewTab.view.webContents && !vm._spareNewTab.view.webContents.isDestroyed()) {
+            vm._spareNewTab.view.webContents.send('settings-changed', updated);
+            if (newSettings && newSettings.neonThemeColor !== undefined) {
+              vm._spareNewTab.view.webContents.send('neon-theme-changed', { neonThemeColor: newSettings.neonThemeColor });
+            }
+          }
         }
       }
     });
@@ -719,14 +725,18 @@ function setupIpcHandlers(mainWindow) {
 
   ipcMain.handle('translate-active-page', async (event, payload = {}) => {
     const vm = getViewManager(event, defaultViewManager);
-    const activeTab = vm ? vm.getActiveTab() : null;
+    const activeTab = vm ? (typeof vm.getActiveTab === 'function' ? vm.getActiveTab() : vm.tabs.get(vm.activeTabId)) : null;
     if (activeTab && activeTab.view && activeTab.view.webContents && !activeTab.view.webContents.isDestroyed()) {
+      const currentUrl = activeTab.view.webContents.getURL() || activeTab.url || '';
+      if (!/^https?:\/\//i.test(currentUrl)) {
+        return { success: false, reason: 'unsupported_url' };
+      }
       const settings = storage.getSettings();
       const targetLang = payload.targetLang || settings.translateTargetLang || 'ru';
       activeTab.view.webContents.send('trigger-page-translate', { toggle: true, targetLang });
       return { success: true };
     }
-    return { success: false };
+    return { success: false, reason: 'no_active_tab' };
   });
 
   // --- Default Browser ---

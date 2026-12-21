@@ -1,6 +1,6 @@
-; Minimalist Silent Bootstrapper for Black hole Browser Setup
+﻿; Minimalist Silent Bootstrapper for Black hole Browser Setup
 #define MyAppName "Black hole Browser Setup"
-#define MyAppVersion "1.16.3"
+#define MyAppVersion "1.16.4"
 #define MyAppPublisher "Karasu x Gemini"
 #define MyAppExeName "Black hole Browser Setup.exe"
 
@@ -17,7 +17,7 @@ DisableFinishedPage=yes
 DisableWelcomePage=yes
 ShowLanguageDialog=no
 OutputDir=output_installer
-OutputBaseFilename=Black_Hole_Browser_Setup_v1.16.3
+OutputBaseFilename=Black_Hole_Browser_Setup_v1.16.4
 SetupIconFile=icon.ico
 Compression=lzma2/fast
 SolidCompression=yes
@@ -29,7 +29,12 @@ Uninstallable=no
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Files]
-Source: "dist_installer\Black hole Browser Setup-win32-x64\*"; DestDir: "{tmp}\BlackHoleSetup"; Flags: ignoreversion recursesubdirs createallsubdirs dontcopy
+; Stage 1: Lightweight installer shell only (extracted first so UI appears immediately)
+Source: "dist_installer\Black hole Browser Setup-win32-x64\*"; Excludes: "resources\app_payload\*,locales\*.pak,LICENSES.chromium.html"; DestDir: "{tmp}\BlackHoleSetup"; Flags: ignoreversion recursesubdirs createallsubdirs dontcopy
+Source: "dist_installer\Black hole Browser Setup-win32-x64\locales\ru.pak"; DestDir: "{tmp}\BlackHoleSetup\locales"; Flags: ignoreversion dontcopy
+Source: "dist_installer\Black hole Browser Setup-win32-x64\locales\en-US.pak"; DestDir: "{tmp}\BlackHoleSetup\locales"; Flags: ignoreversion dontcopy
+; Stage 2: Full browser payload (extracted asynchronously while installer UI is already visible)
+Source: "dist_installer\Black hole Browser Setup-win32-x64\resources\app_payload\*"; DestDir: "{tmp}\BlackHolePayload"; Flags: ignoreversion recursesubdirs createallsubdirs dontcopy
 
 [Code]
 function ShowWindow(hWnd: HWND; nCmdShow: Integer): BOOL;
@@ -84,19 +89,59 @@ end;
 function InitializeSetup(): Boolean;
 var
   ResultCode: Integer;
+  PayloadDir: String;
+  PendingFile: String;
+  ReadyFile: String;
+  WaitCount: Integer;
+  SetupHwnd: HWND;
 begin
   // Hide Inno Setup taskbar button and windows immediately
   HideInnoTaskbarAndWindows();
 
-  // 1. Extract all installer files directly into {tmp}\BlackHoleSetup without showing any dialogs
-  ExtractTemporaryFiles('*');
-  
-  // Ensure Inno Setup remains completely hidden
+  PayloadDir := ExpandConstant('{tmp}\BlackHolePayload');
+  PendingFile := PayloadDir + '\.pending';
+  ReadyFile := PayloadDir + '\.ready';
+
+  // 1. Extract lightweight installer shell ONLY and launch UI immediately
+  ForceDirectories(PayloadDir);
+  SaveStringToFile(PendingFile, '1', False);
+  ExtractTemporaryFiles('{tmp}\BlackHoleSetup\*');
+
   HideInnoTaskbarAndWindows();
 
-  // 2. Launch the custom minimalist Black Hole installer with video loop
-  Exec(ExpandConstant('{tmp}\BlackHoleSetup\Black hole Browser Setup.exe'), '', '', SW_SHOW, ewWaitUntilTerminated, ResultCode);
-  
-  // 3. Terminate Inno Setup silently (custom installer handles everything)
+  Exec(
+    ExpandConstant('{tmp}\BlackHoleSetup\Black hole Browser Setup.exe'),
+    '--payload-dir="' + PayloadDir + '" --staged-payload',
+    '',
+    SW_SHOW,
+    ewNoWait,
+    ResultCode
+  );
+
+  // 2. Extract full browser payload while the Black Hole Setup window is already visible
+  ExtractTemporaryFiles('{tmp}\BlackHolePayload\*');
+  DeleteFile(PendingFile);
+  SaveStringToFile(ReadyFile, '1', False);
+
+  // 3. Keep temp directory alive until the custom installer window closes
+  WaitCount := 0;
+  SetupHwnd := FindWindow('Chrome_WidgetWin_1', 'Black hole Browser • Установка');
+  while (SetupHwnd = 0) and (WaitCount < 30) do
+  begin
+    Sleep(100);
+    WaitCount := WaitCount + 1;
+    SetupHwnd := FindWindow('Chrome_WidgetWin_1', 'Black hole Browser • Установка');
+  end;
+
+  while SetupHwnd <> 0 do
+  begin
+    Sleep(200);
+    SetupHwnd := FindWindow('Chrome_WidgetWin_1', 'Black hole Browser • Установка');
+  end;
+
+  // Allow Electron process to flush and exit cleanly before Inno cleans {tmp}
+  Sleep(500);
+
+  // 4. Terminate Inno Setup silently
   Result := False;
 end;

@@ -38,6 +38,10 @@ class ViewManager {
     this.verticalTabsWidth = Number(initialSettings.verticalTabsWidth) || 240;
     this.verticalTabsCollapsedWidth = 52;
     this.recentlyClosedTabs = this.isIncognito ? [] : (storage.getRecentlyClosedTabs() || []);
+    this._spareNewTab = null;
+    this._spareWarmTimer = null;
+    this._backgroundSleepTimer = null;
+    this._isCleanedUp = false;
     if (!ViewManager._mediaIpcInitialized) {
       ViewManager._mediaIpcInitialized = true;
       this.initMediaIpcHandlers();
@@ -45,6 +49,11 @@ class ViewManager {
     if (mainWindow) {
       this.setMainWindow(mainWindow);
     }
+  }
+
+  getActiveTab() {
+    if (!this.activeTabId) return null;
+    return this.tabs.get(this.activeTabId) || null;
   }
 
   setMainWindow(window) {
@@ -131,6 +140,111 @@ class ViewManager {
     tab.view.webContents.executeJavaScript(js).catch(() => {});
   }
 
+  computeNormalViewBounds() {
+    if (!this.mainWindow || this.mainWindow.isDestroyed()) {
+      return { x: 0, y: this.topBarHeight, width: 1280, height: 700 };
+    }
+    const [width, height] = this.mainWindow.getContentSize();
+    const sidebarOffset = this.isVerticalTabs
+      ? (this.verticalTabsCollapsed ? this.verticalTabsCollapsedWidth : this.verticalTabsWidth)
+      : 0;
+    return {
+      x: sidebarOffset,
+      y: this.topBarHeight,
+      width: Math.max(200, width - sidebarOffset),
+      height: Math.max(0, height - this.topBarHeight)
+    };
+  }
+
+  normalizeDisplayUrl(url) {
+    if (!url || typeof url !== 'string') return url;
+    const lower = url.toLowerCase();
+    if (lower.startsWith('file://')) {
+      const clean = lower.split('?')[0].split('#')[0];
+      if (clean.endsWith('/renderer/newtab.html')) return 'eclipse://newtab';
+      if (clean.endsWith('/renderer/incognito.html')) return 'eclipse://incognito';
+      if (clean.endsWith('/renderer/history.html')) return 'eclipse://history';
+      if (clean.endsWith('/renderer/downloads.html')) return 'eclipse://downloads';
+    }
+    return url;
+  }
+
+  isNewTabInternalUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    const norm = this.normalizeDisplayUrl(url).toLowerCase();
+    return (
+      norm.startsWith('eclipse://newtab') ||
+      norm.startsWith('blackhole://newtab') ||
+      norm.startsWith('chrome://newtab') ||
+      norm === 'about:newtab' ||
+      norm.startsWith('eclipse://incognito') ||
+      norm.startsWith('blackhole://incognito') ||
+      norm.startsWith('chrome://incognito') ||
+      norm === 'about:incognito'
+    );
+  }
+
+  scheduleSpareNewTabWarmup(delayMs = 150) {
+    if (this._isCleanedUp) return;
+    if (this._spareWarmTimer) {
+      clearTimeout(this._spareWarmTimer);
+      this._spareWarmTimer = null;
+    }
+    this._spareWarmTimer = setTimeout(() => {
+      this._spareWarmTimer = null;
+      this.warmUpSpareNewTab();
+    }, delayMs);
+  }
+
+  warmUpSpareNewTab() {
+    if (this._isCleanedUp || !this.mainWindow || this.mainWindow.isDestroyed()) return;
+    if (this._spareNewTab && this._spareNewTab.view && this._spareNewTab.view.webContents && !this._spareNewTab.view.webContents.isDestroyed()) {
+      return;
+    }
+
+    try {
+      const targetUrl = this.isIncognito ? 'eclipse://incognito' : 'eclipse://newtab';
+      const pageName = this.isIncognito ? 'incognito' : 'newtab';
+      const view = this.createWebContentsView(targetUrl);
+      const isDark = this.isAppDarkTheme();
+      try { view.setBackgroundColor(isDark ? '#0b0d14' : '#f8fafc'); } catch (e) {}
+
+      const spare = { view, ready: false, url: targetUrl };
+      this._spareNewTab = spare;
+
+      const wc = view.webContents;
+      wc.once('did-finish-load', () => {
+        if (this._spareNewTab === spare) {
+          spare.ready = true;
+          this.applyWebColorScheme(wc);
+        }
+      });
+      wc.once('destroyed', () => {
+        if (this._spareNewTab === spare) {
+          this._spareNewTab = null;
+        }
+      });
+
+      const hideForOverlay = this.isModalOpen || this.isHtmlFullScreen || this.isSplitScreen || !this.activeTabId;
+      if (hideForOverlay) {
+        if (typeof view.setVisible === 'function') view.setVisible(false);
+        view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+      } else {
+        if (typeof view.setVisible === 'function') view.setVisible(true);
+        view.setBounds(this.computeNormalViewBounds());
+      }
+
+      if (this.mainWindow.contentView && !this.mainWindow.contentView.children.includes(view)) {
+        // Attach at z-index 0 behind the opaque active tab so Chromium pre-renders the compositor surface
+        this.mainWindow.contentView.addChildView(view, 0);
+      }
+
+      this.loadInternalPage(view, pageName);
+    } catch (e) {
+      this._spareNewTab = null;
+    }
+  }
+
   updateActiveViewBounds() {
     if (!this.mainWindow || this.mainWindow.isDestroyed() || !this.activeTabId) return;
     const tab = this.tabs.get(this.activeTabId);
@@ -141,6 +255,18 @@ class ViewManager {
 
       const splitTab = (this.isSplitScreen && this.splitTabId) ? this.tabs.get(this.splitTabId) : null;
       const isSplitActive = Boolean(this.isSplitScreen && splitTab && splitTab.view && !splitTab.isSleeping && (!splitTab.view.webContents || !splitTab.view.webContents.isDestroyed()));
+
+      if (this._spareNewTab && this._spareNewTab.view && (!this._spareNewTab.view.webContents || !this._spareNewTab.view.webContents.isDestroyed())) {
+        try {
+          if (this.isModalOpen || this.isHtmlFullScreen || isSplitActive || this.mainWindow.isMinimized()) {
+            if (typeof this._spareNewTab.view.setVisible === 'function') this._spareNewTab.view.setVisible(false);
+            this._spareNewTab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
+          } else {
+            if (typeof this._spareNewTab.view.setVisible === 'function') this._spareNewTab.view.setVisible(true);
+            this._spareNewTab.view.setBounds(this.computeNormalViewBounds());
+          }
+        } catch (e) {}
+      }
 
       if (this.isModalOpen) {
         tab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
@@ -163,11 +289,10 @@ class ViewManager {
           splitTab.view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
         }
       } else {
-        const sidebarOffset = this.isVerticalTabs
-          ? (this.verticalTabsCollapsed ? this.verticalTabsCollapsedWidth : this.verticalTabsWidth)
-          : 0;
-        const contentWidth = Math.max(200, width - sidebarOffset);
-        const viewHeight = Math.max(0, height - this.topBarHeight);
+        const normalBounds = this.computeNormalViewBounds();
+        const sidebarOffset = normalBounds.x;
+        const contentWidth = normalBounds.width;
+        const viewHeight = normalBounds.height;
 
         if (isSplitActive) {
           const dividerWidth = 6;
@@ -191,12 +316,7 @@ class ViewManager {
           return;
         }
 
-        tab.view.setBounds({
-          x: sidebarOffset,
-          y: this.topBarHeight,
-          width: contentWidth,
-          height: viewHeight
-        });
+        tab.view.setBounds(normalBounds);
       }
     } catch (e) {
       console.warn('Error setting view bounds:', e);
@@ -387,6 +507,58 @@ class ViewManager {
     }
   }
 
+  releaseSpareNewTab() {
+    if (this._spareWarmTimer) {
+      clearTimeout(this._spareWarmTimer);
+      this._spareWarmTimer = null;
+    }
+    if (this._spareNewTab && this._spareNewTab.view) {
+      try {
+        if (this.mainWindow && !this.mainWindow.isDestroyed() && this.mainWindow.contentView && this.mainWindow.contentView.children.includes(this._spareNewTab.view)) {
+          this.mainWindow.contentView.removeChildView(this._spareNewTab.view);
+        }
+        if (this._spareNewTab.view.webContents && !this._spareNewTab.view.webContents.isDestroyed()) {
+          this._spareNewTab.view.webContents.close();
+        }
+      } catch (e) {}
+      this._spareNewTab = null;
+    }
+  }
+
+  onWindowBackgroundState(isBackground) {
+    if (this._isCleanedUp) return;
+    const settings = storage.getSettings ? storage.getSettings() : {};
+    if (settings && settings.gameOptimizationEnabled === false) return;
+
+    if (isBackground) {
+      if (this._backgroundSleepTimer) clearTimeout(this._backgroundSleepTimer);
+      // After 15s in background (e.g. player Alt-Tabbed into a game), free spare tab & stale background tabs
+      this._backgroundSleepTimer = setTimeout(() => {
+        this._backgroundSleepTimer = null;
+        if (this._isCleanedUp) return;
+        const stillUnfocused = !this.mainWindow || this.mainWindow.isDestroyed() || !this.mainWindow.isFocused() || this.mainWindow.isMinimized();
+        if (!stillUnfocused) return;
+
+        this.releaseSpareNewTab();
+        this.checkAndHibernateTabs(90 * 1000);
+        if (typeof global.gc === 'function') {
+          try { global.gc(); } catch (_) {}
+        }
+      }, 15000);
+      if (typeof this._backgroundSleepTimer.unref === 'function') {
+        this._backgroundSleepTimer.unref();
+      }
+    } else {
+      if (this._backgroundSleepTimer) {
+        clearTimeout(this._backgroundSleepTimer);
+        this._backgroundSleepTimer = null;
+      }
+      if (!this._spareNewTab && this.tabs.size > 0) {
+        this.scheduleSpareNewTabWarmup(300);
+      }
+    }
+  }
+
   startHibernationWatchdog() {
     if (this.sleepInterval) clearInterval(this.sleepInterval);
 
@@ -395,21 +567,24 @@ class ViewManager {
     }, 20000); // Check every 20 seconds
   }
 
-  checkAndHibernateTabs() {
+  checkAndHibernateTabs(customTimeoutMs = null) {
     const settings = storage.getSettings();
     if (!settings.tabSleepEnabled) return;
 
-    const timeoutMs = (settings.tabSleepMinutes || 10) * 60 * 1000;
+    const timeoutMs = (typeof customTimeoutMs === 'number' && customTimeoutMs > 0)
+      ? customTimeoutMs
+      : ((settings.tabSleepMinutes || 10) * 60 * 1000);
     const now = Date.now();
 
     for (const [id, tab] of this.tabs.entries()) {
       if (id === this.activeTabId) continue; // Never hibernate active tab
+      if (this.isSplitScreen && id === this.splitTabId) continue; // Never hibernate split pane tab
       if (tab.isPinned) continue; // Don't hibernate pinned tabs
       if (tab.isSleeping) continue; // Already sleeping
 
       if (tab.view && tab.view.webContents) {
         // Don't hibernate if audio is playing (e.g. YouTube background music)
-        if (tab.view.webContents.isCurrentlyAudible()) continue;
+        if (tab.view.webContents.isCurrentlyAudible() || tab.isPlayingAudio) continue;
 
         if (now - tab.lastActive > timeoutMs) {
           this.hibernateTab(id);
@@ -743,7 +918,8 @@ class ViewManager {
         this.applyWebColorScheme(wc);
         const isErrPage = this.isErrorPageUrl(url);
         const isDark = this.isAppDarkTheme();
-        if (isErrPage || url.startsWith('eclipse://') || url.startsWith('blackhole://')) {
+        const isInternalNav = isErrPage || url.startsWith('eclipse://') || url.startsWith('blackhole://') || this.isNewTabInternalUrl(url);
+        if (isInternalNav) {
           try { view.setBackgroundColor(isDark ? '#0b0d14' : '#f8fafc'); } catch(e) {}
         } else if (url.startsWith('http://') || url.startsWith('https://')) {
           const tab = this.tabs.get(tabId);
@@ -754,10 +930,18 @@ class ViewManager {
       if (isMainFrame && !isInPlace) {
         const tab = this.tabs.get(tabId);
         if (tab) {
-          tab._isMainFrameNavigating = true;
-          if (!tab.isLoading) {
-            tab.isLoading = true;
-            this.notifyTabState(tabId);
+          if (this.isNewTabInternalUrl(url)) {
+            tab._isMainFrameNavigating = false;
+            if (tab.isLoading) {
+              tab.isLoading = false;
+              this.notifyTabState(tabId);
+            }
+          } else {
+            tab._isMainFrameNavigating = true;
+            if (!tab.isLoading) {
+              tab.isLoading = true;
+              this.notifyTabState(tabId);
+            }
           }
         }
       }
@@ -766,6 +950,10 @@ class ViewManager {
     wc.on('did-start-loading', () => {
       const tab = this.tabs.get(tabId);
       if (tab) {
+        const liveUrl = (typeof wc.getURL === 'function' ? wc.getURL() : '') || tab.url || '';
+        if (this.isNewTabInternalUrl(liveUrl) && !tab._isMainFrameNavigating) {
+          return;
+        }
         const isMainLoading = (typeof wc.isLoadingMainFrame === 'function' ? wc.isLoadingMainFrame() : false) || Boolean(tab._isMainFrameNavigating);
         if (isMainLoading) {
           if (!tab.isLoading) {
@@ -874,7 +1062,7 @@ class ViewManager {
           tab.url = tab._failedLoadState.url;
         } else {
           tab._failedLoadState = null;
-          tab.url = url;
+          tab.url = this.normalizeDisplayUrl(url);
         }
         tab.canGoBack = getCanGoBack();
         tab.canGoForward = getCanGoForward();
@@ -885,7 +1073,7 @@ class ViewManager {
     wc.on('did-navigate-in-page', (event, url) => {
       const tab = this.tabs.get(tabId);
       if (tab) {
-        tab.url = url;
+        tab.url = this.normalizeDisplayUrl(url);
         tab.canGoBack = getCanGoBack();
         tab.canGoForward = getCanGoForward();
         this.notifyTabState(tabId);
@@ -897,6 +1085,10 @@ class ViewManager {
       if (tab) {
         tab.isPlayingAudio = true;
         this.notifyTabState(tabId);
+        if (typeof global.applyProcessPriority === 'function') {
+          const anyFocused = BrowserWindow.getAllWindows().some(w => !w.isDestroyed() && w.isFocused());
+          global.applyProcessPriority(anyFocused);
+        }
       }
     });
 
@@ -905,6 +1097,10 @@ class ViewManager {
       if (tab) {
         tab.isPlayingAudio = false;
         this.notifyTabState(tabId);
+        if (typeof global.applyProcessPriority === 'function') {
+          const anyFocused = BrowserWindow.getAllWindows().some(w => !w.isDestroyed() && w.isFocused());
+          global.applyProcessPriority(anyFocused);
+        }
       }
     });
 
@@ -1632,7 +1828,12 @@ class ViewManager {
         label: `Перевести «${query.length > 22 ? query.substring(0, 19) + '...' : query}»`,
         click: () => {
           const targetLang = storage.getSettings().translateTargetLang || 'ru';
-          wc.send('translate-selection-request', { text: query, targetLang });
+          wc.send('translate-selection-request', {
+            text: query,
+            targetLang,
+            x: params.x,
+            y: params.y
+          });
         }
       }));
       menu.append(new MenuItem({ type: 'separator' }));
@@ -1706,7 +1907,7 @@ class ViewManager {
       label: 'Перезагрузить',
       click: () => this.reloadTab(tabId, false)
     }));
-    const currentUrl = (tab && tab.url) || '';
+    const currentUrl = (wc && typeof wc.getURL === 'function' ? wc.getURL() : '') || (tab && tab.url) || '';
     if (/^https?:\/\//i.test(currentUrl)) {
       menu.append(new MenuItem({
         label: 'Перевести всю страницу',
@@ -1805,13 +2006,29 @@ class ViewManager {
   createTab(options = {}) {
     const id = 'tab_' + this.nextTabId++;
     const defaultUrl = this.isIncognito ? 'eclipse://incognito' : 'eclipse://newtab';
-    let url = options.url || defaultUrl;
+    let url = this.normalizeDisplayUrl(options.url || defaultUrl);
     const active = options.active !== false;
     const isSleeping = Boolean(options.isSleeping && !active);
 
+    const isDefaultNewTab = !isSleeping && this.isNewTabInternalUrl(url) &&
+      (this.isIncognito ? url.toLowerCase().includes('incognito') : !url.toLowerCase().includes('incognito'));
+
     let view = null;
+    let adoptedSpare = false;
     if (!isSleeping) {
-      view = this.createWebContentsView(url);
+      if (
+        isDefaultNewTab &&
+        this._spareNewTab &&
+        this._spareNewTab.view &&
+        this._spareNewTab.view.webContents &&
+        !this._spareNewTab.view.webContents.isDestroyed()
+      ) {
+        view = this._spareNewTab.view;
+        this._spareNewTab = null;
+        adoptedSpare = true;
+      } else {
+        view = this.createWebContentsView(url);
+      }
     }
 
     let defaultTitle = 'Новая вкладка';
@@ -1854,7 +2071,14 @@ class ViewManager {
     }
 
     if (view) {
-      if (url.startsWith('eclipse://incognito') || url.startsWith('blackhole://incognito') || url.startsWith('chrome://incognito') || url.startsWith('about:incognito')) {
+      if (adoptedSpare) {
+        try {
+          if (view.webContents && !view.webContents.isDestroyed()) {
+            view.webContents.send('newtab-activated');
+          }
+        } catch (e) {}
+        this.scheduleSpareNewTabWarmup(120);
+      } else if (url.startsWith('eclipse://incognito') || url.startsWith('blackhole://incognito') || url.startsWith('chrome://incognito') || url.startsWith('about:incognito')) {
         this.loadInternalPage(view, 'incognito');
       } else if (url.startsWith('eclipse://newtab') || url.startsWith('blackhole://newtab') || url.startsWith('chrome://newtab') || url.startsWith('about:newtab')) {
         this.loadInternalPage(view, 'newtab');
@@ -1940,7 +2164,7 @@ class ViewManager {
           nextTab.view.setVisible(true);
         }
       }
-      if (!this.isModalOpen && nextTab.view && this.mainWindow && !this.mainWindow.isDestroyed() && this.mainWindow.contentView && !this.mainWindow.contentView.children.includes(nextTab.view)) {
+      if (!this.isModalOpen && nextTab.view && this.mainWindow && !this.mainWindow.isDestroyed() && this.mainWindow.contentView) {
         this.mainWindow.contentView.addChildView(nextTab.view);
       }
     } catch (e) {
@@ -1953,6 +2177,13 @@ class ViewManager {
   }
 
   setAllViewsMinimized(isMinimized) {
+    if (this._spareNewTab && this._spareNewTab.view && this._spareNewTab.view.webContents && !this._spareNewTab.view.webContents.isDestroyed()) {
+      try {
+        if (typeof this._spareNewTab.view.setVisible === 'function') {
+          this._spareNewTab.view.setVisible(!isMinimized && !this.isModalOpen && !this.isHtmlFullScreen && !this.isSplitScreen);
+        }
+      } catch (e) {}
+    }
     for (const [id, tab] of this.tabs.entries()) {
       if (tab.view && tab.view.webContents && !tab.view.webContents.isDestroyed()) {
         try {
@@ -3162,11 +3393,25 @@ class ViewManager {
         }
       }
     }
+    if (this._spareNewTab && this._spareNewTab.view) {
+      try {
+        this._spareNewTab.view.setBackgroundColor(isDark ? '#0b0d14' : '#f8fafc');
+        if (this._spareNewTab.view.webContents && !this._spareNewTab.view.webContents.isDestroyed()) {
+          this._spareNewTab.view.webContents.send('theme-changed', { theme, isDark });
+        }
+      } catch (e) {}
+    }
     this.updateWebColorScheme();
   }
 
   cleanUp() {
+    this._isCleanedUp = true;
     if (this.sleepInterval) clearInterval(this.sleepInterval);
+    if (this._backgroundSleepTimer) {
+      clearTimeout(this._backgroundSleepTimer);
+      this._backgroundSleepTimer = null;
+    }
+    this.releaseSpareNewTab();
   }
 }
 

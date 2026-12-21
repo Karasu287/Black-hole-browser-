@@ -1,19 +1,25 @@
 const { ipcRenderer, webFrame, contextBridge } = require('electron');
 
+const isInternalPage = (() => {
+  try {
+    return window.location.protocol === 'eclipse:' ||
+           window.location.protocol === 'blackhole:' ||
+           (window.location.protocol === 'file:' && (
+             window.location.pathname.includes('renderer') ||
+             window.location.pathname.endsWith('history.html') ||
+             window.location.pathname.endsWith('downloads.html') ||
+             window.location.pathname.endsWith('newtab.html') ||
+             window.location.pathname.endsWith('incognito.html') ||
+             window.location.pathname.endsWith('error.html')
+           ));
+  } catch (e) {
+    return false;
+  }
+})();
+
 // Expose safe Electron API for internal browser pages (eclipse://, blackhole://, internal file pages)
 try {
-  const isInternal = window.location.protocol === 'eclipse:' ||
-                     window.location.protocol === 'blackhole:' ||
-                     (window.location.protocol === 'file:' && (
-                       window.location.pathname.includes('renderer') ||
-                       window.location.pathname.endsWith('history.html') ||
-                       window.location.pathname.endsWith('downloads.html') ||
-                       window.location.pathname.endsWith('newtab.html') ||
-                       window.location.pathname.endsWith('incognito.html') ||
-                       window.location.pathname.endsWith('error.html')
-                     ));
-
-  if (isInternal && contextBridge && typeof contextBridge.exposeInMainWorld === 'function') {
+  if (isInternalPage && contextBridge && typeof contextBridge.exposeInMainWorld === 'function') {
     contextBridge.exposeInMainWorld('electronAPI', {
       getHistory: (limit) => ipcRenderer.invoke('history-get', limit),
       clearHistory: () => ipcRenderer.invoke('history-clear'),
@@ -40,6 +46,9 @@ try {
       },
       onSettingsChanged: (callback) => {
         ipcRenderer.on('settings-changed', (event, data) => callback(data));
+      },
+      onNewtabActivated: (callback) => {
+        ipcRenderer.on('newtab-activated', () => callback());
       },
       selectBackgroundImage: () => ipcRenderer.invoke('select-background-image'),
       navigate: (url) => ipcRenderer.invoke('nav-navigate', url),
@@ -128,6 +137,11 @@ try {
     }
   }).catch(() => {});
 } catch (e) {}
+
+// Internal browser pages (newtab, incognito, history, downloads, error) do not need guest web hooks
+if (isInternalPage) {
+  return;
+}
 
 // Google Account, WAF & Anti-Detection Native Stealth Engine
 function initStealthAndAntiDetection() {
@@ -1370,8 +1384,9 @@ function initPictureInPictureEngine() {
 
         registerPipMediaHandlers();
         setInterval(() => {
+          if (document.hidden && !document.pictureInPictureElement) return;
           syncMediaSessionState();
-        }, 1000);
+        }, 1500);
       }
 
       // 4.1. Вспомогательная функция регулировки громкости видео
@@ -2198,7 +2213,9 @@ function initPictureInPictureEngine() {
       });
 
       setupYouTubeButton();
-      setInterval(setupYouTubeButton, 1000);
+      setInterval(() => {
+        if (!document.hidden) setupYouTubeButton();
+      }, 2500);
       window.addEventListener('yt-navigate-finish', () => {
         setupYouTubeButton();
         showYouTubePipBtn(2000);
@@ -4803,11 +4820,12 @@ function initAdBlockerEngine() {
         }
       }
 
-      // Check on a relaxed, CPU-friendly 1000ms timer (instead of 50ms brute-force reflow loop)
+      // Check on a relaxed, CPU-friendly 1500ms timer (paused automatically when tab is hidden)
       setInterval(() => {
+        if (document.hidden) return;
         attachVideoListeners();
         processAdElements();
-      }, 1000);
+      }, 1500);
 
       // Light MutationObserver only observing player containers when present
       const ytPlayer = document.getElementById('movie_player') || document.querySelector('.html5-video-player');
@@ -5007,12 +5025,12 @@ function initBuiltInTranslator() {
     lastPointerPos = { x: e.clientX, y: e.clientY };
   }, true);
 
+  let translatorCssInserted = false;
+
   function ensureTranslatorStyles() {
-    const id = 'bh-translator-styles';
-    if (document.getElementById(id)) return;
-    const st = document.createElement('style');
-    st.id = id;
-    st.textContent = `
+    if (translatorCssInserted) return;
+    translatorCssInserted = true;
+    const cssText = `
       #bh-selection-translate-popup {
         position: fixed;
         z-index: 2147483647;
@@ -5134,7 +5152,20 @@ function initBuiltInTranslator() {
         gap: 10px;
       }
     `;
-    (document.head || document.documentElement).appendChild(st);
+    try {
+      if (webFrame && typeof webFrame.insertCSS === 'function') {
+        webFrame.insertCSS(cssText, { cssOrigin: 'user' });
+        return;
+      }
+    } catch (e) {}
+    try {
+      const id = 'bh-translator-styles';
+      if (document.getElementById(id)) return;
+      const st = document.createElement('style');
+      st.id = id;
+      st.textContent = cssText;
+      (document.head || document.documentElement).appendChild(st);
+    } catch (e) {}
   }
 
   // Shared Web Audio API TTS player (bypasses page media-src CSP) with SpeechSynthesis fallback
@@ -5387,6 +5418,9 @@ function initBuiltInTranslator() {
   }
 
   ipcRenderer.on('translate-selection-request', (_e, payload = {}) => {
+    if (typeof payload.x === 'number' && typeof payload.y === 'number') {
+      lastPointerPos = { x: payload.x, y: payload.y };
+    }
     const fallbackSel = window.getSelection ? String(window.getSelection()).trim() : '';
     showSelectionTranslatePopup(payload.text || fallbackSel, payload.targetLang);
   });
@@ -5522,6 +5556,8 @@ function initBuiltInTranslator() {
       const chunkSize = 40;
       const total = sources.length;
       let doneCount = 0;
+      let anyBatchSucceeded = false;
+      let lastBatchError = '';
       showOrUpdatePageBar('🌐 Перевод страницы: 0%', tl);
 
       for (let i = 0; i < total; i += chunkSize) {
@@ -5533,6 +5569,11 @@ function initBuiltInTranslator() {
           targetLang: tl,
           sourceLang: 'auto'
         });
+        if (resp && resp.error) {
+          lastBatchError = resp.error;
+        } else {
+          anyBatchSucceeded = true;
+        }
         const translated = (resp && resp.translations) || coreTexts;
         for (let k = 0; k < sliceNodes.length; k++) {
           const orig = sliceTexts[k];
@@ -5545,10 +5586,16 @@ function initBuiltInTranslator() {
         }
         doneCount += sliceNodes.length;
         const pct = Math.min(100, Math.round((doneCount / total) * 100));
-        showOrUpdatePageBar(pct < 100 ? `🌐 Перевод страницы: ${pct}%` : `🌐 Переведено → ${tl.toUpperCase()}`, tl);
+        if (pct < 100) {
+          showOrUpdatePageBar(`🌐 Перевод страницы: ${pct}%`, tl);
+        } else if (!anyBatchSucceeded) {
+          showOrUpdatePageBar(`🌐 Ошибка перевода: ${lastBatchError || 'Сервис недоступен'}`, tl);
+        } else {
+          showOrUpdatePageBar(`🌐 Переведено → ${tl.toUpperCase()}`, tl);
+        }
       }
 
-      isPageTranslated = true;
+      isPageTranslated = anyBatchSucceeded;
     } catch (err) {
       showOrUpdatePageBar('🌐 Ошибка перевода: ' + err.message, tl);
     } finally {

@@ -1,10 +1,10 @@
 const fs = require('fs');
 const path = require('path');
-const { session, BrowserWindow, Menu, MenuItem } = require('electron');
+const { session, BrowserWindow, Menu, MenuItem, screen, ipcMain, dialog, app, net } = require('electron');
 const AdmZip = require('adm-zip');
 const storage = require('./storage');
 
-const EXTENSION_COMPATIBILITY_POLYFILL = `// Eclipse Extension Compatibility Polyfill
+const EXTENSION_COMPATIBILITY_POLYFILL = `// Eclipse Extension Compatibility Polyfill v2
 (function() {
   try {
     if (typeof globalThis.chrome === 'undefined') globalThis.chrome = {};
@@ -81,7 +81,52 @@ const EXTENSION_COMPATIBILITY_POLYFILL = `// Eclipse Extension Compatibility Pol
       Reason: { DOM_PARSER: 'DOM_PARSER', CLIPBOARD: 'CLIPBOARD', AUDIO_PLAYBACK: 'AUDIO_PLAYBACK' }
     };
 
-    // 7. Prevent developer mode error on userScripts
+    // 7. Downloads API (bridges extension chrome.downloads.download to Electron Save dialog)
+    if (!c.downloads || !c.downloads.download) {
+      if (!c.downloads) c.downloads = {};
+      if (!c.downloads.onChanged) c.downloads.onChanged = dummyEvent;
+      if (!c.downloads.onCreated) c.downloads.onCreated = dummyEvent;
+      if (!c.downloads.search) c.downloads.search = (q, cb) => { if (typeof cb === 'function') cb([]); return Promise.resolve([]); };
+      c.downloads.download = function(options, callback) {
+        const opts = options || {};
+        const run = async () => {
+          let payloadUrl = String(opts.url || '');
+          if (payloadUrl.startsWith('blob:')) {
+            try {
+              const r = await fetch(payloadUrl);
+              const ab = await r.arrayBuffer();
+              const bytes = new Uint8Array(ab);
+              let bin = '';
+              const chunk = 8192;
+              for (let i = 0; i < bytes.length; i += chunk) {
+                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+              }
+              const mime = (r.headers && r.headers.get('content-type')) || 'application/octet-stream';
+              payloadUrl = 'data:' + mime + ';base64,' + btoa(bin);
+            } catch (e) {}
+          }
+          try {
+            await fetch('https://blackhole.ext.local/__bh_download__', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                url: payloadUrl,
+                filename: opts.filename || '',
+                saveAs: opts.saveAs !== false
+              })
+            });
+          } catch (e) {}
+          return 1;
+        };
+        const p = run();
+        if (typeof callback === 'function') {
+          p.then((id) => callback(id)).catch(() => callback(undefined));
+        }
+        return p;
+      };
+    }
+
+    // 8. Prevent developer mode error on userScripts
     try {
       delete c.userScripts;
     } catch (e) {}
@@ -93,6 +138,9 @@ const EXTENSION_COMPATIBILITY_POLYFILL = `// Eclipse Extension Compatibility Pol
 
 function applyExtensionCompatibilityPolyfill(dirPath) {
   try {
+    const markerPath = path.join(dirPath, '.bh_polyfill_v2');
+    if (fs.existsSync(markerPath)) return;
+
     const manifestPath = path.join(dirPath, 'manifest.json');
     if (!fs.existsSync(manifestPath)) return;
     const manifestRaw = fs.readFileSync(manifestPath, 'utf8');
@@ -101,8 +149,8 @@ function applyExtensionCompatibilityPolyfill(dirPath) {
     const patchFile = (filePath) => {
       if (!fs.existsSync(filePath)) return;
       let content = fs.readFileSync(filePath, 'utf8');
-      if (content.includes('// Eclipse Extension Compatibility Polyfill')) return;
-      content = content.replace(/\/\/ Eclipse Extension [^\n]+\n[\s\S]*?\n\(\)\);\n?/g, '');
+      if (content.includes('// Eclipse Extension Compatibility Polyfill v2')) return;
+      content = content.replace(/\/\/ Eclipse Extension [^\n]+\n[\s\S]*?\n\}\)\(\);\n?/g, '');
       
       // Fix for Steam Inventory Helper default_steam_rates crash
       if (filePath.includes('sih_global_header.js')) {
@@ -121,7 +169,25 @@ function applyExtensionCompatibilityPolyfill(dirPath) {
       patchFile(swPath);
     }
 
-    // 2. Patch content scripts
+    // 2. Patch popup scripts if referenced
+    const action = manifest.action || manifest.browser_action || {};
+    if (action.default_popup) {
+      const popupFile = path.join(dirPath, action.default_popup);
+      if (fs.existsSync(popupFile)) {
+        try {
+          const html = fs.readFileSync(popupFile, 'utf8');
+          const scriptMatches = html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi);
+          for (const m of scriptMatches) {
+            const srcRel = m[1].split('?')[0].replace(/^[/\\]+/, '');
+            if (srcRel && !srcRel.startsWith('http') && !srcRel.endsWith('.min.js')) {
+              patchFile(path.join(path.dirname(popupFile), srcRel));
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    // 3. Patch content scripts
     if (Array.isArray(manifest.content_scripts)) {
       for (const cs of manifest.content_scripts) {
         if (Array.isArray(cs.js)) {
@@ -132,7 +198,7 @@ function applyExtensionCompatibilityPolyfill(dirPath) {
       }
     }
 
-    // 3. Patch scripts in common folders
+    // 4. Patch scripts in common folders
     const candidateDirs = [
       path.join(dirPath, 'js'),
       path.join(dirPath, 'bundle', 'js'),
@@ -150,6 +216,10 @@ function applyExtensionCompatibilityPolyfill(dirPath) {
         } catch (e) {}
       }
     }
+
+    try {
+      fs.writeFileSync(markerPath, '1', 'utf8');
+    } catch (e) {}
   } catch (err) {
     console.warn('Failed to apply compatibility polyfill to extension at', dirPath, err.message);
   }
@@ -160,60 +230,81 @@ class ExtensionManager {
     this.loadedExtensions = new Map(); // id -> Extension Object
     this.popupWindow = null;
     this.mainWindow = null;
+    this._popupIpcRegistered = false;
+    this._isPopupFileDialogOpen = false;
+    this._popupDialogUntil = 0;
+    this._popupDialogGraceUntil = 0;
   }
 
   setMainWindow(window) {
     this.mainWindow = window;
   }
 
-  async init() {
-    const saved = storage.getExtensions();
-    const loadedPaths = new Set();
+  init() {
+    if (this._initPromise) return this._initPromise;
+    this._initPromise = (async () => {
+      const saved = storage.getExtensions();
+      const loadedPaths = new Set();
+      const candidateLoads = [];
 
-    // 1. Load saved enabled extensions
-    for (const ext of saved) {
-      if (ext.enabled && fs.existsSync(ext.path)) {
-        try {
-          await this.loadExtensionFromPath(ext.path, false);
-          loadedPaths.add(path.normalize(ext.path));
-        } catch (e) {
-          console.warn(`Could not load extension at ${ext.path}:`, e.message);
-        }
-      }
-    }
-
-    // 2. Auto-discover any extension folders in installed_extensions
-    if (fs.existsSync(storage.extensionsDir)) {
-      try {
-        const extFolders = fs.readdirSync(storage.extensionsDir);
-        for (const f of extFolders) {
-          const folderPath = path.join(storage.extensionsDir, f);
-          const manifestPath = path.join(folderPath, 'manifest.json');
-          if (fs.existsSync(manifestPath) && !loadedPaths.has(path.normalize(folderPath))) {
-            try {
-              await this.loadExtensionFromPath(folderPath, true);
-              loadedPaths.add(path.normalize(folderPath));
-            } catch (err) {
-              console.warn('Could not auto-load extension folder:', f, err.message);
-            }
+      // 1. Queue saved enabled extensions
+      for (const ext of saved) {
+        if (ext.enabled && ext.path && fs.existsSync(ext.path)) {
+          const norm = path.normalize(ext.path);
+          if (!loadedPaths.has(norm)) {
+            loadedPaths.add(norm);
+            candidateLoads.push({ path: ext.path, save: false });
           }
         }
-      } catch (err) {
-        console.warn('Failed scanning extensions directory:', err);
       }
-    }
 
-    // 3. If first run and no extensions exist, load default dark enhancer
-    if (this.loadedExtensions.size === 0 && saved.length === 0) {
-      const defaultExtPath = path.join(__dirname, '../../default-extensions/dark-enhancer');
-      if (fs.existsSync(defaultExtPath)) {
+      // 2. Auto-discover any extension folders in installed_extensions
+      if (fs.existsSync(storage.extensionsDir)) {
         try {
-          await this.loadExtensionFromPath(defaultExtPath, true);
-        } catch (e) {
-          console.warn('Could not load default extension:', e.message);
+          const extFolders = fs.readdirSync(storage.extensionsDir);
+          for (const f of extFolders) {
+            const folderPath = path.join(storage.extensionsDir, f);
+            const norm = path.normalize(folderPath);
+            const manifestPath = path.join(folderPath, 'manifest.json');
+            if (!loadedPaths.has(norm) && fs.existsSync(manifestPath)) {
+              loadedPaths.add(norm);
+              candidateLoads.push({ path: folderPath, save: true });
+            }
+          }
+        } catch (err) {
+          console.warn('Failed scanning extensions directory:', err);
         }
       }
-    }
+
+      // Load all queued extensions concurrently without emitting per-extension IPC events
+      if (candidateLoads.length > 0) {
+        await Promise.allSettled(
+          candidateLoads.map((item) =>
+            this.loadExtensionFromPath(item.path, item.save, { silent: true }).catch((err) => {
+              console.warn(`Could not load extension at ${item.path}:`, err.message);
+            })
+          )
+        );
+      }
+
+      // 3. If first run and no extensions exist, load default dark enhancer
+      if (this.loadedExtensions.size === 0 && saved.length === 0) {
+        const defaultExtPath = path.join(__dirname, '../../default-extensions/dark-enhancer');
+        if (fs.existsSync(defaultExtPath)) {
+          try {
+            await this.loadExtensionFromPath(defaultExtPath, true, { silent: true });
+          } catch (e) {
+            console.warn('Could not load default extension:', e.message);
+          }
+        }
+      }
+
+      if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+        this.mainWindow.webContents.send('extensions-updated', this.getAllExtensions());
+      }
+    })();
+
+    return this._initPromise;
   }
 
   async installFromZipOrCrx(filePath) {
@@ -436,7 +527,7 @@ class ExtensionManager {
     }
   }
 
-  async loadExtensionFromPath(dirPath, saveToStorage = true) {
+  async loadExtensionFromPath(dirPath, saveToStorage = true, options = {}) {
     const manifestPath = path.join(dirPath, 'manifest.json');
     if (!fs.existsSync(manifestPath)) {
       throw new Error('manifest.json не найден в указанной папке.');
@@ -515,7 +606,7 @@ class ExtensionManager {
       storage.saveExtensionRecord(extRecord);
     }
 
-    if (this.mainWindow && !this.mainWindow.isDestroyed()) {
+    if (!options.silent && this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.mainWindow.webContents.send('extensions-updated', this.getAllExtensions());
     }
 
@@ -679,9 +770,163 @@ class ExtensionManager {
     });
   }
 
+  beginPopupDialogHold() {
+    this._isPopupFileDialogOpen = true;
+    this._popupDialogUntil = Date.now() + 120000;
+    if (this.popupWindow && !this.popupWindow.isDestroyed()) {
+      try {
+        this.popupWindow.setAlwaysOnTop(false);
+      } catch (_) {}
+    }
+  }
+
+  endPopupDialogHold() {
+    this._finishPopupFileDialog();
+  }
+
+  async handleExtensionDownloadRequest(rawBody) {
+    let payload = null;
+    try {
+      payload = typeof rawBody === 'string' ? JSON.parse(rawBody) : rawBody;
+    } catch (_) {
+      return { success: false, error: 'Invalid download payload' };
+    }
+    if (!payload || !payload.url) return { success: false, error: 'Missing download url' };
+
+    const rawFilename = String(payload.filename || '').replace(/[<>:"/\\|?*]+/g, '_').trim();
+    const safeFilename = path.basename(rawFilename) || 'extension-export.json';
+    const saveAs = payload.saveAs !== false;
+
+    this.beginPopupDialogHold();
+    try {
+      const downloadsDir = app.getPath('downloads');
+      let destPath = path.join(downloadsDir, safeFilename);
+
+      if (saveAs) {
+        const parentWin = (this.popupWindow && !this.popupWindow.isDestroyed()) ? this.popupWindow : this.mainWindow;
+        const ext = path.extname(safeFilename).replace('.', '');
+        const filters = ext ? [{ name: ext.toUpperCase() + ' File', extensions: [ext] }, { name: 'All Files', extensions: ['*'] }] : undefined;
+        const res = await dialog.showSaveDialog(parentWin || undefined, {
+          title: 'Сохранить файл',
+          defaultPath: destPath,
+          filters
+        });
+        if (res.canceled || !res.filePath) {
+          return { canceled: true };
+        }
+        destPath = res.filePath;
+      } else if (fs.existsSync(destPath)) {
+        const ext = path.extname(safeFilename);
+        const base = path.basename(safeFilename, ext);
+        destPath = path.join(downloadsDir, `${base}_${Date.now()}${ext}`);
+      }
+
+      let fileBuf = null;
+      const targetUrl = String(payload.url);
+      if (targetUrl.startsWith('data:')) {
+        const match = targetUrl.match(/^data:([^;,]*)(?:;charset=[^;,]*)?(;base64)?,([\s\S]*)$/i);
+        if (!match) throw new Error('Invalid data URL');
+        const isBase64 = Boolean(match[2]);
+        const dataPart = match[3] || '';
+        fileBuf = isBase64
+          ? Buffer.from(dataPart, 'base64')
+          : Buffer.from(decodeURIComponent(dataPart), 'utf8');
+      } else if (/^https?:\/\//i.test(targetUrl)) {
+        const fetchFn = (net && typeof net.fetch === 'function') ? net.fetch.bind(net) : fetch;
+        const resp = await fetchFn(targetUrl);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        fileBuf = Buffer.from(await resp.arrayBuffer());
+      } else {
+        throw new Error('Unsupported URL protocol for extension download');
+      }
+
+      await fs.promises.writeFile(destPath, fileBuf);
+
+      const finalName = path.basename(destPath);
+      const record = {
+        id: 'dl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        filename: finalName,
+        fileName: finalName,
+        url: targetUrl.startsWith('data:') ? `data:extension-export/${finalName}` : targetUrl,
+        savePath: destPath,
+        fileSize: fileBuf.length,
+        totalBytes: fileBuf.length,
+        receivedBytes: fileBuf.length,
+        state: 'completed',
+        isPaused: false,
+        canResume: false,
+        completedTime: Date.now()
+      };
+      storage.addDownloadRecord(record);
+      BrowserWindow.getAllWindows().forEach(w => {
+        if (!w.isDestroyed()) {
+          w.webContents.send('download-updated', record);
+        }
+      });
+
+      return { success: true, filePath: destPath };
+    } catch (err) {
+      console.warn('[ExtensionManager] chrome.downloads.download failed:', err.message);
+      return { success: false, error: err.message };
+    } finally {
+      this.endPopupDialogHold();
+    }
+  }
+
+  _ensurePopupIpc() {
+    if (this._popupIpcRegistered) return;
+    this._popupIpcRegistered = true;
+
+    ipcMain.on('extension-popup-file-dialog-sync', (event, data) => {
+      if (data && data.open) {
+        this.beginPopupDialogHold();
+      } else {
+        this._finishPopupFileDialog();
+      }
+      event.returnValue = true;
+    });
+
+    ipcMain.on('extension-popup-file-dialog-state', (event, data) => {
+      if (data && data.open) {
+        this._isPopupFileDialogOpen = true;
+        this._popupDialogUntil = Date.now() + 120000;
+      } else {
+        this._finishPopupFileDialog();
+      }
+    });
+  }
+
+  _finishPopupFileDialog() {
+    this._isPopupFileDialogOpen = false;
+    this._popupDialogUntil = 0;
+    this._popupDialogGraceUntil = Date.now() + 300;
+    if (this.popupWindow && !this.popupWindow.isDestroyed()) {
+      try {
+        this.popupWindow.setAlwaysOnTop(true);
+        this.popupWindow.focus();
+      } catch (_) {}
+    }
+  }
+
+  _isPopupBlurSuppressed() {
+    const now = Date.now();
+    if (this._isPopupFileDialogOpen && now < this._popupDialogUntil) {
+      return true;
+    }
+    if (this._isPopupFileDialogOpen && now >= this._popupDialogUntil) {
+      this._isPopupFileDialogOpen = false;
+    }
+    return now < this._popupDialogGraceUntil;
+  }
+
   openExtensionPopup(extensionId, anchorBounds) {
     const ext = this.loadedExtensions.get(extensionId);
     if (!ext || !ext.info.hasPopup) return;
+
+    this._ensurePopupIpc();
+    this._isPopupFileDialogOpen = false;
+    this._popupDialogUntil = 0;
+    this._popupDialogGraceUntil = 0;
 
     if (this.popupWindow && !this.popupWindow.isDestroyed()) {
       this.popupWindow.close();
@@ -690,18 +935,41 @@ class ExtensionManager {
 
     const relPath = path.relative(ext.info.path, ext.info.popupPath).replace(/\\/g, '/');
     const popupUrl = `chrome-extension://${extensionId}/${relPath}`;
-    const mainBounds = this.mainWindow.getBounds();
+    const mainBounds = (this.mainWindow && !this.mainWindow.isDestroyed())
+      ? this.mainWindow.getBounds()
+      : { x: 0, y: 0, width: 1280, height: 800 };
+    const workArea = screen.getDisplayMatching(mainBounds).workArea;
 
-    const popupWidth = 380;
-    const popupHeight = 480;
-    const popupX = Math.max(0, Math.round(mainBounds.x + (anchorBounds.x || 300) - popupWidth + (anchorBounds.width || 30)));
-    const popupY = Math.round(mainBounds.y + (anchorBounds.y || 70) + (anchorBounds.height || 30) + 4);
+    const minWidth = 280;
+    const minHeight = 160;
+    const maxWidth = Math.max(minWidth, Math.min(820, workArea.width - 24));
+    const maxHeight = Math.max(minHeight, Math.min(720, workArea.height - 24));
 
-    this.popupWindow = new BrowserWindow({
-      width: popupWidth,
-      height: popupHeight,
-      x: popupX,
-      y: popupY,
+    const calcPopupPosition = (w, h) => {
+      const anchor = anchorBounds || {};
+      const anchorRight = mainBounds.x + (anchor.x || 300) + (anchor.width || 30);
+      const rawX = Math.round(anchorRight - w);
+      const rawY = Math.round(mainBounds.y + (anchor.y || 70) + (anchor.height || 30) + 4);
+      const minX = workArea.x + 8;
+      const maxX = Math.max(minX, workArea.x + workArea.width - w - 8);
+      const minY = workArea.y + 8;
+      const maxY = Math.max(minY, workArea.y + workArea.height - h - 8);
+      return {
+        x: Math.min(Math.max(rawX, minX), maxX),
+        y: Math.min(Math.max(rawY, minY), maxY)
+      };
+    };
+
+    const initialW = Math.min(800, maxWidth);
+    const initialH = Math.min(600, maxHeight);
+    const initialPos = calcPopupPosition(380, 480);
+
+    const win = new BrowserWindow({
+      width: initialW,
+      height: initialH,
+      x: initialPos.x,
+      y: initialPos.y,
+      show: false,
       frame: false,
       resizable: true,
       alwaysOnTop: true,
@@ -710,19 +978,183 @@ class ExtensionManager {
       backgroundColor: '#12141a',
       webPreferences: {
         session: session.defaultSession,
+        preload: path.join(__dirname, '../preload/extensionPopupPreload.js'),
         nodeIntegration: false,
         contextIsolation: true,
         sandbox: false
       }
     });
 
-    this.popupWindow.loadURL(popupUrl).catch(e => {
-      console.warn('Failed to load extension popup URL:', e.message);
+    this.popupWindow = win;
+    let shown = false;
+
+    const showPopupNow = () => {
+      if (shown || win.isDestroyed() || this.popupWindow !== win) return;
+      shown = true;
+      win.show();
+      win.focus();
+    };
+
+    const fitPopupToContent = async (isInitial) => {
+      if (win.isDestroyed() || this.popupWindow !== win || !win.webContents || win.webContents.isDestroyed()) return;
+      try {
+        const measured = await win.webContents.executeJavaScript(`
+          (() => {
+            const doc = document.documentElement;
+            const body = document.body;
+            if (!doc || !body) return { width: 380, height: 480 };
+
+            const prevDocWidth = doc.style.width;
+            const prevDocMinWidth = doc.style.minWidth;
+            const prevDocHeight = doc.style.height;
+            const prevBodyHeight = body.style.height;
+
+            doc.style.setProperty('width', 'fit-content', 'important');
+            doc.style.setProperty('min-width', '0', 'important');
+            doc.style.setProperty('height', 'auto', 'important');
+            body.style.setProperty('height', 'auto', 'important');
+
+            const bodyRect = body.getBoundingClientRect();
+            const docRect = doc.getBoundingClientRect();
+            const csBody = getComputedStyle(body);
+            const marginRight = parseFloat(csBody.marginRight) || 0;
+            const marginBottom = parseFloat(csBody.marginBottom) || 0;
+
+            let maxFlowRight = Math.max(bodyRect.right + marginRight, docRect.right, body.scrollWidth + marginRight);
+            let maxFlowBottom = Math.max(bodyRect.bottom + marginBottom, body.scrollHeight + marginBottom);
+            let fixedBottomAllowance = 0;
+
+            const all = body.querySelectorAll('*');
+            for (let i = 0; i < all.length; i++) {
+              const el = all[i];
+              const st = getComputedStyle(el);
+              if (st.display === 'none' || st.visibility === 'hidden') continue;
+              const rect = el.getBoundingClientRect();
+              if (rect.width === 0 && rect.height === 0) continue;
+              if (st.position === 'fixed') {
+                const bottomVal = parseFloat(st.bottom);
+                if (!Number.isNaN(bottomVal) && bottomVal <= 24) {
+                  fixedBottomAllowance = Math.max(fixedBottomAllowance, Math.ceil(rect.height + bottomVal + 8));
+                }
+                continue;
+              }
+              if (rect.right > maxFlowRight) maxFlowRight = rect.right;
+              if (rect.bottom > maxFlowBottom) maxFlowBottom = rect.bottom;
+            }
+
+            doc.style.width = prevDocWidth;
+            doc.style.minWidth = prevDocMinWidth;
+            doc.style.height = prevDocHeight;
+            body.style.height = prevBodyHeight;
+
+            return {
+              width: Math.ceil(maxFlowRight + Math.max(0, marginRight)),
+              height: Math.ceil(maxFlowBottom + fixedBottomAllowance)
+            };
+          })();
+        `);
+
+        if (win.isDestroyed() || this.popupWindow !== win || !measured) return;
+
+        let targetW = Math.min(Math.max(measured.width || 380, minWidth), maxWidth);
+        let targetH = Math.min(Math.max(measured.height || 480, minHeight), maxHeight);
+
+        if (!isInitial) {
+          const curBounds = win.getBounds();
+          const overflow = await win.webContents.executeJavaScript(`
+            (() => {
+              const d = document.documentElement;
+              if (!d) return { dx: 0, dy: 0 };
+              return {
+                dx: Math.max(0, Math.ceil(d.scrollWidth - d.clientWidth)),
+                dy: Math.max(0, Math.ceil(d.scrollHeight - d.clientHeight))
+              };
+            })();
+          `).catch(() => ({ dx: 0, dy: 0 }));
+
+          if (overflow && (overflow.dx > 0 || overflow.dy > 0)) {
+            targetW = Math.min(Math.max(targetW, curBounds.width + overflow.dx), maxWidth);
+            targetH = Math.min(Math.max(targetH, curBounds.height + overflow.dy), maxHeight);
+          }
+
+          // Avoid jittering for negligible 1-4px fluctuations once visible
+          if (Math.abs(targetW - curBounds.width) <= 4 && Math.abs(targetH - curBounds.height) <= 4) {
+            return;
+          }
+        }
+
+        const pos = calcPopupPosition(targetW, targetH);
+        win.setBounds({ x: pos.x, y: pos.y, width: targetW, height: targetH });
+      } catch (_) {
+        // Fallback: show with current size if measurement fails
+      } finally {
+        if (isInitial) {
+          showPopupNow();
+        }
+      }
+    };
+
+    win.webContents.setWindowOpenHandler(({ url, disposition }) => {
+      if (!url || url === 'about:blank' || url === `${popupUrl}#`) {
+        return { action: 'deny' };
+      }
+      if (/^(https?|chrome-extension|eclipse|blackhole):\/\//i.test(url)) {
+        try {
+          const vm = (this.mainWindow && this.mainWindow._viewManager) || require('./viewManager');
+          if (vm && typeof vm.createTab === 'function') {
+            const active = disposition !== 'background-tab';
+            vm.createTab({ url, active });
+            if (active && !win.isDestroyed()) {
+              setImmediate(() => {
+                if (!win.isDestroyed()) win.close();
+              });
+            }
+          }
+        } catch (err) {
+          console.warn('Failed opening link from extension popup:', err.message);
+        }
+      }
+      return { action: 'deny' };
     });
 
-    this.popupWindow.on('blur', () => {
-      if (this.popupWindow && !this.popupWindow.isDestroyed()) {
-        this.popupWindow.close();
+    win.webContents.once('did-finish-load', () => {
+      fitPopupToContent(true);
+      setTimeout(() => {
+        if (!win.isDestroyed() && this.popupWindow === win && !this._isPopupFileDialogOpen) {
+          fitPopupToContent(false);
+        }
+      }, 150);
+      setTimeout(() => {
+        if (!win.isDestroyed() && this.popupWindow === win && !this._isPopupFileDialogOpen) {
+          fitPopupToContent(false);
+        }
+      }, 450);
+    });
+
+    setTimeout(() => {
+      showPopupNow();
+    }, 600);
+
+    win.loadURL(popupUrl).catch(e => {
+      console.warn('Failed to load extension popup URL:', e.message);
+      showPopupNow();
+    });
+
+    win.on('blur', () => {
+      setTimeout(() => {
+        if (this.popupWindow === win && !win.isDestroyed() && !win.isFocused() && !this._isPopupBlurSuppressed()) {
+          win.close();
+          if (this.popupWindow === win) {
+            this.popupWindow = null;
+          }
+        }
+      }, 90);
+    });
+
+    win.on('closed', () => {
+      if (this.popupWindow === win) {
+        this._isPopupFileDialogOpen = false;
+        this._popupDialogUntil = 0;
         this.popupWindow = null;
       }
     });

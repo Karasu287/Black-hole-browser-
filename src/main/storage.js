@@ -76,6 +76,11 @@ class StorageManager {
 
   migrateLegacyData() {
     try {
+      // Skip legacy migration scan if current profile storage already exists
+      if (fs.existsSync(this.blackholeStorageFile) || fs.existsSync(this.storageFile)) {
+        return;
+      }
+
       const appData = (app && typeof app.getPath === 'function') ? app.getPath('appData') : (process.env.APPDATA || '');
       if (!appData) return;
 

@@ -1,13 +1,15 @@
 {
-  "version": "1.16.3",
-  "releaseDate": "2026-12-20",
-  "title": "Black Hole Browser v1.16.3 (Steam OpenID Login & CDN Failover Hotfix)",
+  "version": "1.16.4",
+  "releaseDate": "2026-12-21",
+  "title": "Black Hole Browser v1.16.4 (Ultra-Fast Startup, Seamless Tabs, Game Boost & Extensions/Translator Fixes)",
   "changelog": [
-    "Исправление белого экрана и зависания входа через Steam (OpenID) на сайтах: при сбое или троттлинге Fastly/Cloudflare CDN Steam браузер автоматически переключает скрипты, стили и шрифты на официальное зеркало Akamai",
-    "Динамическое расширение Content-Security-Policy (CSP) на доменах Steam (steamcommunity.com и steampowered.com) и добавление доменов Steam в белый список Shield, чтобы ресурсы входа не блокировались даже при активной фильтрации",
-    "Устранена ошибка React «called useActiveServiceTransportContext outside of ServiceTransportProvider» в шапке Steam: Vite и SSR ES-модули сохраняют исходный origin без 307-редиректа и не создают дублей контекста в памяти"
+    "Ускорение холодного запуска браузера в 7–14 раз и двухэтапный мгновенный старт установщика (Setup_v1.16.4.exe стал меньше и открывается без задержки на распаковку)",
+    "Бесшовное мгновенное открытие новых вкладок (предзагруженная запасная вкладка без спиннера загрузки и мигания file:/// в адресной строке, как в Яндекс Браузере)",
+    "Оптимизация для игр и фонового воспроизведения видео/аудио: по-вкладочный приоритет процессов с защитой вкладок со звуком, пауза фоновых анимаций и таймеров, авто-сон неактивных вкладок в фоне и быстрый пропуск видео-сегментов в Shield",
+    "Исправлен переводчик: кнопка перевода страницы в адресной строке снова работает (добавлен ViewManager.getActiveTab), каскад резервных эндпоинтов вместо 429-лимита Google Translate и обход строгого CSP для попапа перевода по ПКМ",
+    "Исправлены всплывающие окна расширений (на примере Ears): авторазмер под контент без обрезки, защита от закрытия по blur при выборе файлов (Импорт) и встроенная поддержка chrome.downloads.download для сохранения пресетов (Экспорт)"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.3/Black_Hole_Browser_Setup_v1.16.3.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.3",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.4/Black_Hole_Browser_Setup_v1.16.4.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.4",
   "mandatory": false
 }

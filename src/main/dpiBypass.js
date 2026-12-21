@@ -138,7 +138,15 @@ class DpiBypassManager {
     if (process.platform !== 'win32') return { active: false, reason: '' };
 
     try {
-      const csvOut = await execAsync('tasklist /FO CSV /NH');
+      const queries = [
+        execAsync('tasklist /FO CSV /NH'),
+        execAsync('sc query zapret'),
+        execAsync('sc query GoodbyeDPI'),
+        this.process ? Promise.resolve('') : execAsync('sc query WinDivert'),
+        this.process ? Promise.resolve('') : execAsync('sc query WinDivert14')
+      ];
+      const [csvOut, svcZapret, svcGdpi, wd, wd14] = await Promise.all(queries);
+
       if (csvOut) {
         const lines = csvOut.split(/\r?\n/);
         for (const line of lines) {
@@ -156,26 +164,17 @@ class DpiBypassManager {
         }
       }
 
-      // Check installed Windows services for Zapret / GoodbyeDPI
-      const svcZapret = await execAsync('sc query zapret');
       if (/STATE\s*:\s*\d+\s+RUNNING/i.test(svcZapret)) {
         return { active: true, reason: 'Активна служба Windows "zapret"' };
       }
-      const svcGdpi = await execAsync('sc query GoodbyeDPI');
       if (/STATE\s*:\s*\d+\s+RUNNING/i.test(svcGdpi)) {
         return { active: true, reason: 'Активна служба "GoodbyeDPI"' };
       }
-
-      // Check if an external driver holds WinDivert open when we didn't spawn winws
-      if (!this.process) {
-        const wd = await execAsync('sc query WinDivert');
-        if (/STATE\s*:\s*\d+\s+RUNNING/i.test(wd)) {
-          return { active: true, reason: 'Активен системный драйвер WinDivert' };
-        }
-        const wd14 = await execAsync('sc query WinDivert14');
-        if (/STATE\s*:\s*\d+\s+RUNNING/i.test(wd14)) {
-          return { active: true, reason: 'Активен системный драйвер WinDivert14' };
-        }
+      if (!this.process && /STATE\s*:\s*\d+\s+RUNNING/i.test(wd)) {
+        return { active: true, reason: 'Активен системный драйвер WinDivert' };
+      }
+      if (!this.process && /STATE\s*:\s*\d+\s+RUNNING/i.test(wd14)) {
+        return { active: true, reason: 'Активен системный драйвер WinDivert14' };
       }
     } catch (e) {}
 
@@ -186,8 +185,12 @@ class DpiBypassManager {
     if (process.platform !== 'win32') return { active: false, reason: '' };
 
     try {
+      const [regOut, routeOut] = await Promise.all([
+        execAsync('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"'),
+        execAsync('route print 0.0.0.0')
+      ]);
+
       // 1. Check Windows System Proxy (v2rayN, Nekobox, Hiddify, Clash, Shadowsocks, etc.)
-      const regOut = await execAsync('reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"');
       if (regOut) {
         const proxyEnableMatch = regOut.match(/ProxyEnable\s+REG_DWORD\s+0x([0-9a-fA-F]+)/i);
         const proxyEnabled = proxyEnableMatch && parseInt(proxyEnableMatch[1], 16) === 1;
@@ -209,7 +212,6 @@ class DpiBypassManager {
       }
 
       // 2. Check active TUN / WireGuard / OpenVPN / WARP / VPN default route (0.0.0.0/0 or split 0.0.0.0/1)
-      const routeOut = await execAsync('route print 0.0.0.0');
       if (routeOut) {
         const netIfaces = os.networkInterfaces();
         const ipToIface = new Map();
@@ -286,14 +288,35 @@ class DpiBypassManager {
       this.applyProxyToSessions(false);
     }
 
-    // Monitor external Zapret / active VPN state every 4 seconds (non-blocking)
-    if (!this._pollInterval) {
-      this._pollInterval = setInterval(() => {
-        this.reconcileState().catch(() => {});
-      }, 4000);
-    }
+    // Adaptive background monitoring (20s when browser focused, 45s when minimized/gaming)
+    this._reconcileCount = 0;
+    const scheduleNextReconcile = () => {
+      if (this._pollInterval) clearTimeout(this._pollInterval);
+      const anyFocused = BrowserWindow.getAllWindows().some(w => !w.isDestroyed() && w.isFocused());
+      const delayMs = anyFocused ? 20000 : 45000;
+      this._pollInterval = setTimeout(async () => {
+        try {
+          await this.reconcileState();
+        } catch (_) {}
+        if (!this._isStopping) {
+          scheduleNextReconcile();
+        }
+      }, delayMs);
+      if (typeof this._pollInterval.unref === 'function') {
+        this._pollInterval.unref();
+      }
+    };
+    this._isStopping = false;
+    scheduleNextReconcile();
 
-    const cleanup = () => this.stop();
+    const cleanup = () => {
+      this._isStopping = true;
+      if (this._pollInterval) {
+        clearTimeout(this._pollInterval);
+        this._pollInterval = null;
+      }
+      this.stop();
+    };
     app.on('will-quit', cleanup);
     app.on('before-quit', cleanup);
     process.on('exit', cleanup);
@@ -302,6 +325,7 @@ class DpiBypassManager {
   async reconcileState() {
     if (!this.enabled || this._isEvaluating) return;
     this._isEvaluating = true;
+    this._reconcileCount = (this._reconcileCount || 0) + 1;
     try {
       const vpnState = await this.detectActiveVpn();
       if (vpnState.active) {
@@ -314,6 +338,12 @@ class DpiBypassManager {
           this.applyProxyToSessions(false);
           this.broadcastState();
         }
+        return;
+      }
+
+      // Skip heavy tasklist/sc probes most cycles if our own winws process is alive and healthy
+      const ownProcessHealthy = this.engine === 'zapret' && this.process && this.process.exitCode === null;
+      if (ownProcessHealthy && (this._reconcileCount % 3 !== 0)) {
         return;
       }
 

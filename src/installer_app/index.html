@@ -7,8 +7,8 @@
 </head>
 <body>
   <div class="installer-window">
-    <!-- Background Cinematic Video Loop -->
-    <video class="bg-video" autoplay loop muted playsinline>
+    <!-- Background Cinematic Video Loop (deferred decode for instant first paint) -->
+    <video class="bg-video" id="bg-video" loop muted playsinline preload="none">
       <source src="assets/black_hole_cinematic_loop.mp4" type="video/mp4">
     </video>
     <div class="bg-overlay"></div>
@@ -21,7 +21,7 @@
             <img src="assets/icon.png" alt="Black Hole Logo">
           </div>
           <span class="brand-title">Black Hole</span>
-          <span class="version-tag">v1.16.3</span>
+          <span class="version-tag">v1.16.4</span>
         </div>
         <div class="window-controls">
           <div class="win-btn" id="win-min" title="Свернуть">─</div>

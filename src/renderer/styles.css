@@ -4731,5 +4731,11 @@ body.no-neon .settings-neon-dot.active {
   box-shadow: 0 0 0 2px #fff !important;
 }
 
+/* Gaming / Background Mode: Pause UI animations while browser window is unfocused or minimized */
+body.window-unfocused,
+body.window-unfocused * {
+  animation-play-state: paused !important;
+}
+
 
 

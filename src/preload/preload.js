@@ -229,6 +229,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onTriggerToggleBookmarksBar: (callback) => {
     ipcRenderer.on('trigger-toggle-bookmarks-bar', () => callback());
   },
+  onWindowFocusChanged: (callback) => {
+    ipcRenderer.on('window-focus-changed', (_event, isFocused) => callback(Boolean(isFocused)));
+  },
   onTriggerSettings: (callback) => {
     ipcRenderer.on('trigger-settings', (event, data) => callback(data));
   },

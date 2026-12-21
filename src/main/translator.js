@@ -141,10 +141,45 @@ function splitTextForQuery(text, maxLen = 1800) {
   return parts.filter(Boolean);
 }
 
-async function callGtxTranslate(text, targetLang = 'ru', sourceLang = 'auto') {
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`;
-  const { buffer } = await httpsGetBuffer(url, 12000);
-  const parsed = JSON.parse(buffer.toString('utf8'));
+async function fetchBufferWithFallback(targetUrl, timeoutMs = 12000) {
+  try {
+    return await httpsGetBuffer(targetUrl, timeoutMs);
+  } catch (httpErr) {
+    // Do not retry 4xx/5xx via net.fetch unless it was a transport/TLS/DNS failure
+    if (httpErr && /^HTTP\s+\d+/.test(httpErr.message || '')) {
+      throw httpErr;
+    }
+    const runtimeFetch = getRuntimeFetch();
+    if (typeof runtimeFetch !== 'function') {
+      throw httpErr;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await runtimeFetch(targetUrl, {
+        method: 'GET',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+          'Accept': '*/*'
+        },
+        signal: controller.signal
+      });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const arrBuf = await resp.arrayBuffer();
+      return {
+        buffer: Buffer.from(arrBuf),
+        contentType: resp.headers.get('content-type') || ''
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+function parseSingleApiResponse(rawText, sourceLang = 'auto') {
+  const parsed = JSON.parse(rawText);
   let translatedText = '';
   if (Array.isArray(parsed) && Array.isArray(parsed[0])) {
     for (const seg of parsed[0]) {
@@ -155,6 +190,88 @@ async function callGtxTranslate(text, targetLang = 'ru', sourceLang = 'auto') {
   }
   const detectedLang = (Array.isArray(parsed) && typeof parsed[2] === 'string') ? parsed[2] : sourceLang;
   return { translatedText, detectedLang };
+}
+
+function parseClients5Response(rawText, sourceLang = 'auto') {
+  const parsed = JSON.parse(rawText);
+  if (Array.isArray(parsed)) {
+    // Expected shapes: [["перевод", "en"]] or ["перевод"]
+    const first = parsed[0];
+    if (Array.isArray(first) && typeof first[0] === 'string') {
+      return {
+        translatedText: first[0],
+        detectedLang: (typeof first[1] === 'string' && first[1]) ? first[1] : sourceLang
+      };
+    }
+    if (typeof first === 'string') {
+      return { translatedText: parsed.join('\n'), detectedLang: sourceLang };
+    }
+  } else if (parsed && Array.isArray(parsed.sentences)) {
+    const translatedText = parsed.sentences.map(s => (s && s.trans) || '').join('');
+    const detectedLang = parsed.src || sourceLang;
+    return { translatedText, detectedLang };
+  }
+  throw new Error('Unexpected clients5 response');
+}
+
+async function callGtxTranslate(text, targetLang = 'ru', sourceLang = 'auto') {
+  const sl = sourceLang || 'auto';
+  const tl = targetLang || 'ru';
+  const q = encodeURIComponent(text);
+
+  const candidates = [
+    {
+      name: 'googleapis-dict-chrome-ex',
+      url: `https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${q}`,
+      parse: (raw) => parseSingleApiResponse(raw, sl)
+    },
+    {
+      name: 'clients5-dict-chrome-ex',
+      url: `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&q=${q}`,
+      parse: (raw) => parseClients5Response(raw, sl)
+    },
+    {
+      name: 'googleapis-gtx',
+      url: `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${q}`,
+      parse: (raw) => parseSingleApiResponse(raw, sl)
+    }
+  ];
+
+  // Fallback to MyMemory for concise single-text snippets when Google endpoints fail
+  if (String(text || '').length <= 480) {
+    const guessedSrc = sl !== 'auto'
+      ? sl
+      : (/[а-яА-ЯёЁ]/.test(text) ? 'ru' : (tl === 'en' ? 'ru' : 'en'));
+    if (guessedSrc && guessedSrc.toLowerCase() !== tl.toLowerCase()) {
+      candidates.push({
+        name: 'mymemory',
+        url: `https://api.mymemory.translated.net/get?q=${q}&langpair=${encodeURIComponent(`${guessedSrc}|${tl}`)}`,
+        parse: (raw) => {
+          const data = JSON.parse(raw);
+          const translated = data && data.responseData && data.responseData.translatedText;
+          if (!translated || Number(data.responseStatus) >= 400) {
+            throw new Error(`MyMemory ${data && data.responseStatus ? data.responseStatus : 'error'}`);
+          }
+          return { translatedText: String(translated), detectedLang: guessedSrc };
+        }
+      });
+    }
+  }
+
+  let lastErr = null;
+  for (const endpoint of candidates) {
+    try {
+      const { buffer } = await fetchBufferWithFallback(endpoint.url, 12000);
+      const result = endpoint.parse(buffer.toString('utf8'));
+      if (result && typeof result.translatedText === 'string' && result.translatedText.trim().length > 0) {
+        return result;
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr || new Error('All translation endpoints failed');
 }
 
 class TranslatorService {
@@ -306,6 +423,8 @@ class TranslatorService {
 
     const batchResults = new Array(batches.length);
     let detectedLang = sourceLang || 'auto';
+    let failedBatches = 0;
+    let lastError = '';
 
     // Run up to 3 batches concurrently
     let nextIdx = 0;
@@ -336,6 +455,8 @@ class TranslatorService {
             batchResults[idx] = fallbackArr;
           }
         } catch (err) {
+          failedBatches++;
+          lastError = (err && err.message) || 'Translation failed';
           batchResults[idx] = group;
         }
       }
@@ -355,7 +476,14 @@ class TranslatorService {
       }
     }
 
-    return { translations, detectedLang, targetLang };
+    const allFailed = batches.length > 0 && failedBatches >= batches.length;
+    return {
+      translations,
+      detectedLang,
+      targetLang,
+      failedBatches,
+      error: allFailed ? (lastError || 'Translation request failed') : undefined
+    };
   }
 
   trimWavSilence(wavBuf) {

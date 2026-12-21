@@ -66,12 +66,17 @@ async function init() {
   setupSplitScreenUI();
   setupVerticalTabsUI();
 
-  // Detect Incognito Mode
-  if (window.electronAPI && window.electronAPI.isIncognitoWindow) {
-    try {
-      isIncognitoWindow = await window.electronAPI.isIncognitoWindow();
-    } catch (e) {}
-  }
+  // Load Initial Data & Incognito Mode in parallel to minimize startup IPC latency
+  const [incognitoFlag, loadedSettings, loadedBookmarks, tabData] = await Promise.all([
+    (window.electronAPI && window.electronAPI.isIncognitoWindow)
+      ? window.electronAPI.isIncognitoWindow().catch(() => false)
+      : Promise.resolve(false),
+    window.electronAPI.getSettings(),
+    window.electronAPI.getBookmarks(),
+    window.electronAPI.getAllTabs()
+  ]);
+
+  isIncognitoWindow = Boolean(incognitoFlag);
 
   if (isIncognitoWindow) {
     document.body.classList.add('incognito-mode');
@@ -93,8 +98,7 @@ async function init() {
     });
   }
 
-  // Load Initial Data
-  currentSettings = await window.electronAPI.getSettings();
+  currentSettings = loadedSettings;
   applySettings(currentSettings);
 
   const topBarEl = document.getElementById('top-bar');
@@ -107,10 +111,9 @@ async function init() {
   window.addEventListener('resize', syncTopBarHeight);
   syncTopBarHeight();
 
-  bookmarks = await window.electronAPI.getBookmarks();
+  bookmarks = loadedBookmarks || [];
   renderBookmarksBar(bookmarks);
 
-  const tabData = await window.electronAPI.getAllTabs();
   if (tabData && tabData.tabs) {
     currentTabs = tabData.tabs;
     currentTabGroups = tabData.groups || [];
@@ -169,6 +172,12 @@ async function init() {
     window.electronAPI.onOpenModalExtensions(() => {
       openModal(modalExtensions);
       loadExtensions();
+    });
+  }
+
+  if (window.electronAPI.onWindowFocusChanged) {
+    window.electronAPI.onWindowFocusChanged((isFocused) => {
+      document.body.classList.toggle('window-unfocused', !isFocused);
     });
   }
 
@@ -1103,7 +1112,7 @@ function setupNavigation() {
   if (btnTranslatePage) {
     btnTranslatePage.addEventListener('click', () => {
       const activeTab = currentTabs.find(t => t.id === activeTabId);
-      if (!activeTab || !activeTab.url || !/^https?:\/\//i.test(activeTab.url)) return;
+      if (activeTab && activeTab.url && /^(eclipse|blackhole):\/\//i.test(activeTab.url)) return;
       if (window.electronAPI && typeof window.electronAPI.translateActivePage === 'function') {
         window.electronAPI.translateActivePage();
       }
@@ -1173,8 +1182,14 @@ function updateNavControls(tab) {
   }
 
   if (document.activeElement !== omniboxInput) {
-    if (tab.url && !tab.url.startsWith('eclipse://') && !tab.url.startsWith('about:')) {
-      omniboxInput.value = tab.url;
+    const u = tab.url || '';
+    const isInternalBlank = !u ||
+      u.startsWith('eclipse://') ||
+      u.startsWith('blackhole://') ||
+      u.startsWith('about:') ||
+      (u.startsWith('file://') && /\/renderer\/(newtab|incognito)\.html(?:$|[?#])/i.test(u));
+    if (!isInternalBlank) {
+      omniboxInput.value = u;
     } else {
       omniboxInput.value = '';
     }

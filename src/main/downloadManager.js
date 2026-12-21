@@ -18,6 +18,22 @@ class DownloadManager {
       const totalBytes = item.getTotalBytes() || 0;
       const mimeType = item.getMimeType() || '';
       const downloadId = 'dl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+      const isFromExtPopup = Boolean(
+        extensionManager &&
+        extensionManager.popupWindow &&
+        !extensionManager.popupWindow.isDestroyed() &&
+        extensionManager.popupWindow.webContents === webContents
+      );
+      let popupHoldReleased = false;
+      const releasePopupHold = () => {
+        if (isFromExtPopup && !popupHoldReleased) {
+          popupHoldReleased = true;
+          extensionManager.endPopupDialogHold();
+        }
+      };
+      if (isFromExtPopup) {
+        extensionManager.beginPopupDialogHold();
+      }
 
       if (filename.endsWith('.crx')) {
         const tempPath = path.join(app.getPath('temp'), `ext_${Date.now()}_${filename}`);
@@ -67,6 +83,9 @@ class DownloadManager {
       this.broadcastDownloadUpdated(initialRecord);
 
       item.on('updated', (e, state) => {
+        if (isFromExtPopup && item.getSavePath()) {
+          releasePopupHold();
+        }
         const currentFilename = resolveFileName();
         const isPaused = item.isPaused();
         const canResume = item.canResume();
@@ -96,6 +115,7 @@ class DownloadManager {
       });
 
       item.once('done', (e, state) => {
+        releasePopupHold();
         this.activeDownloads.delete(downloadId);
         const currentFilename = resolveFileName();
         let recordState = 'completed';

@@ -2,6 +2,47 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.4] — 2026-12-21
+
+### 🇬🇧 English: Instant Startup & Seamless New Tabs, Game/Media Optimization, Translator & Extension Fixes
+- **Ultra-Fast Cold Startup (`main.js`, `defaultBrowser.js`, `extensionManager.js`, `storage.js`, `app.js`)**:
+  - Deferred `defaultBrowser.registerWindowsCapabilities()` off the startup path (`execAsync` batched check, skipping registry writes when the current `.exe` path is already registered).
+  - Unblocked initial tab creation (`createWindow` creates the active tab immediately in parallel with `index.html`), moved `extensionManager.init()` to concurrent background execution (`Promise.allSettled` + `.bh_polyfill_v2` marker caching), guarded `migrateLegacyData()`, cached the window icon, and parallelized initial renderer IPC requests.
+- **Two-Stage Fast Installer (`installer.iss`, `src/installer_app/*`)**:
+  - Excluded `app_payload`, `LICENSES.chromium.html`, and unused Chromium `.pak` locales from Stage 1 extraction so the custom Setup UI launches immediately while `app_payload` unpacks in the background, shrinking setup size to ~209 MB and batching file copies (8 concurrent files).
+  - Deferred `black_hole_cinematic_loop.mp4` decoding until after the first paint and parallelized initial installer IPC calls.
+- **Seamless Instant New Tabs (`viewManager.js`, `tabPreload.js`, `newtab.html`, `app.js`)**:
+  - Added a pre-warmed spare `WebContentsView` (`_spareNewTab`) rendered behind the active view at z-index 0 for instant, zero-flash `+` / `Ctrl+T` transitions without spinners or `file:///.../newtab.html` omnibox flickers.
+  - Normalized internal URLs (`normalizeDisplayUrl`) and skipped 5,400+ lines of guest-web hooks on internal pages (`tabPreload.js`).
+- **Game & Background Media Optimization (`dpiBypass.js`, `adBlocker.js`, `main.js`, `viewManager.js`, `tabPreload.js`, `styles.css`)**:
+  - Replaced the fixed 4-second `dpiBypass` polling loop (`tasklist`/`sc`/`reg`/`route`) with adaptive `20s`/`45s` scheduling and skipped redundant external-DPI scans while `winws2.exe` is healthy.
+  - Added O(1) suffix domain lookup cache (`_hostBlockCache`), early `.googlevideo.com/videoplayback` bypass, and `_patternGateRegex` pre-filtering in `adBlocker.js`.
+  - Added per-tab OS PID priority control (`applyProcessPriority`) keeping active and audible tabs at `PRIORITY_NORMAL` while lowering idle background tabs to `PRIORITY_BELOW_NORMAL`, added background auto-hibernation (90s after 15s unfocused, protecting active/pinned/audible tabs), paused hidden tab intervals, and paused shell CSS animations on `window-unfocused`.
+- **Built-in Translator & Extension Popup Fixes (`translator.js`, `viewManager.js`, `ipcHandlers.js`, `extensionManager.js`, `extensionPopupPreload.js`, `downloadManager.js`)**:
+  - Fixed the omnibox Page Translate button (`ViewManager.getActiveTab()`), bypassed strict `style-src` CSP in `tabPreload.js` via `webFrame.insertCSS`, and added multi-endpoint fallback (`dict-chrome-ex`, `clients5`, `gtx`, MyMemory, `net.fetch`) to recover from Google Translate `HTTP 429` limits.
+  - Implemented content-aware auto-sizing for extension popups (e.g., `Ears Audio Toolkit`) within display `workArea`, `setWindowOpenHandler` tab routing, synchronous blur-close protection during native `<input type="file">` / Save dialogs, and a `chrome.downloads.download` polyfill bridge (`bg.js` / `popup.js`) supporting `data:`, `blob:`, and `https:` exports.
+
+---
+
+### 🇷🇺 Русский: Мгновенный запуск и бесшовные вкладки, оптимизация для игр/медиа, фиксы переводчика и расширений
+- **Ускорение холодного запуска браузера (`main.js`, `defaultBrowser.js`, `extensionManager.js`, `storage.js`, `app.js`)**:
+  - Вынесена из критического пути и переведена на асинхронную пакетную проверку регистрация ассоциаций Windows (при совпадении `exePath` 28 вызовов `reg add` полностью пропускаются).
+  - Начальная вкладка создаётся сразу параллельно с `index.html`, инициализация расширений переведена в неблокирующий фоновый режим (`Promise.allSettled` и кэш-маркер `.bh_polyfill_v2`), пропущен повторный скан миграции старого профиля и распараллелены стартовые IPC-запросы в `app.js`.
+- **Быстрый двухэтапный запуск установщика (`installer.iss`, `src/installer_app/*`)**:
+  - В первую очередь распаковывается только лёгкая оболочка установщика (без `app_payload`, `LICENSES.chromium.html` и лишних локалей), а `app_payload` извлекается в фоне, пока окно Setup уже открыто; размер установщика снижен, декодирование фонового видео отложено после первого кадра, копирование файлов идёт пакетами по 8 штук.
+- **Бесшовные новые вкладки (`viewManager.js`, `tabPreload.js`, `newtab.html`, `app.js`)**:
+  - Добавлен фоновый прогрев запасной вкладки (`_spareNewTab`) позади активной: при открытии новой вкладки (`+` / `Ctrl+T`) она появляется мгновенно без экрана загрузки, спиннера и мигания `file:///.../newtab.html` в адресной строке.
+  - Внутренние страницы (`newtab.html`, `incognito.html`, `history.html`, `downloads.html`) пропускают загрузку ~5400 строк гостевых веб-скриптов в `tabPreload.js`.
+- **Оптимизация под игры и стабильное видео/аудио (`dpiBypass.js`, `adBlocker.js`, `main.js`, `viewManager.js`, `tabPreload.js`, `styles.css`)**:
+  - Снижен фоновый опрос `dpiBypass` с 4 секунд до адаптивных `20s`/`45s` без лишних проверок `tasklist`/`sc` при работающем `winws2.exe`.
+  - Ускорен `adBlocker.js`: ранний пропуск видео-сегментов `googlevideo.com/videoplayback`, O(1) кэш хостов и предфильтр регулярных выражений.
+  - Реализован по-вкладочный приоритет процессов (вкладки со звуком и активная вкладка сохраняют `PRIORITY_NORMAL`, фоновые без звука опускаются в `PRIORITY_BELOW_NORMAL`), мягкое усыпление неактивных беззвучных вкладок через 15с в фоне (старше 90с), пропуск фоновых таймеров при `document.hidden` и пауза CSS-анимаций оболочки при потере фокуса.
+- **Исправления переводчика и всплывающих окон расширений (`translator.js`, `viewManager.js`, `ipcHandlers.js`, `extensionManager.js`, `extensionPopupPreload.js`, `downloadManager.js`)**:
+  - Починена кнопка перевода в адресной строке (`ViewManager.getActiveTab()`), добавлен каскад резервных эндпоинтов перевода (`dict-chrome-ex`, `clients5`, `gtx`, MyMemory, `net.fetch`) против ошибок `HTTP 429` и обход строгого CSP через `webFrame.insertCSS`.
+  - Для всплывающих окон расширений (включая `Ears Audio Toolkit`) добавлены автоподбор размера под контент без обрезания, защита от закрытия по `blur` во время диалогов выбора/сохранения файла (`Импорт`), обработка ссылок в новых вкладках и мост `chrome.downloads.download` для работы кнопки экспорта пресетов (`Экспорт`).
+
+---
+
 ## [v1.16.3] — 2026-12-20
 
 ### 🇬🇧 English: Steam OpenID Login & CDN Failover Hotfix

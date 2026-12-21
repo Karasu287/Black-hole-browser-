@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Режим инкогнито • Black hole</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --card-bg: rgba(13, 10, 22, 0.85);
+      --card-hover: rgba(22, 16, 38, 0.95);
+      --border: rgba(168, 85, 247, 0.2);
+      --border-hover: rgba(192, 132, 252, 0.45);
+      --accent: #a855f7;
+      --accent-light: #c084fc;
+      --accent-glow: rgba(168, 85, 247, 0.4);
+      --text: #f8fafc;
+      --text-muted: #a1a1aa;
+      --text-dim: #71717a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      background-image: 
+        radial-gradient(circle at 50% 18%, rgba(147, 51, 234, 0.14) 0%, rgba(7, 7, 11, 0.8) 55%, #000000 100%),
+        url('main_screen_background.png');
+      background-size: cover;
+      background-position: center top;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 40px 20px 60px 20px;
+      overflow-y: auto;
+      user-select: none;
+    }
+
+    body::-webkit-scrollbar {
+      width: 8px;
+    }
+    body::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    body::-webkit-scrollbar-thumb {
+      background: #1e1338;
+      border-radius: 4px;
+      border: 2px solid #000000;
+    }
+    body::-webkit-scrollbar-thumb:hover {
+      background: var(--accent);
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      animation: fadeIn 0.45s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Stealth Icon & Header */
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(168, 85, 247, 0.12);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-light);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      box-shadow: 0 0 20px rgba(168, 85, 247, 0.2);
+    }
+
+    .stealth-icon-wrapper {
+      position: relative;
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(30, 19, 54, 0.9) 0%, rgba(13, 10, 22, 0.95) 100%);
+      border: 1px solid var(--border-hover);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 35px var(--accent-glow), inset 0 0 15px rgba(168, 85, 247, 0.2);
+      margin-bottom: 4px;
+    }
+
+    .stealth-icon-wrapper svg {
+      filter: drop-shadow(0 0 8px var(--accent-light));
+    }
+
+    .hero-title {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      text-align: center;
+      background: linear-gradient(135deg, #ffffff 30%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-subtitle {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: var(--text-muted);
+      text-align: center;
+      max-width: 580px;
+    }
+
+    /* Privacy Search Box */
+    .search-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .search-box {
+      width: 100%;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(168, 85, 247, 0.12);
+      backdrop-filter: blur(16px);
+      transition: border-color 0.25s, box-shadow 0.25s, transform 0.2s;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 8px 35px rgba(0, 0, 0, 0.8), 0 0 30px var(--accent-glow);
+      transform: translateY(-1px);
+    }
+
+    .search-engine-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(168, 85, 247, 0.15);
+      color: var(--accent-light);
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 500;
+      padding: 8px 0;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-dim);
+      font-weight: 400;
+    }
+
+    .search-btn {
+      background: linear-gradient(135deg, #9333ea, #7c3aed);
+      border: none;
+      color: #ffffff;
+      padding: 8px 18px;
+      border-radius: 20px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 0 15px rgba(147, 51, 234, 0.4);
+    }
+
+    .search-btn:hover {
+      opacity: 0.92;
+      transform: scale(1.03);
+      box-shadow: 0 0 22px rgba(147, 51, 234, 0.6);
+    }
+
+    .search-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Search Engine Pills */
+    .engine-pills {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .engine-pill {
+      background: rgba(13, 10, 22, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 5px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .engine-pill:hover {
+      background: rgba(22, 16, 38, 0.9);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .engine-pill.active {
+      background: rgba(168, 85, 247, 0.18);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.3);
+    }
+
+    /* Feature Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .feature-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+      transition: border-color 0.25s, transform 0.2s, background 0.25s;
+    }
+
+    .feature-card:hover {
+      border-color: var(--border-hover);
+      background: var(--card-hover);
+      transform: translateY(-2px);
+    }
+
+    .feature-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(168, 85, 247, 0.15);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--accent-light);
+      font-size: 16px;
+    }
+
+    .feature-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .feature-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .feature-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* Privacy Quick Links */
+    .quick-links-section {
+      width: 100%;
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .quick-links-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+    }
+
+    .quick-links-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .quick-link-chip {
+      background: rgba(15, 12, 24, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .quick-link-chip:hover {
+      background: rgba(30, 20, 50, 0.95);
+      border-color: var(--border-hover);
+      color: var(--accent-light);
+      transform: translateY(-1px);
+    }
+
+    .quick-link-chip img {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+    }
+
+    @media (max-width: 640px) {
+      .features-grid {
+        grid-template-columns: 1fr;
+      }
+      .hero-title {
+        font-size: 26px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Stealth Icon & Badge -->
+    <div class="stealth-icon-wrapper">
+      <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#c084fc" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M3 3l18 18" stroke="#ef4444" stroke-width="2"/>
+      </svg>
+    </div>
+
+    <div class="hero-badge">
+      <span>🕶️</span>
+      <span>Black Hole • Режим Инкогнито</span>
+    </div>
+
+    <div class="hero-text">
+      <h1 class="hero-title">Приватный безопасный сёрфинг</h1>
+      <p class="hero-subtitle">
+        История просмотров, поисковые запросы, куки и заполненные формы не сохраняются на этом компьютере.
+      </p>
+    </div>
+
+    <!-- Privacy Search Bar -->
+    <div class="search-section">
+      <form id="search-form" class="search-box">
+        <div class="search-engine-icon" id="search-engine-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </div>
+        <input type="text" id="search-input" class="search-input" placeholder="Поиск в интернете (DuckDuckGo, Google, Startpage)..." autocomplete="off" spellcheck="false" autofocus>
+        <button type="submit" class="search-btn">
+          <span>Найти</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+        </button>
+      </form>
+
+      <!-- Engine Selector Pills -->
+      <div class="engine-pills">
+        <div class="engine-pill active" data-engine="duckduckgo">
+          <span>🦆</span>
+          <span>DuckDuckGo (Приватно)</span>
+        </div>
+        <div class="engine-pill" data-engine="google">
+          <span>🔍</span>
+          <span>Google</span>
+        </div>
+        <div class="engine-pill" data-engine="startpage">
+          <span>🛡️</span>
+          <span>Startpage</span>
+        </div>
+        <div class="engine-pill" data-engine="yandex">
+          <span>⚡</span>
+          <span>Яндекс</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 Privacy Protection Feature Cards -->
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🚫</div>
+        <div class="feature-info">
+          <div class="feature-title">Нулевая история</div>
+          <div class="feature-desc">Посещённые страницы, скачанные файлы и поисковые запросы не записываются в журнал браузера.</div>
+        </div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon">🍪</div>
+        <div class="feature-info">
+          <div class="feature-title">Временные куки</div>
+          <div class="feature-desc">Все сессионные куки, кэш и хранилище сайтов мгновенно удаляются при закрытии окна инкогнито.</div>
+        </div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon">🛡️</div>
+        <div class="feature-info">
+          <div class="feature-title">Black hole Shield активен</div>
+          <div class="feature-desc">Встроенный блокировщик автоматически перехватывает трекеры слежки, опасные скрипты и рекламу.</div>
+        </div>
+      </div>
+
+      <div class="feature-card">
+        <div class="feature-icon">🔒</div>
+        <div class="feature-info">
+          <div class="feature-title">Изолированная память</div>
+          <div class="feature-desc">Приватная сессия в RAM полностью изолирована от ваших основных аккаунтов и вкладок.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Privacy Links -->
+    <div class="quick-links-section">
+      <div class="quick-links-title">Быстрый переход</div>
+      <div class="quick-links-row">
+        <a href="https://duckduckgo.com" class="quick-link-chip">
+          <span>🦆</span>
+          <span>DuckDuckGo</span>
+        </a>
+        <a href="https://www.google.com" class="quick-link-chip">
+          <span>🔍</span>
+          <span>Google Search</span>
+        </a>
+        <a href="https://www.youtube.com" class="quick-link-chip">
+          <span>▶️</span>
+          <span>YouTube</span>
+        </a>
+        <a href="https://ru.wikipedia.org" class="quick-link-chip">
+          <span>📖</span>
+          <span>Wikipedia</span>
+        </a>
+        <a href="https://github.com" class="quick-link-chip">
+          <span>🐙</span>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedEngine = 'duckduckgo';
+
+    const searchUrls = {
+      duckduckgo: 'https://duckduckgo.com/?q=',
+      google: 'https://www.google.com/search?q=',
+      startpage: 'https://www.startpage.com/sp/search?query=',
+      yandex: 'https://ya.ru/search/?text='
+    };
+
+    const searchForm = document.getElementById('search-form');
+    const searchInput = document.getElementById('search-input');
+    const enginePills = document.querySelectorAll('.engine-pill');
+
+    enginePills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        enginePills.forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        selectedEngine = pill.dataset.engine || 'duckduckgo';
+        searchInput.focus();
+      });
+    });
+
+    searchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const query = (searchInput.value || '').trim();
+      if (!query) return;
+
+      const isUrl = /^(https?:\/\/|file:\/\/|about:|eclipse:|chrome:)/i.test(query) ||
+                    (/^([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(\/.*)?$/i.test(query) && !query.includes(' '));
+
+      if (isUrl) {
+        let finalUrl = query;
+        if (!/^[a-zA-Z]+:\/\//i.test(finalUrl)) {
+          finalUrl = 'https://' + finalUrl;
+        }
+        window.location.href = finalUrl;
+      } else {
+        const base = searchUrls[selectedEngine] || searchUrls.duckduckgo;
+        window.location.href = base + encodeURIComponent(query);
+      }
+    });
+
+    // Handle Quick Links
+    document.querySelectorAll('.quick-link-chip').forEach(a => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        window.location.href = a.href;
+      });
+    });
+  </script>
+</body>
+</html>

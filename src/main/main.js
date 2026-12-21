@@ -38,7 +38,7 @@ function applyThemeSource(theme) {
     const f6Flag = effectiveWebDark ? '400' : '0';
     const prefValue = theaterEnabled ? `f6=${f6Flag}&wide=1` : `f6=${f6Flag}&wide=0`;
 
-    if (session.defaultSession && session.defaultSession.cookies) {
+    if (app.isReady() && session.defaultSession && session.defaultSession.cookies) {
       session.defaultSession.cookies.set({
         url: 'https://www.youtube.com',
         name: 'PREF',
@@ -147,7 +147,7 @@ if (initialBootSettings && initialBootSettings.hardwareAcceleration === false) {
   app.commandLine.appendSwitch('enable-accelerated-video-decode');
   app.commandLine.appendSwitch('enable-accelerated-2d-canvas');
 }
-app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar,ParallelDownloading');
+app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar,ParallelDownloading,BackForwardCache');
 // CRITICAL: Disable QUIC (HTTP/3 UDP) and Post-Quantum Kyber (ML-KEM) key exchange.
 // In Russia, TSPU heavily throttles UDP port 443 on GoogleVideo IPs, and oversized Kyber ClientHello (3.5KB)
 // breaks TLS desynchronization and gets blocked by TSPU. Disabling forces clean standard TLS 1.3 over TCP.
@@ -159,7 +159,7 @@ app.commandLine.appendSwitch('enable-background-thread-pool');
 app.commandLine.appendSwitch('allow-insecure-localhost', 'true');
 app.commandLine.appendSwitch('js-flags', '--expose-gc');
 
-// Intelligent Process Priority & Gaming CPU Scheduler
+// Intelligent Per-Tab Process Priority & Gaming CPU Scheduler
 const os = require('os');
 
 function applyProcessPriority(isForeground) {
@@ -170,34 +170,38 @@ function applyProcessPriority(isForeground) {
 
     // CRITICAL: NEVER deprioritize process.pid (Main process) or GPU/Audio/Utility child processes!
     // Lowering the Main process or GPU process to BELOW_NORMAL causes the GPU watchdog to time out
-    // and causes IPC heartbeat starvation, which results in the browser crashing when in Alt-Tab!
-
-    // Instead, only optionally lower background non-audible tab renderers
+    // and causes IPC heartbeat starvation.
+    // Instead, keep active/audible tab renderers at PRIORITY_NORMAL so video/audio never stutters,
+    // while lowering idle/non-audible tab renderers to PRIORITY_BELOW_NORMAL during Alt-Tab/gaming.
     if (typeof app.getAppMetrics === 'function') {
-      let isAnyMediaPlaying = false;
+      const protectedTabPids = new Set();
       const windows = BrowserWindow.getAllWindows();
       for (const win of windows) {
         if (!win.isDestroyed() && win._viewManager && win._viewManager.tabs) {
-          for (const tab of win._viewManager.tabs.values()) {
+          const activeId = win._viewManager.activeTabId;
+          for (const [tabId, tab] of win._viewManager.tabs.entries()) {
             if (tab.view && tab.view.webContents && !tab.view.webContents.isDestroyed()) {
-              if (tab.view.webContents.isCurrentlyAudible() || tab.isPlayingAudio) {
-                isAnyMediaPlaying = true;
-                break;
+              const wc = tab.view.webContents;
+              const isAudible = (typeof wc.isCurrentlyAudible === 'function' && wc.isCurrentlyAudible()) || Boolean(tab.isPlayingAudio);
+              const isForegroundActiveTab = isForeground && (tabId === activeId);
+              if (isAudible || isForegroundActiveTab) {
+                try {
+                  const osPid = typeof wc.getOSProcessId === 'function' ? wc.getOSProcessId() : 0;
+                  if (osPid) protectedTabPids.add(osPid);
+                } catch (_) {}
               }
             }
           }
         }
-        if (isAnyMediaPlaying) break;
       }
-
-      const targetPriority = (isForeground || isAnyMediaPlaying)
-        ? os.constants.priority.PRIORITY_NORMAL 
-        : os.constants.priority.PRIORITY_BELOW_NORMAL;
 
       const metrics = app.getAppMetrics();
       for (const m of metrics) {
         // ONLY adjust Renderer/Tab processes, NEVER Main, GPU, Audio, or Utility!
         if (m && m.pid && m.pid !== process.pid && (m.type === 'Renderer' || m.type === 'Tab')) {
+          const targetPriority = protectedTabPids.has(m.pid)
+            ? os.constants.priority.PRIORITY_NORMAL
+            : (isForeground ? os.constants.priority.PRIORITY_NORMAL : os.constants.priority.PRIORITY_BELOW_NORMAL);
           try {
             os.setPriority(m.pid, targetPriority);
           } catch (e) {}
@@ -211,6 +215,14 @@ global.applyProcessPriority = applyProcessPriority;
 
 let mainWindow = null;
 let isAppFirstLaunch = true;
+let cachedAppIcon = null;
+
+function getAppIcon() {
+  if (!cachedAppIcon) {
+    cachedAppIcon = nativeImage.createFromPath(path.join(__dirname, '../../icon.png'));
+  }
+  return cachedAppIcon;
+}
 
 async function createWindow(options = {}) {
   const isIncognito = Boolean(options.isIncognito);
@@ -220,8 +232,7 @@ async function createWindow(options = {}) {
   const isFirstLaunch = isAppFirstLaunch && !isIncognito;
   isAppFirstLaunch = false;
 
-  const iconPath = path.join(__dirname, '../../icon.png');
-  const appIcon = nativeImage.createFromPath(iconPath);
+  const appIcon = getAppIcon();
 
   const windowOptions = {
     width: options.width || 1280,
@@ -254,6 +265,8 @@ async function createWindow(options = {}) {
   const vm = new viewManager.ViewManager(win, { isIncognito });
   win._viewManager = vm;
 
+  let shouldStartDpiImmediately = false;
+
   if (!mainWindow && !isIncognito) {
     mainWindow = win;
     viewManager.setMainWindow(mainWindow);
@@ -261,174 +274,207 @@ async function createWindow(options = {}) {
     popupManager.setMainWindow(mainWindow);
     adBlocker.init(mainWindow);
     updateManager.init(mainWindow);
-    dpiBypass.init();
   }
 
-  // Load the top browser UI shell
-  await win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  // Create initial startup tab(s) immediately so WebContentsView loads in parallel with index.html
+  if (isIncognito) {
+    vm.createTab({
+      url: initialUrl || 'eclipse://incognito',
+      title: initialTitle || '',
+      active: true
+    });
+  } else if (isSecondary || initialUrl) {
+    if (initialUrl && /^https?:\/\//i.test(initialUrl)) {
+      shouldStartDpiImmediately = true;
+    }
+    vm.createTab({
+      url: initialUrl || 'eclipse://newtab',
+      title: initialTitle || '',
+      active: true
+    });
+  } else {
+    const settings = storage.getSettings();
+    const savedTabs = storage.getLastOpenTabs();
+    const savedGroups = storage.getTabGroups();
 
-  win.once('ready-to-show', async () => {
-    win.show();
-    
-    if (isIncognito) {
-      // Create initial incognito start tab
+    if (savedGroups && Array.isArray(savedGroups)) {
+      for (const g of savedGroups) {
+        vm.tabGroups.set(g.id, g);
+      }
+    }
+
+    const launchUrl = initialUrl || defaultBrowser.getUrlFromArgs(process.argv);
+
+    if (launchUrl) {
+      shouldStartDpiImmediately = /^https?:\/\//i.test(launchUrl);
       vm.createTab({
-        url: initialUrl || 'eclipse://incognito',
-        title: initialTitle || '',
+        url: launchUrl,
         active: true
       });
-    } else {
-      // Ensure extensions engine is initialized
-      await extensionManager.init();
 
-      if (isSecondary || initialUrl) {
-        // Subsequent window or detached tab window
-        vm.createTab({
-          url: initialUrl || 'eclipse://newtab',
-          title: initialTitle || '',
-          active: true
-        });
-      } else {
-        // First window on app startup
-        const settings = storage.getSettings();
-        const savedTabs = storage.getLastOpenTabs();
-        const savedGroups = storage.getTabGroups();
-
-        if (savedGroups && Array.isArray(savedGroups)) {
-          for (const g of savedGroups) {
-            vm.tabGroups.set(g.id, g);
-          }
-        }
-
-        const launchUrl = initialUrl || defaultBrowser.getUrlFromArgs(process.argv);
-
-        if (launchUrl) {
-          // If opened with an external link, load that link directly
+      if (settings.restoreSessionOnStartup && savedTabs && savedTabs.length > 0) {
+        for (const t of savedTabs) {
           vm.createTab({
-            url: launchUrl,
-            active: true
-          });
-
-          // Restore remaining session tabs in background sleep mode if enabled
-          if (settings.restoreSessionOnStartup && savedTabs && savedTabs.length > 0) {
-            for (const t of savedTabs) {
-              vm.createTab({
-                url: t.url,
-                title: t.title,
-                favicon: t.favicon,
-                isPinned: t.isPinned,
-                groupId: t.groupId,
-                active: false,
-                isSleeping: true
-              });
-            }
-          }
-        } else if (settings.restoreSessionOnStartup && savedTabs && savedTabs.length > 0) {
-          const isNewTabUrl = (url) => {
-            if (!url) return true;
-            const u = url.toLowerCase();
-            return u.startsWith('eclipse://newtab') ||
-                   u.startsWith('blackhole://newtab') ||
-                   u === 'about:blank' ||
-                   u.endsWith('newtab.html');
-          };
-
-          const openNewTab = settings.openNewTabOnStartup !== false;
-          let targetActiveIndex = -1;
-
-          if (openNewTab) {
-            // Check if a new tab is already present in the saved session
-            for (let i = savedTabs.length - 1; i >= 0; i--) {
-              if (isNewTabUrl(savedTabs[i].url)) {
-                targetActiveIndex = i;
-                break;
-              }
-            }
-          }
-
-          if (openNewTab && targetActiveIndex !== -1) {
-            // A new tab already exists: open directly focused on it, keep others sleeping
-            for (let i = 0; i < savedTabs.length; i++) {
-              const t = savedTabs[i];
-              const isActive = (i === targetActiveIndex);
-              vm.createTab({
-                url: t.url,
-                title: t.title,
-                favicon: t.favicon,
-                isPinned: t.isPinned,
-                groupId: t.groupId,
-                active: isActive,
-                isSleeping: !isActive
-              });
-            }
-          } else if (openNewTab && targetActiveIndex === -1) {
-            // No new tab exists: restore saved tabs in sleep mode, then open and focus a fresh new tab!
-            for (const t of savedTabs) {
-              vm.createTab({
-                url: t.url,
-                title: t.title,
-                favicon: t.favicon,
-                isPinned: t.isPinned,
-                groupId: t.groupId,
-                active: false,
-                isSleeping: true
-              });
-            }
-            vm.createTab({
-              url: 'eclipse://newtab',
-              active: true,
-              isSleeping: false
-            });
-          } else {
-            // Standard restore: activate first tab, keep others sleeping
-            let isFirst = true;
-            for (const t of savedTabs) {
-              vm.createTab({
-                url: t.url,
-                title: t.title,
-                favicon: t.favicon,
-                isPinned: t.isPinned,
-                groupId: t.groupId,
-                active: isFirst,
-                isSleeping: !isFirst
-              });
-              isFirst = false;
-            }
-          }
-        } else {
-          vm.createTab({
-            url: 'eclipse://newtab',
-            active: true
+            url: t.url,
+            title: t.title,
+            favicon: t.favicon,
+            isPinned: t.isPinned,
+            groupId: t.groupId,
+            active: false,
+            isSleeping: true
           });
         }
       }
+    } else if (settings.restoreSessionOnStartup && savedTabs && savedTabs.length > 0) {
+      const isNewTabUrl = (url) => {
+        if (!url) return true;
+        const u = url.toLowerCase();
+        return u.startsWith('eclipse://newtab') ||
+               u.startsWith('blackhole://newtab') ||
+               u === 'about:blank' ||
+               u.endsWith('newtab.html');
+      };
+
+      const openNewTab = settings.openNewTabOnStartup !== false;
+      let targetActiveIndex = -1;
+
+      if (openNewTab) {
+        for (let i = savedTabs.length - 1; i >= 0; i--) {
+          if (isNewTabUrl(savedTabs[i].url)) {
+            targetActiveIndex = i;
+            break;
+          }
+        }
+      }
+
+      if (openNewTab && targetActiveIndex !== -1) {
+        for (let i = 0; i < savedTabs.length; i++) {
+          const t = savedTabs[i];
+          const isActive = (i === targetActiveIndex);
+          vm.createTab({
+            url: t.url,
+            title: t.title,
+            favicon: t.favicon,
+            isPinned: t.isPinned,
+            groupId: t.groupId,
+            active: isActive,
+            isSleeping: !isActive
+          });
+        }
+      } else if (openNewTab && targetActiveIndex === -1) {
+        for (const t of savedTabs) {
+          vm.createTab({
+            url: t.url,
+            title: t.title,
+            favicon: t.favicon,
+            isPinned: t.isPinned,
+            groupId: t.groupId,
+            active: false,
+            isSleeping: true
+          });
+        }
+        vm.createTab({
+          url: 'eclipse://newtab',
+          active: true,
+          isSleeping: false
+        });
+      } else {
+        let isFirst = true;
+        for (const t of savedTabs) {
+          if (isFirst && t.url && /^https?:\/\//i.test(t.url)) {
+            shouldStartDpiImmediately = true;
+          }
+          vm.createTab({
+            url: t.url,
+            title: t.title,
+            favicon: t.favicon,
+            isPinned: t.isPinned,
+            groupId: t.groupId,
+            active: isFirst,
+            isSleeping: !isFirst
+          });
+          isFirst = false;
+        }
+      }
+    } else {
+      vm.createTab({
+        url: 'eclipse://newtab',
+        active: true
+      });
+    }
+  }
+
+  if (isFirstLaunch && shouldStartDpiImmediately) {
+    dpiBypass.init().catch(() => {});
+  }
+
+  win.once('ready-to-show', () => {
+    win.show();
+
+    if (vm && typeof vm.scheduleSpareNewTabWarmup === 'function') {
+      vm.scheduleSpareNewTabWarmup(450);
+    }
+
+    if (!isIncognito) {
+      // Load extensions and background services asynchronously without blocking initial paint
+      extensionManager.init().catch((err) => {
+        console.warn('ExtensionManager background init error:', err && err.message);
+      });
+      if (isFirstLaunch && !shouldStartDpiImmediately) {
+        setTimeout(() => {
+          dpiBypass.init().catch(() => {});
+        }, 200);
+      }
     }
   });
+
+  // Load the top browser UI shell
+  await win.loadFile(path.join(__dirname, '../renderer/index.html'));
 
   win.on('blur', () => {
     setTimeout(() => {
       const anyFocused = BrowserWindow.getAllWindows().some(w => !w.isDestroyed() && w.isFocused());
       if (!anyFocused) {
         applyProcessPriority(false);
+        BrowserWindow.getAllWindows().forEach(w => {
+          if (!w.isDestroyed()) {
+            try { w.webContents.send('window-focus-changed', false); } catch (_) {}
+            if (w._viewManager && typeof w._viewManager.onWindowBackgroundState === 'function') {
+              w._viewManager.onWindowBackgroundState(true);
+            }
+          }
+        });
       }
-    }, 250);
+    }, 350);
   });
 
   win.on('focus', () => {
     applyProcessPriority(true);
+    try { win.webContents.send('window-focus-changed', true); } catch (_) {}
+    if (win._viewManager && typeof win._viewManager.onWindowBackgroundState === 'function') {
+      win._viewManager.onWindowBackgroundState(false);
+    }
   });
 
   win.on('minimize', () => {
     applyProcessPriority(false);
+    try { win.webContents.send('window-focus-changed', false); } catch (_) {}
     if (win._viewManager && typeof win._viewManager.setAllViewsMinimized === 'function') {
       win._viewManager.setAllViewsMinimized(true);
+    }
+    if (win._viewManager && typeof win._viewManager.onWindowBackgroundState === 'function') {
+      win._viewManager.onWindowBackgroundState(true);
     }
   });
 
   win.on('restore', () => {
     applyProcessPriority(true);
+    try { win.webContents.send('window-focus-changed', true); } catch (_) {}
     if (win._viewManager && typeof win._viewManager.setAllViewsMinimized === 'function') {
       win._viewManager.setAllViewsMinimized(false);
+    }
+    if (win._viewManager && typeof win._viewManager.onWindowBackgroundState === 'function') {
+      win._viewManager.onWindowBackgroundState(false);
     }
   });
 
@@ -485,10 +531,12 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(async () => {
-    // Ensure Windows knows about Eclipse capabilities for Default Browser support
-    try {
-      defaultBrowser.registerWindowsCapabilities();
-    } catch (e) {}
+    // Register Windows browser capabilities lazily in background after startup (never block cold start)
+    setTimeout(() => {
+      try {
+        Promise.resolve(defaultBrowser.registerWindowsCapabilities()).catch(() => {});
+      } catch (e) {}
+    }, 3000);
 
     // Register custom protocol for internal browser pages (eclipse:// and blackhole://)
     const handleInternalProtocol = (request, callback) => {
