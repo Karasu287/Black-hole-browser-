@@ -8,12 +8,137 @@ class PopupManager {
     this.activePopupWindow = null;
     this.activePopupType = null; // 'downloads' | 'history'
     this.activeToastWindow = null;
+    this.updateMiniWindow = null;
+    this.updateMiniState = { version: '', percent: 0, mode: 'downloading', statusText: '' };
+    this._boundMiniParent = null;
     this.mainWindow = null;
     this.isDragging = false;
   }
 
   setMainWindow(win) {
     this.mainWindow = win;
+    if (win && !win.isDestroyed() && this._boundMiniParent !== win) {
+      this._boundMiniParent = win;
+      win.on('move', () => this.positionUpdateMiniPanel());
+      win.on('resize', () => this.positionUpdateMiniPanel());
+      win.on('restore', () => this.positionUpdateMiniPanel());
+      win.on('closed', () => this.closeUpdateMiniPanel());
+    }
+  }
+
+  getUpdateMiniPanelBounds() {
+    const panelWidth = 248;
+    const panelHeight = 54;
+    if (!this.mainWindow || this.mainWindow.isDestroyed()) {
+      return { x: 20, y: 20, width: panelWidth, height: panelHeight };
+    }
+    const bounds = typeof this.mainWindow.getContentBounds === 'function'
+      ? this.mainWindow.getContentBounds()
+      : this.mainWindow.getBounds();
+    const x = Math.round(bounds.x + 14);
+    const y = Math.round(Math.max(bounds.y + 14, bounds.y + bounds.height - panelHeight - 14));
+    return { x, y, width: panelWidth, height: panelHeight };
+  }
+
+  positionUpdateMiniPanel() {
+    if (!this.updateMiniWindow || this.updateMiniWindow.isDestroyed()) return;
+    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
+    try {
+      const target = this.getUpdateMiniPanelBounds();
+      this.updateMiniWindow.setBounds(target);
+    } catch (e) {}
+  }
+
+  updateMiniPanelState(patch = {}) {
+    this.updateMiniState = { ...this.updateMiniState, ...patch };
+    if (this.updateMiniWindow && !this.updateMiniWindow.isDestroyed() && this.updateMiniWindow.webContents) {
+      try {
+        this.updateMiniWindow.webContents.send('update-mini-state', this.updateMiniState);
+      } catch (e) {}
+    }
+  }
+
+  closeUpdateMiniPanel() {
+    if (this.updateMiniWindow && !this.updateMiniWindow.isDestroyed()) {
+      try {
+        this.updateMiniWindow.close();
+      } catch (e) {}
+    }
+    this.updateMiniWindow = null;
+  }
+
+  restoreFromUpdateMiniPanel() {
+    this.closeUpdateMiniPanel();
+    if (this.mainWindow && !this.mainWindow.isDestroyed() && this.mainWindow.webContents) {
+      try {
+        this.mainWindow.webContents.send('update-mini-restored');
+      } catch (e) {}
+    }
+  }
+
+  showUpdateMiniPanel(state = {}) {
+    this.updateMiniState = { ...this.updateMiniState, ...state };
+    if (!this.mainWindow || this.mainWindow.isDestroyed()) return;
+
+    if (this.updateMiniWindow && !this.updateMiniWindow.isDestroyed()) {
+      this.positionUpdateMiniPanel();
+      try {
+        this.updateMiniWindow.webContents.send('update-mini-state', this.updateMiniState);
+        this.updateMiniWindow.showInactive();
+      } catch (e) {}
+      return;
+    }
+
+    const { x, y, width, height } = this.getUpdateMiniPanelBounds();
+
+    this.updateMiniWindow = new BrowserWindow({
+      width,
+      height,
+      x,
+      y,
+      frame: false,
+      resizable: false,
+      skipTaskbar: true,
+      transparent: true,
+      backgroundColor: '#00000000',
+      hasShadow: false,
+      parent: this.mainWindow,
+      show: false,
+      webPreferences: {
+        preload: path.join(__dirname, '../preload/preload.js'),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: false
+      }
+    });
+
+    this.updateMiniWindow._isToast = true;
+
+    const filePath = path.join(__dirname, '../renderer/update_mini_panel.html');
+    this.updateMiniWindow.loadFile(filePath, {
+      query: {
+        version: String(this.updateMiniState.version || ''),
+        percent: String(this.updateMiniState.percent || 0),
+        mode: String(this.updateMiniState.mode || 'downloading'),
+        statusText: String(this.updateMiniState.statusText || '')
+      }
+    }).catch((err) => {
+      console.warn('[PopupManager] Failed to load update_mini_panel.html:', err);
+    });
+
+    this.updateMiniWindow.once('ready-to-show', () => {
+      if (this.updateMiniWindow && !this.updateMiniWindow.isDestroyed()) {
+        this.positionUpdateMiniPanel();
+        try {
+          this.updateMiniWindow.webContents.send('update-mini-state', this.updateMiniState);
+        } catch (e) {}
+        this.updateMiniWindow.showInactive();
+      }
+    });
+
+    this.updateMiniWindow.on('closed', () => {
+      this.updateMiniWindow = null;
+    });
   }
 
   closeVirusTotalToast() {

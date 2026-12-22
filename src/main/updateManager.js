@@ -220,6 +220,33 @@ class UpdateManager {
         win.webContents.send(channel, data);
       }
     }
+
+    try {
+      const popupManager = require('./popupManager');
+      const ver = this.latestUpdateInfo?.newVersion || '';
+      if (channel === 'update-download-progress' && data) {
+        popupManager.updateMiniPanelState({
+          version: ver,
+          percent: data.percent || 0,
+          mode: 'downloading',
+          statusText: ver ? `Обновление v${ver}...` : 'Загрузка обновления...'
+        });
+      } else if (channel === 'update-download-complete') {
+        popupManager.updateMiniPanelState({
+          version: ver,
+          percent: 100,
+          mode: 'ready',
+          statusText: 'Готово к установке'
+        });
+      } else if (channel === 'update-error') {
+        popupManager.updateMiniPanelState({
+          version: ver,
+          percent: 0,
+          mode: 'error',
+          statusText: 'Ошибка загрузки'
+        });
+      }
+    } catch (e) {}
   }
 
   async checkForUpdates(options = {}) {

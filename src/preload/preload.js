@@ -295,6 +295,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onUpdateError: (callback) => {
     ipcRenderer.on('update-error', (event, data) => callback(data));
   },
+  showUpdateMiniPanel: (state) => ipcRenderer.invoke('update-mini-show', state),
+  hideUpdateMiniPanel: () => ipcRenderer.invoke('update-mini-hide'),
+  restoreFromUpdateMiniPanel: () => ipcRenderer.send('update-mini-restore'),
+  onUpdateMiniRestored: (callback) => {
+    ipcRenderer.on('update-mini-restored', () => callback());
+  },
+  onUpdateMiniState: (callback) => {
+    ipcRenderer.on('update-mini-state', (event, data) => callback(data));
+  },
 
   // Flowseal Zapret Updates
   getZapretUpdateInfo: () => ipcRenderer.invoke('zapret-get-info'),

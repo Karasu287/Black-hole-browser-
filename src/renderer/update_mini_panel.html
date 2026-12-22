@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Обновление</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    :root {
+      --bg: rgba(11, 13, 20, 0.96);
+      --border: rgba(168, 85, 247, 0.45);
+      --border-hover: rgba(168, 85, 247, 0.85);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #a855f7;
+      --accent-2: #06b6d4;
+      --accent-glow: rgba(168, 85, 247, 0.35);
+      --track-bg: rgba(255, 255, 255, 0.1);
+    }
+    body.theme-light {
+      --bg: rgba(255, 255, 255, 0.97);
+      --border: rgba(147, 51, 234, 0.35);
+      --border-hover: rgba(147, 51, 234, 0.75);
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #9333ea;
+      --accent-2: #0284c7;
+      --accent-glow: rgba(147, 51, 234, 0.22);
+      --track-bg: rgba(15, 23, 42, 0.1);
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      padding: 4px;
+    }
+    .mini-panel {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      backdrop-filter: blur(18px) saturate(170%);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 14px var(--accent-glow);
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    .mini-panel:hover {
+      border-color: var(--border-hover);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), 0 0 18px var(--accent-glow);
+    }
+    .mini-panel:active {
+      transform: scale(0.99);
+    }
+    .mini-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      line-height: 1.2;
+    }
+    .mini-status-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .mini-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+      animation: pulseDot 1.6s ease-in-out infinite;
+    }
+    .mini-panel.is-ready .mini-dot {
+      background: #10b981;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.85);
+      animation: none;
+    }
+    .mini-panel.is-error .mini-dot {
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+      animation: none;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+    .mini-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-right {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .mini-percent {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .mini-expand-icon {
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      transition: color 0.15s ease;
+    }
+    .mini-panel:hover .mini-expand-icon {
+      color: var(--text);
+    }
+    .mini-progress-track {
+      width: 100%;
+      height: 6px;
+      background: var(--track-bg);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .mini-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-radius: 3px;
+      box-shadow: 0 0 10px var(--accent-glow);
+      transition: width 0.22s ease, background 0.22s ease;
+    }
+    .mini-panel.is-ready .mini-progress-fill {
+      background: #10b981;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.65);
+    }
+    .mini-panel.is-error .mini-progress-fill {
+      background: #ef4444;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.65);
+    }
+
+    /* Square corners mode support */
+    body.square-buttons .mini-panel,
+    body.square-buttons .mini-progress-track,
+    body.square-buttons .mini-progress-fill {
+      border-radius: 0 !important;
+    }
+    body.square-buttons .mini-dot {
+      border-radius: 0 !important;
+    }
+
+    /* No neon glow mode support */
+    body.no-neon .mini-panel {
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55) !important;
+    }
+    body.no-neon .mini-dot,
+    body.no-neon .mini-progress-fill {
+      box-shadow: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="mini-panel" class="mini-panel" title="Нажмите, чтобы развернуть окно обновления">
+    <div class="mini-top">
+      <div class="mini-status-wrap">
+        <span class="mini-dot"></span>
+        <span id="mini-title" class="mini-title">Обновление...</span>
+      </div>
+      <div class="mini-right">
+        <span id="mini-percent" class="mini-percent">0%</span>
+        <span class="mini-expand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </span>
+      </div>
+    </div>
+    <div class="mini-progress-track">
+      <div id="mini-progress-fill" class="mini-progress-fill"></div>
+    </div>
+  </div>
+
+  <script>
+    const panelEl = document.getElementById('mini-panel');
+    const titleEl = document.getElementById('mini-title');
+    const percentEl = document.getElementById('mini-percent');
+    const fillEl = document.getElementById('mini-progress-fill');
+
+    function applyAppearance(s) {
+      if (!s) return;
+      const isLight = s.theme === 'light' || (s.theme === 'system' && window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.body.classList.toggle('theme-light', isLight);
+      document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+      document.body.classList.toggle('no-neon', s.neonGlowEnabled === false);
+      if (s.neonThemeColor) {
+        document.documentElement.style.setProperty('--accent', s.neonThemeColor);
+        document.documentElement.style.setProperty('--border', s.neonThemeColor);
+      }
+    }
+
+    function applyState(state = {}) {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(state.percent) || 0)));
+      const mode = state.mode || 'downloading'; // 'downloading' | 'ready' | 'error'
+      const ver = state.version ? `v${String(state.version).replace(/^v/i, '')}` : '';
+
+      panelEl.classList.toggle('is-ready', mode === 'ready');
+      panelEl.classList.toggle('is-error', mode === 'error');
+
+      if (mode === 'ready') {
+        titleEl.textContent = ver ? `Готово ${ver} — установить` : 'Готово к установке';
+        percentEl.textContent = '100%';
+        fillEl.style.width = '100%';
+      } else if (mode === 'error') {
+        titleEl.textContent = state.statusText || 'Ошибка загрузки';
+        percentEl.textContent = `${pct}%`;
+        fillEl.style.width = `${pct}%`;
+      } else {
+        titleEl.textContent = state.statusText || (ver ? `Загрузка ${ver}...` : 'Загрузка обновления...');
+        percentEl.textContent = `${pct}%`;
+        fillEl.style.width = `${pct}%`;
+      }
+    }
+
+    // Initial state from query params
+    try {
+      const params = new URLSearchParams(window.location.search);
+      applyState({
+        version: params.get('version') || '',
+        percent: Number(params.get('percent') || 0),
+        mode: params.get('mode') || 'downloading',
+        statusText: params.get('statusText') || ''
+      });
+    } catch (e) {}
+
+    if (window.electronAPI) {
+      if (window.electronAPI.getSettings) {
+        window.electronAPI.getSettings().then(applyAppearance).catch(() => {});
+      }
+      if (window.electronAPI.onSettingsChanged) {
+        window.electronAPI.onSettingsChanged(applyAppearance);
+      }
+      if (window.electronAPI.onThemeChanged) {
+        window.electronAPI.onThemeChanged((data) => {
+          if (data && data.theme) applyAppearance({ theme: data.theme, buttonSquareCorners: document.body.classList.contains('square-buttons'), neonGlowEnabled: !document.body.classList.contains('no-neon') });
+        });
+      }
+      if (window.electronAPI.onNeonThemeChanged) {
+        window.electronAPI.onNeonThemeChanged((data) => {
+          if (data && data.neonThemeColor) {
+            document.documentElement.style.setProperty('--accent', data.neonThemeColor);
+            document.documentElement.style.setProperty('--border', data.neonThemeColor);
+          }
+        });
+      }
+      if (window.electronAPI.onUpdateMiniState) {
+        window.electronAPI.onUpdateMiniState(applyState);
+      }
+    }
+
+    panelEl.addEventListener('click', () => {
+      if (window.electronAPI && window.electronAPI.restoreFromUpdateMiniPanel) {
+        window.electronAPI.restoreFromUpdateMiniPanel();
+      }
+    });
+  </script>
+</body>
+</html>

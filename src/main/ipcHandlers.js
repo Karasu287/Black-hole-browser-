@@ -1,4 +1,4 @@
-const { ipcMain, dialog, shell, app, session, BrowserWindow, Menu, nativeTheme, nativeImage } = require('electron');
+const { ipcMain, dialog, shell, app, session, BrowserWindow, Menu, nativeTheme, nativeImage, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -761,6 +761,18 @@ function setupIpcHandlers(mainWindow) {
     }
   });
 
+  ipcMain.on('get-adblock-page-config-sync', (event, hostname) => {
+    try {
+      if (adBlocker && typeof adBlocker.getPageCosmeticConfig === 'function') {
+        event.returnValue = adBlocker.getPageCosmeticConfig(hostname);
+      } else {
+        event.returnValue = { enabled: Boolean(adBlocker && adBlocker.enabled), cosmeticCss: '' };
+      }
+    } catch (e) {
+      event.returnValue = { enabled: true, cosmeticCss: '' };
+    }
+  });
+
   ipcMain.handle('get-yt-theater-mode', () => {
     return storage.getYoutubeTheaterMode();
   });
@@ -812,6 +824,194 @@ function setupIpcHandlers(mainWindow) {
 
   ipcMain.handle('adblock-get-stats', () => {
     return storage.getAdBlockStats();
+  });
+
+  // --- Shortcut Favicon Persistent Cache & Multi-Source Resolver ---
+  const FAVICON_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+  let faviconDiskCache = null;
+  let faviconSaveTimer = null;
+  const inFlightFavicons = new Map();
+
+  function getFaviconCacheFile() {
+    try {
+      return path.join(app.getPath('userData'), 'favicon_cache.json');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function loadFaviconDiskCache() {
+    if (faviconDiskCache) return faviconDiskCache;
+    faviconDiskCache = {};
+    try {
+      const file = getFaviconCacheFile();
+      if (file && fs.existsSync(file)) {
+        const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (parsed && typeof parsed === 'object') {
+          faviconDiskCache = parsed;
+        }
+      }
+    } catch (e) {
+      faviconDiskCache = {};
+    }
+    return faviconDiskCache;
+  }
+
+  function scheduleFaviconCacheSave() {
+    if (faviconSaveTimer) return;
+    faviconSaveTimer = setTimeout(() => {
+      faviconSaveTimer = null;
+      try {
+        const file = getFaviconCacheFile();
+        if (!file || !faviconDiskCache) return;
+        const entries = Object.entries(faviconDiskCache);
+        if (entries.length > 300) {
+          entries.sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0));
+          faviconDiskCache = Object.fromEntries(entries.slice(0, 300));
+        }
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFile(file, JSON.stringify(faviconDiskCache), () => {});
+      } catch (e) {}
+    }, 1000);
+    if (faviconSaveTimer.unref) faviconSaveTimer.unref();
+  }
+
+  function validateFaviconBuffer(buf, contentType = '') {
+    if (!buf || buf.length < 100 || buf.length > 512 * 1024) return null;
+    const ct = String(contentType || '').toLowerCase();
+    if (ct.includes('text/html') || ct.includes('application/json') || ct.includes('text/plain')) {
+      return null;
+    }
+
+    let mime = '';
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47 && buf.length >= 24) {
+      const w = buf.readUInt32BE(16);
+      const h = buf.readUInt32BE(20);
+      if (w < 12 || h < 12) return null;
+      mime = 'image/png';
+    } else if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38 && buf.length >= 10) {
+      const w = buf.readUInt16LE(6);
+      const h = buf.readUInt16LE(8);
+      if (w < 12 || h < 12) return null;
+      mime = 'image/gif';
+    } else if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) {
+      mime = 'image/jpeg';
+    } else if (buf.length >= 12 && buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') {
+      mime = 'image/webp';
+    } else if (buf[0] === 0x00 && buf[1] === 0x00 && buf[2] === 0x01 && buf[3] === 0x00 && buf.length >= 120) {
+      mime = 'image/x-icon';
+    } else {
+      const head = buf.slice(0, 256).toString('utf8').toLowerCase();
+      if (head.includes('<svg')) {
+        mime = 'image/svg+xml';
+      } else {
+        try {
+          const img = nativeImage.createFromBuffer(buf);
+          const sz = img.getSize();
+          if (img.isEmpty() || sz.width < 12 || sz.height < 12) return null;
+          mime = ct.split(';')[0].trim() || 'image/png';
+        } catch (e) {
+          return null;
+        }
+      }
+    }
+
+    return `data:${mime};base64,${buf.toString('base64')}`;
+  }
+
+  async function fetchFaviconDataUrl(candidateUrl, timeoutMs = 4500) {
+    if (!candidateUrl || typeof candidateUrl !== 'string') return null;
+    if (candidateUrl.startsWith('data:image/')) return candidateUrl;
+    if (!candidateUrl.startsWith('http://') && !candidateUrl.startsWith('https://')) return null;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await net.fetch(candidateUrl, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0 Safari/537.36' }
+      });
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const buf = Buffer.from(arr);
+      return validateFaviconBuffer(buf, res.headers.get('content-type') || '');
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function findKnownFaviconForHost(hostname) {
+    try {
+      const norm = hostname.replace(/^www\./, '');
+      const checkList = (items) => {
+        if (!Array.isArray(items)) return '';
+        for (const item of items) {
+          if (!item || !item.favicon || !item.url) continue;
+          try {
+            const h = new URL(item.url).hostname.toLowerCase().replace(/^www\./, '');
+            if (h === norm) return item.favicon;
+          } catch (e) {}
+        }
+        return '';
+      };
+      return checkList(storage.getBookmarks ? storage.getBookmarks() : []) ||
+             checkList(storage.getHistory ? storage.getHistory(300) : []);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  ipcMain.handle('resolve-shortcut-favicon', async (event, targetUrl, forceRefresh = false) => {
+    try {
+      const normalized = String(targetUrl || '').trim();
+      if (!normalized) return null;
+      const parsed = new URL(normalized.startsWith('http') ? normalized : 'https://' + normalized);
+      const hostname = parsed.hostname.toLowerCase();
+      if (!hostname) return null;
+
+      const cache = loadFaviconDiskCache();
+      const cached = cache[hostname];
+      if (cached && cached.dataUrl && !forceRefresh && (Date.now() - (cached.ts || 0)) < FAVICON_CACHE_TTL_MS) {
+        return cached.dataUrl;
+      }
+
+      if (inFlightFavicons.has(hostname)) {
+        return await inFlightFavicons.get(hostname);
+      }
+
+      const promise = (async () => {
+        const candidates = [];
+        const knownFav = findKnownFaviconForHost(hostname);
+        if (knownFav) candidates.push(knownFav);
+        candidates.push(
+          `https://favicon.yandex.net/favicon/${encodeURIComponent(hostname)}?size=32`,
+          `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`,
+          `${parsed.origin}/favicon.ico`,
+          `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`
+        );
+
+        for (const url of candidates) {
+          const dataUrl = await fetchFaviconDataUrl(url);
+          if (dataUrl) {
+            cache[hostname] = { dataUrl, ts: Date.now() };
+            scheduleFaviconCacheSave();
+            return dataUrl;
+          }
+        }
+        return cached?.dataUrl || null;
+      })();
+
+      inFlightFavicons.set(hostname, promise);
+      try {
+        return await promise;
+      } finally {
+        inFlightFavicons.delete(hostname);
+      }
+    } catch (e) {
+      return null;
+    }
   });
 
   ipcMain.handle('settings-clear-cache', async () => {
@@ -1180,6 +1380,22 @@ function setupIpcHandlers(mainWindow) {
 
   ipcMain.handle('zapret-install-update', async (event, downloadUrl, targetVersion) => {
     return await updateManager.downloadAndInstallZapret(downloadUrl, targetVersion);
+  });
+
+  ipcMain.handle('update-mini-show', (event, state) => {
+    const win = getWindow(event, mainWindow);
+    if (win) popupManager.setMainWindow(win);
+    popupManager.showUpdateMiniPanel(state);
+    return { success: true };
+  });
+
+  ipcMain.handle('update-mini-hide', () => {
+    popupManager.closeUpdateMiniPanel();
+    return { success: true };
+  });
+
+  ipcMain.on('update-mini-restore', () => {
+    popupManager.restoreFromUpdateMiniPanel();
   });
 }
 

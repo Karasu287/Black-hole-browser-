@@ -2298,6 +2298,7 @@ function setupSettingsUI() {
 let currentUpdateInfo = null;
 let downloadedInstallerFile = null;
 let isUpdateDownloading = false;
+let lastUpdateProgress = { percent: 0, transferredBytes: 0, totalBytes: 0, speed: 0 };
 
 function escapeHtml(str) {
   if (!str) return '';
@@ -2312,6 +2313,7 @@ function escapeHtml(str) {
 function setupUpdateSystem() {
   if (!window.electronAPI) return;
 
+  const btnMinimizePrompt = document.getElementById('btn-update-prompt-minimize');
   const btnClosePrompt = document.getElementById('btn-update-prompt-close');
   const btnLater = document.getElementById('btn-update-prompt-later');
   const btnSkip = document.getElementById('btn-update-prompt-skip');
@@ -2320,16 +2322,57 @@ function setupUpdateSystem() {
   const navUpdateDot = document.getElementById('nav-update-dot');
   const tabUpdateDot = document.getElementById('tab-update-dot');
 
-  // Close / Remind Later
+  function syncUpdateMinimizeControls() {
+    const canMinimize = Boolean(isUpdateDownloading || downloadedInstallerFile);
+    if (btnMinimizePrompt) {
+      btnMinimizePrompt.classList.toggle('hidden', !canMinimize);
+    }
+    if (btnLater) {
+      btnLater.textContent = canMinimize ? 'Свернуть вниз' : 'Напомнить позже';
+      btnLater.title = canMinimize ? 'Скрыть в компактную панель снизу слева' : 'Закрыть и напомнить позже';
+    }
+  }
+
+  function minimizeUpdateModalToPanel() {
+    closeModal(modalUpdatePrompt);
+    if (window.electronAPI && window.electronAPI.showUpdateMiniPanel) {
+      const ver = (currentUpdateInfo && currentUpdateInfo.newVersion) || '';
+      const isReady = Boolean(downloadedInstallerFile);
+      window.electronAPI.showUpdateMiniPanel({
+        version: ver,
+        percent: isReady ? 100 : (lastUpdateProgress.percent || 0),
+        mode: isReady ? 'ready' : 'downloading',
+        statusText: isReady
+          ? 'Готово к установке'
+          : (ver ? `Обновление v${ver}...` : 'Загрузка обновления...')
+      }).catch(() => {});
+    }
+  }
+
+  if (btnMinimizePrompt) {
+    btnMinimizePrompt.addEventListener('click', () => {
+      minimizeUpdateModalToPanel();
+    });
+  }
+
+  // Close / Remind Later (or Minimize during download / ready state)
   if (btnClosePrompt) {
     btnClosePrompt.addEventListener('click', () => {
-      closeModal(modalUpdatePrompt);
+      if (isUpdateDownloading || downloadedInstallerFile) {
+        minimizeUpdateModalToPanel();
+      } else {
+        closeModal(modalUpdatePrompt);
+      }
     });
   }
 
   if (btnLater) {
     btnLater.addEventListener('click', () => {
-      closeModal(modalUpdatePrompt);
+      if (isUpdateDownloading || downloadedInstallerFile) {
+        minimizeUpdateModalToPanel();
+      } else {
+        closeModal(modalUpdatePrompt);
+      }
     });
   }
 
@@ -2394,6 +2437,8 @@ function setupUpdateSystem() {
 
       // Step 1: Start Download
       isUpdateDownloading = true;
+      lastUpdateProgress = { percent: 0, transferredBytes: 0, totalBytes: 0, speed: 0 };
+      syncUpdateMinimizeControls();
       btnAction.disabled = true;
       btnAction.textContent = '⏳ Загрузка...';
 
@@ -2411,6 +2456,7 @@ function setupUpdateSystem() {
         await window.electronAPI.downloadUpdate(downloadUrl);
       } catch (err) {
         isUpdateDownloading = false;
+        syncUpdateMinimizeControls();
         btnAction.disabled = false;
         btnAction.textContent = '📥 Скачать и обновить';
         if (progressStatus) progressStatus.textContent = 'Ошибка загрузки: ' + err.message;
@@ -2779,24 +2825,45 @@ function setupUpdateSystem() {
       }
     }
 
-    // Reset progress and action button
+    // Preserve or reset progress and action button depending on live download/ready state
     const progressBox = document.getElementById('update-progress-container');
-    if (progressBox) progressBox.classList.add('hidden');
-
-    if (downloadedInstallerFile) {
+    if (isUpdateDownloading) {
+      if (progressBox) progressBox.classList.remove('hidden');
+      btnAction.textContent = '⏳ Загрузка...';
+      btnAction.className = 'btn btn-primary btn-glow';
+      btnAction.disabled = true;
+    } else if (downloadedInstallerFile) {
+      if (progressBox) progressBox.classList.remove('hidden');
       btnAction.textContent = '🚀 Перезапустить и установить';
       btnAction.className = 'btn btn-primary btn-success-glow';
       btnAction.disabled = false;
     } else {
+      if (progressBox) progressBox.classList.add('hidden');
       btnAction.textContent = '📥 Скачать и обновить';
       btnAction.className = 'btn btn-primary btn-glow';
       btnAction.disabled = false;
+    }
+
+    syncUpdateMinimizeControls();
+    if (window.electronAPI && window.electronAPI.hideUpdateMiniPanel) {
+      window.electronAPI.hideUpdateMiniPanel().catch(() => {});
     }
 
     openModal(modalUpdatePrompt);
   }
 
   // --- IPC Listeners ---
+  if (window.electronAPI.onUpdateMiniRestored) {
+    window.electronAPI.onUpdateMiniRestored(() => {
+      if (currentUpdateInfo) {
+        showUpdatePromptModal(currentUpdateInfo);
+      } else {
+        syncUpdateMinimizeControls();
+        openModal(modalUpdatePrompt);
+      }
+    });
+  }
+
   window.electronAPI.onUpdateAvailable((info) => {
     showUpdatePromptModal(info);
   });
@@ -2808,6 +2875,9 @@ function setupUpdateSystem() {
   });
 
   window.electronAPI.onUpdateDownloadProgress((progress) => {
+    lastUpdateProgress = progress || lastUpdateProgress;
+    syncUpdateMinimizeControls();
+
     const progressBox = document.getElementById('update-progress-container');
     const progressBar = document.getElementById('update-progress-bar');
     const progressPercent = document.getElementById('update-progress-percent');
@@ -2826,6 +2896,8 @@ function setupUpdateSystem() {
   window.electronAPI.onUpdateDownloadComplete(({ installerPath }) => {
     downloadedInstallerFile = installerPath;
     isUpdateDownloading = false;
+    lastUpdateProgress = { ...lastUpdateProgress, percent: 100 };
+    syncUpdateMinimizeControls();
 
     const progressBar = document.getElementById('update-progress-bar');
     const progressPercent = document.getElementById('update-progress-percent');
@@ -2854,6 +2926,7 @@ function setupUpdateSystem() {
 
   window.electronAPI.onUpdateError((err) => {
     isUpdateDownloading = false;
+    syncUpdateMinimizeControls();
     if (statusIndicator) statusIndicator.className = 'status-indicator-dot status-error';
     if (statusText) statusText.textContent = 'Ошибка: ' + (err.error || err.message || err);
     if (btnAction) {

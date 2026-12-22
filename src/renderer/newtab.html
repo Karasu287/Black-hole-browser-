@@ -2061,7 +2061,7 @@
           <span>История обновлений (Changelog)</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="changelog-badge-latest">v1.16.4 • Новейшая</span>
+          <span class="changelog-badge-latest">v1.16.4.1 • Новейшая</span>
           <button type="button" class="btn-hide-changelog" id="btn-hide-changelog-header" title="Скрыть блок истории обновлений">
             <span>Скрыть</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -2070,7 +2070,48 @@
       </div>
 
       <div class="changelog-card">
-        <!-- Version 1.16.4 (Current) -->
+        <!-- Version 1.16.4.1 (Current) -->
+        <div class="version-block">
+          <div class="version-header">
+            <div class="version-title-group">
+              <span class="version-pill">v1.16.4.1</span>
+              <span class="version-name">Усиленный AdBlock, вход в Google/Gmail, кэш иконок и мини-панель обновления</span>
+            </div>
+            <span class="version-date">22 Декабря 2026</span>
+          </div>
+          <ul class="version-items-list">
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-purple">AdBlock v2</span>
+                <strong>Базы AdGuard + Peter Lowe и скриптлеты uBO:</strong> интегрированы 23 400+ доменов, правила <code>$third-party</code>, автообновление фильтров раз в 7 дней, блокировка sticky-видеорекламы (<code>vak345.com</code> / <code>#movie_video</code>) и заглушки трекеров с сохранением субтитров YouTube.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-cyan">Вход в Google</span>
+                <strong>Исправлена авторизация в Gmail и Google-аккаунте:</strong> убрана ошибка «Этот браузер или приложение небезопасны» на <code>accounts.google.com</code> с автоматическим возвратом десктопного профиля после входа.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-blue">Иконки</span>
+                <strong>Стабильные иконки быстрых ссылок:</strong> добавлены локальный и дисковый кэш фавиконок, резервные источники без зависимости от одного Google и мгновенный буквенный фолбэк вместо пустых кружков.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-purple">Обновления</span>
+                <strong>Мини-панель обновления снизу слева:</strong> окно установки теперь можно свернуть в компактный прямоугольник с полосой прогресса и процентами (с поддержкой квадратных углов).
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Version 1.16.4 -->
         <div class="version-block">
           <div class="version-header">
             <div class="version-title-group">
@@ -3584,12 +3625,130 @@
       } catch (e) {}
     }
 
-    function getFaviconUrl(url) {
+    const FAVICON_CACHE_STORAGE_KEY = 'bh_favicon_cache_v1';
+    const FAVICON_LOCAL_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+    let memoryFaviconCache = null;
+
+    function getShortcutHostname(url) {
       try {
         const u = new URL(url.startsWith('http') ? url : 'https://' + url);
-        return `https://www.google.com/s2/favicons?domain=${u.hostname}&sz=64`;
+        return u.hostname.toLowerCase();
       } catch (e) {
         return '';
+      }
+    }
+
+    function loadFaviconCacheMap() {
+      if (memoryFaviconCache) return memoryFaviconCache;
+      try {
+        const raw = localStorage.getItem(FAVICON_CACHE_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            memoryFaviconCache = parsed;
+            return memoryFaviconCache;
+          }
+        }
+      } catch (e) {}
+      memoryFaviconCache = {};
+      return memoryFaviconCache;
+    }
+
+    function getCachedFaviconEntry(hostname) {
+      if (!hostname) return null;
+      const map = loadFaviconCacheMap();
+      const entry = map[hostname];
+      return (entry && typeof entry.dataUrl === 'string' && entry.dataUrl) ? entry : null;
+    }
+
+    function saveCachedFavicon(hostname, dataUrl) {
+      if (!hostname || !dataUrl) return;
+      try {
+        const map = loadFaviconCacheMap();
+        map[hostname] = { dataUrl, ts: Date.now() };
+        const entries = Object.entries(map);
+        if (entries.length > 200) {
+          entries.sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0));
+          memoryFaviconCache = Object.fromEntries(entries.slice(0, 200));
+        }
+        localStorage.setItem(FAVICON_CACHE_STORAGE_KEY, JSON.stringify(memoryFaviconCache));
+      } catch (e) {}
+    }
+
+    function bindShortcutFavicon(item, imgEl, fallbackEl) {
+      if (!imgEl || !fallbackEl) return;
+      // Keep fallback visible by default so a dark empty circle NEVER appears while loading/stalling
+      imgEl.style.display = 'none';
+      fallbackEl.style.display = 'flex';
+
+      const hostname = getShortcutHostname(item.url);
+      if (!hostname) return;
+
+      const showImageIfValid = (src, onInvalid) => {
+        if (!src || !imgEl.isConnected) {
+          if (onInvalid) onInvalid();
+          return;
+        }
+        imgEl.onload = () => {
+          if (!imgEl.isConnected) return;
+          if (imgEl.naturalWidth > 1 && imgEl.naturalHeight > 1) {
+            imgEl.style.display = 'block';
+            fallbackEl.style.display = 'none';
+          } else if (onInvalid) {
+            imgEl.style.display = 'none';
+            fallbackEl.style.display = 'flex';
+            onInvalid();
+          }
+        };
+        imgEl.onerror = () => {
+          if (!imgEl.isConnected) return;
+          imgEl.style.display = 'none';
+          fallbackEl.style.display = 'flex';
+          if (onInvalid) onInvalid();
+        };
+        imgEl.src = src;
+      };
+
+      const cached = getCachedFaviconEntry(hostname);
+      if (cached) {
+        showImageIfValid(cached.dataUrl);
+        if ((Date.now() - (cached.ts || 0)) < FAVICON_LOCAL_TTL_MS) {
+          return;
+        }
+      }
+
+      const tryDirectBrowserFallbacks = () => {
+        if (cached && cached.dataUrl) return;
+        const mirrorUrls = [
+          `https://favicon.yandex.net/favicon/${encodeURIComponent(hostname)}?size=32`,
+          `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`,
+          `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`
+        ];
+        let idx = 0;
+        const nextMirror = () => {
+          if (idx >= mirrorUrls.length || !imgEl.isConnected) return;
+          const nextUrl = mirrorUrls[idx++];
+          showImageIfValid(nextUrl, nextMirror);
+        };
+        nextMirror();
+      };
+
+      if (window.electronAPI && typeof window.electronAPI.resolveFavicon === 'function') {
+        window.electronAPI.resolveFavicon(item.url, Boolean(cached))
+          .then((dataUrl) => {
+            if (!imgEl.isConnected) return;
+            if (dataUrl && typeof dataUrl === 'string') {
+              saveCachedFavicon(hostname, dataUrl);
+              showImageIfValid(dataUrl);
+            } else {
+              tryDirectBrowserFallbacks();
+            }
+          })
+          .catch(() => {
+            tryDirectBrowserFallbacks();
+          });
+      } else {
+        tryDirectBrowserFallbacks();
       }
     }
 
@@ -3604,9 +3763,27 @@
     let currentEditingId = null;
     let draggedIndex = null;
     let justDragged = false;
+    let lastRenderedShortcutsKey = '';
 
-    function renderShortcuts() {
+    function renderShortcuts(forceRebuild = true) {
       const shortcuts = getSavedShortcuts();
+      const shortcutsKey = JSON.stringify(shortcuts);
+
+      // Avoid tearing down DOM icons on pre-warmed tab activation when nothing changed
+      if (!forceRebuild && shortcutsKey === lastRenderedShortcutsKey && shortcutsGrid.children.length > 0) {
+        shortcutsGrid.querySelectorAll('.shortcut-item[data-id]').forEach((el) => {
+          const id = el.dataset.id;
+          const item = shortcuts.find(s => String(s.id) === String(id));
+          const imgEl = el.querySelector('.shortcut-icon');
+          const fallbackEl = el.querySelector('.shortcut-letter-fallback');
+          if (item && imgEl && imgEl.style.display === 'none') {
+            bindShortcutFavicon(item, imgEl, fallbackEl);
+          }
+        });
+        return;
+      }
+
+      lastRenderedShortcutsKey = shortcutsKey;
       shortcutsGrid.innerHTML = '';
 
       shortcuts.forEach((item, index) => {
@@ -3617,7 +3794,6 @@
         el.dataset.index = index;
         el.dataset.id = item.id;
 
-        const faviconUrl = getFaviconUrl(item.url);
         const letter = (item.name || 'W').charAt(0).toUpperCase();
 
         el.innerHTML = `
@@ -3626,11 +3802,18 @@
             <button class="shortcut-btn-action btn-del" title="Удалить" draggable="false">✕</button>
           </div>
           <div class="shortcut-icon-wrapper" draggable="false">
-            <img class="shortcut-icon" src="${faviconUrl}" alt="${item.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" draggable="false">
-            <div class="shortcut-letter-fallback" style="display:none;" draggable="false">${letter}</div>
+            <img class="shortcut-icon" style="display:none;" draggable="false">
+            <div class="shortcut-letter-fallback" style="display:flex;" draggable="false"></div>
           </div>
-          <span class="shortcut-title" draggable="false">${item.name}</span>
+          <span class="shortcut-title" draggable="false"></span>
         `;
+
+        const imgEl = el.querySelector('.shortcut-icon');
+        const fallbackEl = el.querySelector('.shortcut-letter-fallback');
+        const titleEl = el.querySelector('.shortcut-title');
+        imgEl.alt = item.name || '';
+        fallbackEl.textContent = letter;
+        titleEl.textContent = item.name || '';
 
         // Click on item opens site (only if not dragging)
         el.addEventListener('click', (e) => {
@@ -3714,6 +3897,7 @@
         });
 
         shortcutsGrid.appendChild(el);
+        bindShortcutFavicon(item, imgEl, fallbackEl);
       });
 
       // Add Shortcut Button
@@ -3887,7 +4071,7 @@
       document.body.classList.toggle('changelog-collapsed', Boolean(hidden));
       if (hidden) {
         changelogWrapper.classList.add('changelog-hidden');
-        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.4';
+        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.4.1';
         if (btnBottomLeft) {
           btnBottomLeft.title = 'Показать историю обновлений (Changelog)';
         }
@@ -4541,7 +4725,7 @@
         lastTimeStr = '';
         lastDateStr = '';
         updateClock();
-        renderShortcuts();
+        renderShortcuts(false);
       });
     }
   </script>

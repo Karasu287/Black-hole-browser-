@@ -2,6 +2,34 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.4.1] — 2026-12-22
+
+### 🇬🇧 English: AdBlock Engine Upgrade (uBO/AdGuard), Google/Gmail Login Fix, Cached New Tab Favicons & Minimizable Update Panel
+- **AdBlocker v2 (`adBlocker.js`, `adblockParser.js`, `adblock_filters.json.gz`, `ipcHandlers.js`, `tabPreload.js`)**:
+  - Integrated compiled AdGuard (Russian, Base, Tracking) + Peter Lowe filter lists (`23,409` blocked domains, `796` `$third-party` domains, `13` allowlist exceptions, and `19,613` domain-scoped cosmetic CSS rule sets) with 7-day non-blocking background auto-updates and `userData` caching.
+  - Added uBO/AdGuard-style scriptlets: `navigator.sendBeacon` tracker suppression, safe ad-tech stubs (`window.googletag`, `window.pbjs`, `window._taboola`, `window.OBR`, `window.Criteo`, WordPress `advadsCfpQueue` / `advadsProCfp` / `advadsCfpAd`), sticky outstream video ad blocking (`vak345.com`, `#movie_video`, `.wotpa-parallax-container`, safe `:has(> ...:only-child)` wrapper collapsing), while keeping YouTube captions, Steam failover, Captchas, and `chrome.downloads` bridge protected.
+- **Google & Gmail Sign-In Fix (`main.js`, `viewManager.js`, `tabPreload.js`)**:
+  - Resolved Google's *"This browser or app may not be secure"* (`/v3/signin/rejected?rrk=46`) rejection on `accounts.google.com` / `accounts.youtube.com` by routing Google Auth requests and view navigations through an Android Chrome 130 profile without desktop `sec-ch-ua*` headers and skipping JS stealth/AdBlock hooks on sign-in pages, then automatically restoring desktop Chrome 130 on `mail.google.com`, `youtube.com`, and all other sites.
+- **New Tab Shortcut Favicons (`newtab.html`, `ipcHandlers.js`, `tabPreload.js`)**:
+  - Added persistent disk (`favicon_cache.json`) and `localStorage` (`bh_favicon_cache_v1`) icon caching, multi-source resolution (bookmarks/history, Yandex, DuckDuckGo, origin `/favicon.ico`, Google) with `1x1`/blank placeholder filtering, and default letter fallbacks so tiles never appear as empty black circles.
+- **Minimizable Bottom-Left Update Panel (`update_mini_panel.html`, `popupManager.js`, `updateManager.js`, `ipcHandlers.js`, `preload.js`, `index.html`, `styles.css`, `app.js`)**:
+  - Added a minimize button (`─` / «Свернуть вниз») to `#modal-update-prompt` during active download or ready-to-install state, docking into a compact rectangular bottom-left overlay (`BrowserWindow` child tracking `move`/`resize`) with progress bar, percentage, live state sync, click-to-restore, and full `square-buttons` + theme/neon support.
+
+---
+
+### 🇷🇺 Русский: Усиленный AdBlock, исправление входа в Google/Gmail, кэш иконок и мини-панель обновления
+- **Усиленный встроенный AdBlock (`adBlocker.js`, `adblockParser.js`, `adblock_filters.json.gz`, `ipcHandlers.js`, `tabPreload.js`)**:
+  - Подключены скомпилированные фильтры AdGuard (Russian, Base, Tracking) и Peter Lowe (`23 409` доменов, `796` `$third-party` правил, `13` исключений `@@` и `19 613` наборов доменной косметики) с фоновым автообновлением раз в 7 дней.
+  - Добавлены скриптлеты по образцу uBlock Origin / AdGuard (`navigator.sendBeacon`, заглушки `googletag`, `pbjs`, `_taboola`, `OBR`, `Criteo`, `advadsCfpQueue` / `advadsCfpAd`), скрытие всплывающих/sticky видео-баннеров (`vak345.com`, `#movie_video`, `.wotpa-parallax-container`, безопасное схлопывание пустых обёрток `:has(> ...:only-child)`) с сохранением субтитров YouTube, Steam-зеркал и капч.
+- **Исправлен вход в Google и Gmail (`main.js`, `viewManager.js`, `tabPreload.js`)**:
+  - Устранена блокировка входа `/v3/signin/rejected` на `accounts.google.com` и `accounts.youtube.com`: на доменах авторизации Google используется профиль Android Chrome 130 без десктопных заголовков `sec-ch-ua*` и без переопределения нативных JS-геттеров, а после входа автоматически возвращается десктопный `Chrome/130.0.0.0`.
+- **Надёжные иконки на новой вкладке (`newtab.html`, `ipcHandlers.js`, `tabPreload.js`)**:
+  - Добавлены кэш иконок на диске (`favicon_cache.json`) и в `localStorage` (`bh_favicon_cache_v1`), каскад источников (история/закладки, Яндекс, DuckDuckGo, сайт, Google) с отсевом пустых `1x1` заглушек и показом буквенного фолбэка по умолчанию без пустых чёрных кружков.
+- **Сворачиваемая мини-панель обновления снизу слева (`update_mini_panel.html`, `popupManager.js`, `updateManager.js`, `ipcHandlers.js`, `preload.js`, `index.html`, `styles.css`, `app.js`)**:
+  - Добавлено сворачивание окна автообновления во время скачивания и готовности установщика в компактный прямоугольник в нижнем левом углу окна с полосой прогресса и процентами, кликом для разворачивания, авто-позиционированием и полной поддержкой квадратных углов (`square-buttons`).
+
+---
+
 ## [v1.16.4] — 2026-12-21
 
 ### 🇬🇧 English: Instant Startup & Seamless New Tabs, Game/Media Optimization, Translator & Extension Fixes

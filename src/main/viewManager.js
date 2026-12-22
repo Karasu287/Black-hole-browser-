@@ -658,7 +658,26 @@ class ViewManager {
     view.setBackgroundColor(isInternal ? (isDark ? '#0b0d14' : '#f8fafc') : '#ffffff');
 
     const chromeUserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
-    view.webContents.setUserAgent(chromeUserAgent);
+    const googleAuthUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36';
+    const isGoogleAuthUrl = (targetUrl) => {
+      try {
+        if (!targetUrl || !targetUrl.startsWith('http')) return false;
+        const h = new URL(targetUrl).hostname.toLowerCase();
+        return h === 'accounts.google.com' || h.endsWith('.accounts.google.com') || h === 'accounts.youtube.com';
+      } catch (e) {
+        return false;
+      }
+    };
+    const syncViewUserAgent = (targetWc, targetUrl) => {
+      try {
+        if (!targetWc || targetWc.isDestroyed()) return;
+        const desiredUA = isGoogleAuthUrl(targetUrl) ? googleAuthUA : chromeUserAgent;
+        if (typeof targetWc.getUserAgent !== 'function' || targetWc.getUserAgent() !== desiredUA) {
+          targetWc.setUserAgent(desiredUA);
+        }
+      } catch (e) {}
+    };
+    syncViewUserAgent(view.webContents, initialUrl);
 
     // Handle new-window / target=_blank to open in new browser tab with flood/spam protection
     view.webContents.setWindowOpenHandler(({ url, disposition }) => {
@@ -901,12 +920,14 @@ class ViewManager {
       if (handleExternalProtocol(event, url)) {
         return;
       }
+      syncViewUserAgent(wc, url);
     });
 
     wc.on('will-redirect', (event, url) => {
       if (handleExternalProtocol(event, url)) {
         return;
       }
+      syncViewUserAgent(wc, url);
     });
 
     // Note: Cosmetic ad-hiding CSS is injected cleanly inside the renderer via tabPreload.js (webFrame.insertCSS).
@@ -915,6 +936,7 @@ class ViewManager {
 
     wc.on('did-start-navigation', (event, url, isInPlace, isMainFrame) => {
       if (isMainFrame && url) {
+        if (!isInPlace) syncViewUserAgent(wc, url);
         this.applyWebColorScheme(wc);
         const isErrPage = this.isErrorPageUrl(url);
         const isDark = this.isAppDarkTheme();

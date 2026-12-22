@@ -558,7 +558,43 @@ if (!gotTheLock) {
     protocol.registerFileProtocol('blackhole', handleInternalProtocol);
 
     const defaultChromeUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+    const googleAuthUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36';
     const defaultAcceptLanguages = 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7';
+
+    const getUrlHost = (rawUrl) => {
+      try {
+        return rawUrl ? new URL(rawUrl).hostname.toLowerCase() : '';
+      } catch (e) {
+        return '';
+      }
+    };
+
+    const isGoogleAuthHost = (host) => {
+      return host === 'accounts.google.com' ||
+        host.endsWith('.accounts.google.com') ||
+        host === 'accounts.youtube.com';
+    };
+
+    const shouldUseGoogleAuthUA = (details) => {
+      const targetHost = getUrlHost(details.url);
+      if (isGoogleAuthHost(targetHost)) return true;
+
+      const initiatorHost = getUrlHost(details.initiator || details.referrer);
+      if (isGoogleAuthHost(initiatorHost)) {
+        if (targetHost === 'mail.google.com' || targetHost === 'www.youtube.com' || targetHost === 'chromewebstore.google.com') {
+          return false;
+        }
+        if (
+          targetHost === 'google.com' || targetHost.endsWith('.google.com') ||
+          targetHost === 'gstatic.com' || targetHost.endsWith('.gstatic.com') ||
+          targetHost === 'googleusercontent.com' || targetHost.endsWith('.googleusercontent.com') ||
+          targetHost === 'googleapis.com' || targetHost.endsWith('.googleapis.com')
+        ) {
+          return true;
+        }
+      }
+      return false;
+    };
 
     app.userAgentFallback = defaultChromeUA;
     session.defaultSession.setUserAgent(defaultChromeUA, defaultAcceptLanguages);
@@ -568,19 +604,30 @@ if (!gotTheLock) {
       targetSession.webRequest.onBeforeSendHeaders((details, callback) => {
         const requestHeaders = details.requestHeaders || {};
 
-        // 1. Ensure genuine Chrome 130 User-Agent
-        requestHeaders['User-Agent'] = defaultChromeUA;
+        if (shouldUseGoogleAuthUA(details)) {
+          // Google Sign-In rejects desktop Chrome/Firefox Electron binaries with rrk=46 ("browser may not be secure");
+          // Android Chrome mobile UA without desktop sec-ch-ua Client Hints passes BotGuard cleanly.
+          requestHeaders['User-Agent'] = googleAuthUA;
+          for (const key of Object.keys(requestHeaders)) {
+            if (key.toLowerCase().startsWith('sec-ch-ua')) {
+              delete requestHeaders[key];
+            }
+          }
+        } else {
+          // 1. Ensure genuine Chrome 130 User-Agent
+          requestHeaders['User-Agent'] = defaultChromeUA;
 
-        // 2. Standard Low-Entropy Client Hints (Never send anomalous high-entropy hints like sec-ch-ua-platform-version without Accept-CH)
-        requestHeaders['sec-ch-ua'] = '"Chromium";v="130", "Google Chrome";v="130", "Not?A_Brand";v="99"';
-        requestHeaders['sec-ch-ua-mobile'] = '?0';
-        requestHeaders['sec-ch-ua-platform'] = '"Windows"';
+          // 2. Standard Low-Entropy Client Hints (Never send anomalous high-entropy hints like sec-ch-ua-platform-version without Accept-CH)
+          requestHeaders['sec-ch-ua'] = '"Chromium";v="130", "Google Chrome";v="130", "Not?A_Brand";v="99"';
+          requestHeaders['sec-ch-ua-mobile'] = '?0';
+          requestHeaders['sec-ch-ua-platform'] = '"Windows"';
 
-        delete requestHeaders['sec-ch-ua-platform-version'];
-        delete requestHeaders['sec-ch-ua-arch'];
-        delete requestHeaders['sec-ch-ua-model'];
-        delete requestHeaders['sec-ch-ua-bitness'];
-        delete requestHeaders['sec-ch-ua-full-version-list'];
+          delete requestHeaders['sec-ch-ua-platform-version'];
+          delete requestHeaders['sec-ch-ua-arch'];
+          delete requestHeaders['sec-ch-ua-model'];
+          delete requestHeaders['sec-ch-ua-bitness'];
+          delete requestHeaders['sec-ch-ua-full-version-list'];
+        }
 
         // 3. Ensure Accept-Language header is present and authentic
         if (!requestHeaders['Accept-Language']) {

@@ -56,7 +56,8 @@ try {
       closeTab: (id) => ipcRenderer.invoke('tabs-close', id),
       openExternal: (url) => ipcRenderer.invoke('open-external', url),
       openSettings: (section) => ipcRenderer.invoke('open-settings-modal', section),
-      checkVirusTotal: (filePathOrUrl) => ipcRenderer.invoke('check-virustotal', filePathOrUrl)
+      checkVirusTotal: (filePathOrUrl) => ipcRenderer.invoke('check-virustotal', filePathOrUrl),
+      resolveFavicon: (url, forceRefresh) => ipcRenderer.invoke('resolve-shortcut-favicon', url, forceRefresh)
     });
   }
 } catch (e) {
@@ -143,8 +144,23 @@ if (isInternalPage) {
   return;
 }
 
+const isGoogleAuthHost = (() => {
+  try {
+    const h = (window.location && window.location.hostname || '').toLowerCase();
+    return h === 'accounts.google.com' || h.endsWith('.accounts.google.com') || h === 'accounts.youtube.com';
+  } catch (e) {
+    return false;
+  }
+})();
+
 // Google Account, WAF & Anti-Detection Native Stealth Engine
 function initStealthAndAntiDetection() {
+  if (isGoogleAuthHost) {
+    // On accounts.google.com we present Android Chrome UA + strip desktop sec-ch-ua headers cleanly;
+    // do NOT override Navigator.prototype getters (non-native descriptors fail BotGuard JS checks).
+    return;
+  }
+
   const stealthScript = `
     (function() {
       if (window.__eclipse_stealth_injected__) return;
@@ -4380,9 +4396,15 @@ initContextMenuMediaSniffer();
 
 // 8. Built-in Universal AdBlock Engine (Cosmetic Filtering + Video Ad Auto-Skipper & Anti-Adblock Defeater)
 function initAdBlockerEngine() {
+  if (isGoogleAuthHost) return;
+  let pageCosmeticCss = '';
   try {
-    const isEnabled = ipcRenderer.sendSync('get-adblock-enabled-sync');
-    if (isEnabled === false) return;
+    const hostname = window.location ? window.location.hostname : '';
+    const pageConfig = ipcRenderer.sendSync('get-adblock-page-config-sync', hostname);
+    if (pageConfig && pageConfig.enabled === false) return;
+    if (pageConfig && pageConfig.cosmeticCss) {
+      pageCosmeticCss = pageConfig.cosmeticCss;
+    }
   } catch (e) {}
 
   // 8.1. Cosmetic Ad-Hiding Styles
@@ -4469,6 +4491,29 @@ function initAdBlockerEngine() {
       pointer-events: none !important;
     }
 
+    /* Outstream Video Ads, Sticky Corner Ads & WordPress Advanced Ads */
+    #movie_video,
+    .wotpa-parallax-container,
+    [class*="outstream-ad"],
+    [class*="sticky-ad"],
+    [id*="sticky_ad"],
+    [id*="sticky-ad"],
+    [class*="advads-"],
+    [id^="advads-"],
+    div:has(> ins.adsbygoogle:only-child),
+    div:has(> [id^="yandex_rtb_"]:only-child),
+    div:has(> [id^="adfox_"]:only-child) {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      height: 0 !important;
+      min-height: 0 !important;
+      max-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      pointer-events: none !important;
+    }
+
     /* CRITICAL: YouTube & Video Player Captions & Subtitles MUST ALWAYS remain visible */
     #ytp-caption-window-container,
     .ytp-caption-window-container,
@@ -4490,6 +4535,12 @@ function initAdBlockerEngine() {
     }
   `;
 
+  if (pageCosmeticCss) {
+    try {
+      webFrame.insertCSS(pageCosmeticCss, { cssOrigin: 'user' });
+    } catch (e) {}
+  }
+
   try {
     webFrame.insertCSS(cosmeticAdStyles, { cssOrigin: 'user' });
   } catch (e) {}
@@ -4501,13 +4552,45 @@ function initAdBlockerEngine() {
       window.__eclipse_adblock_engine_injected__ = true;
 
 
-      // 2. Anti-Adblock Defeater & Russian/Yandex RSYA Direct Defuser
+      // 2. Anti-Adblock Defeater, Scriptlets & Russian/Global Ad-Tech Stubs
       try {
         window.canRunAds = true;
         window.isAdBlockActive = false;
         window.adblock = false;
         window.adblocker = false;
+        window.hasAdblock = false;
+        window.abDetected = false;
+        window.adBlockDetected = false;
+        window.adblockDetected = false;
+        window.adsBlocked = false;
         window.google_ad_client = true;
+
+        // WordPress Advanced Ads / Outstream Video Defusers
+        window.advadsCfpQueue = window.advadsCfpQueue || { push: function() {} };
+        window.advadsProCfp = function() {};
+        window.advadsCfpAd = function() {};
+        window.advads_has_ads = false;
+
+        // Suppress tracking beacons (uBO sendBeacon scriptlet)
+        if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function' && !navigator.__bh_beacon_patched__) {
+          const origSendBeacon = navigator.sendBeacon.bind(navigator);
+          const beaconBlockRe = /(?:mc\\.yandex\\.|top-fwz1\\.mail\\.ru|google-analytics\\.com|googletagmanager\\.com|doubleclick\\.net|googlesyndication\\.com|an\\.yandex\\.|yabs\\.yandex\\.|adfox\\.|scorecardresearch\\.com|quantserve\\.com|criteo\\.|taboola\\.|outbrain\\.|mgid\\.|hotjar\\.com|clarity\\.ms|mixpanel\\.com|amplitude\\.com|sentry\\.io|vak345\\.com)/i;
+          try {
+            Object.defineProperty(navigator, 'sendBeacon', {
+              configurable: true,
+              writable: true,
+              value: function(url, data) {
+                try {
+                  if (typeof url === 'string' && beaconBlockRe.test(url)) {
+                    return true;
+                  }
+                } catch (e) {}
+                return origSendBeacon(url, data);
+              }
+            });
+            navigator.__bh_beacon_patched__ = true;
+          } catch (e) {}
+        }
 
         const hideAdElement = (id) => {
           if (!id) return;
@@ -4521,6 +4604,55 @@ function initAdBlockerEngine() {
             }
           } catch(e) {}
         };
+
+        // Google Publisher Tag (GPT) & Prebid / Native Ad Network Safe Stubs
+        if (!window.googletag || !window.googletag.apiReady) {
+          const emptySlot = {
+            addService: function() { return emptySlot; },
+            setTargeting: function() { return emptySlot; },
+            setCollapseEmptyDiv: function() { return emptySlot; },
+            defineSizeMapping: function() { return emptySlot; },
+            clearTargeting: function() { return emptySlot; }
+          };
+          const emptyPubads = {
+            enableSingleRequest: function() {},
+            collapseEmptyDivs: function() {},
+            setTargeting: function() { return emptyPubads; },
+            addEventListener: function() { return emptyPubads; },
+            refresh: function() {},
+            clear: function() {},
+            getSlots: function() { return []; }
+          };
+          const existingCmd = (window.googletag && Array.isArray(window.googletag.cmd)) ? window.googletag.cmd : [];
+          window.googletag = {
+            apiReady: true,
+            cmd: {
+              push: function(fn) {
+                if (typeof fn === 'function') { try { fn(); } catch(e) {} }
+                return 1;
+              }
+            },
+            pubads: function() { return emptyPubads; },
+            defineSlot: function() { return emptySlot; },
+            defineOutOfPageSlot: function() { return emptySlot; },
+            sizeMapping: function() { return { addSize: function() { return this; }, build: function() { return []; } }; },
+            enableServices: function() {},
+            display: function(id) { hideAdElement(id); },
+            destroySlots: function() {}
+          };
+          existingCmd.forEach(fn => { if (typeof fn === 'function') { try { fn(); } catch(e) {} } });
+        }
+
+        window.pbjs = window.pbjs || {
+          que: { push: function(fn) { if (typeof fn === 'function') { try { fn(); } catch(e) {} } } },
+          requestBids: function() {},
+          setConfig: function() {},
+          addAdUnits: function() {},
+          getBidResponses: function() { return {}; }
+        };
+        window._taboola = window._taboola || { push: function() {} };
+        window.OBR = window.OBR || { extern: { researchWidget: function() {}, reloadWidget: function() {} } };
+        window.Criteo = window.Criteo || { DisplayAcceptableAdIfAdblocked: function() {}, RenderAd: function() {}, SetLineItemRanges: function() {} };
 
         const yandexStubAdv = {
           render: function(cfg) { if (cfg && cfg.renderTo) hideAdElement(cfg.renderTo); },

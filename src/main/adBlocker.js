@@ -1,5 +1,11 @@
 const { session, ipcMain, app, net } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
 const storage = require('./storage');
+const { FILTER_SOURCES, httpsGetText, compileFilterLists } = require('./adblockParser');
+
+const FILTER_UPDATE_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
 class AdBlocker {
   constructor() {
@@ -149,11 +155,28 @@ class AdBlocker {
       /\/allohacdn\.com\/ad\//i,
       /\/ima3.*\.js/i,
       /\/imasdk/i,
-      /\/prebid.*\.js/i
+      /\/prebid.*\.js/i,
+      /\/wp-content\/plugins\/advanced-ads\/admin\/assets\/js\/advertisement\.js/i,
+      /\/yandex_rtb/i,
+      /\/adfox\.js/i,
+      /\/moevideo/i,
+      /\/viqeo/i,
+      /\/videonow/i,
+      /\/buzzoola/i
     ];
 
-    this._patternGateRegex = /ad|yabs|yandex|context|clck|direct|begun|metrika|vast|vpaid|roll|ima|prebid/i;
+    this._patternGateRegex = /ad|yabs|yandex|context|clck|direct|begun|metrika|vast|vpaid|roll|ima|prebid|advanced-ads|moevideo|viqeo|videonow|buzzoola/i;
+    this._baseBlockedDomains = new Set(this.blockedDomains);
     this._hostBlockCache = new Map();
+    this._tpHostBlockCache = new Map();
+    this._allowHostCache = new Map();
+    this.thirdPartyBlockedDomains = new Set();
+    this.allowDomains = new Set();
+    this.globalCosmeticCss = '';
+    this.domainCosmeticMap = new Map();
+    this._domainCosmeticCache = new Map();
+    this._filtersUpdatedAt = 0;
+    this._isUpdatingFilters = false;
   }
 
   init(mainWindow) {
@@ -162,8 +185,10 @@ class AdBlocker {
     this.enabled = settings.adBlockerEnabled !== false;
     this.totalBlocked = storage.getAdBlockStats()?.totalBlocked || 0;
 
+    this.loadCompiledFilters();
     this.registerWebRequestFilter();
     this.probeSteamCdn().catch(() => {});
+    this.scheduleFilterAutoUpdate();
   }
 
   async probeSteamCdn(force = false) {
@@ -298,23 +323,21 @@ class AdBlocker {
           return callback({ cancel: false });
         }
 
-        // Check if current tab domain is whitelisted (skip URL parsing completely if whitelist is empty)
+        // Check if current tab domain is whitelisted & capture initiator hostname for $third-party rules
         let domain = '';
+        const initiator = details.initiator || details.referrer || '';
+        if (initiator) {
+          try {
+            domain = new URL(initiator).hostname.toLowerCase();
+          } catch (e) {}
+        }
         const whitelist = storage.getAdBlockWhitelist ? storage.getAdBlockWhitelist() : [];
-        if (whitelist && whitelist.length > 0) {
-          const initiator = details.initiator || details.referrer || '';
-          if (initiator) {
-            try {
-              domain = new URL(initiator).hostname.toLowerCase();
-            } catch (e) {}
-            if (domain && storage.isDomainWhitelisted(domain)) {
-              return callback({ cancel: false });
-            }
-          }
+        if (domain && whitelist && whitelist.length > 0 && storage.isDomainWhitelisted(domain)) {
+          return callback({ cancel: false });
         }
 
         // Check URL against Ad Block database
-        if (this.shouldBlockUrl(url, resourceType)) {
+        if (this.shouldBlockUrl(url, resourceType, domain)) {
           this.recordBlock(wcId, url, domain);
           // Cleanly cancel the request with ERR_BLOCKED_BY_CLIENT.
           // Never redirect cross-origin subresources or media to data: URIs,
@@ -375,32 +398,243 @@ class AdBlocker {
     });
   }
 
-  isHostnameBlocked(hostname) {
-    if (!hostname) return false;
-    const cached = this._hostBlockCache.get(hostname);
+  getBundledFilterPath() {
+    return path.join(__dirname, 'data', 'adblock_filters.json.gz');
+  }
+
+  getFilterCachePath() {
+    try {
+      return path.join(app.getPath('userData'), 'adblock_filters_cache.json.gz');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  readGzipJson(filePath) {
+    try {
+      if (!filePath || !fs.existsSync(filePath)) return null;
+      const gz = fs.readFileSync(filePath);
+      const raw = zlib.gunzipSync(gz).toString('utf8');
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  loadCompiledFilters() {
+    const bundled = this.readGzipJson(this.getBundledFilterPath());
+    const cached = this.readGzipJson(this.getFilterCachePath());
+
+    let selected = bundled;
+    if (cached && (!bundled || (cached.updatedAt || 0) >= (bundled.updatedAt || 0))) {
+      selected = cached;
+    }
+
+    if (selected) {
+      this.applyCompiledFilters(selected);
+    }
+  }
+
+  applyCompiledFilters(data) {
+    if (!data || typeof data !== 'object') return;
+
+    const mergedDomains = new Set(this._baseBlockedDomains);
+    if (Array.isArray(data.domains)) {
+      for (const d of data.domains) {
+        if (d) mergedDomains.add(d);
+      }
+    }
+    this.blockedDomains = mergedDomains;
+    this.thirdPartyBlockedDomains = new Set(Array.isArray(data.thirdPartyDomains) ? data.thirdPartyDomains : []);
+    this.allowDomains = new Set(Array.isArray(data.allowDomains) ? data.allowDomains : []);
+
+    this._hostBlockCache.clear();
+    this._tpHostBlockCache.clear();
+    this._allowHostCache.clear();
+    this._domainCosmeticCache.clear();
+
+    if (Array.isArray(data.globalCosmetic) && data.globalCosmetic.length > 0) {
+      this.globalCosmeticCss = data.globalCosmetic
+        .map(sel => `${sel} { display: none !important; visibility: hidden !important; }`)
+        .join('\n');
+    } else {
+      this.globalCosmeticCss = '';
+    }
+
+    this.domainCosmeticMap = new Map();
+    if (data.domainCosmetic && typeof data.domainCosmetic === 'object') {
+      for (const [dom, list] of Object.entries(data.domainCosmetic)) {
+        if (Array.isArray(list) && list.length > 0) {
+          this.domainCosmeticMap.set(dom, list);
+        }
+      }
+    }
+
+    this._filtersUpdatedAt = data.updatedAt || 0;
+  }
+
+  scheduleFilterAutoUpdate() {
+    const initialTimer = setTimeout(() => {
+      this.updateFilterLists(false).catch(() => {});
+    }, 30000);
+    if (initialTimer.unref) initialTimer.unref();
+  }
+
+  async updateFilterLists(force = false) {
+    if (this._isUpdatingFilters) return { updated: false, reason: 'in_progress' };
+    if (!force && this._filtersUpdatedAt && (Date.now() - this._filtersUpdatedAt) < FILTER_UPDATE_INTERVAL_MS) {
+      return { updated: false, reason: 'fresh' };
+    }
+
+    this._isUpdatingFilters = true;
+    try {
+      const payloads = [];
+      for (const src of FILTER_SOURCES) {
+        try {
+          const text = await httpsGetText(src.url, 15000);
+          payloads.push({ name: src.name, text });
+        } catch (err) {
+          console.warn(`[AdBlocker] Filter fetch failed (${src.name}):`, err.message);
+        }
+      }
+
+      if (payloads.length === 0) {
+        return { updated: false, reason: 'fetch_failed' };
+      }
+
+      const compiled = compileFilterLists(payloads);
+      if (!compiled || !Array.isArray(compiled.domains) || compiled.domains.length < 1000) {
+        return { updated: false, reason: 'empty_compile' };
+      }
+
+      const cachePath = this.getFilterCachePath();
+      if (cachePath) {
+        fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+        fs.writeFileSync(cachePath, zlib.gzipSync(Buffer.from(JSON.stringify(compiled))));
+      }
+      this.applyCompiledFilters(compiled);
+      return {
+        updated: true,
+        domains: compiled.domains.length,
+        thirdPartyDomains: compiled.thirdPartyDomains.length
+      };
+    } catch (e) {
+      console.warn('[AdBlocker] Filter auto-update error:', e.message);
+      return { updated: false, reason: 'error' };
+    } finally {
+      this._isUpdatingFilters = false;
+    }
+  }
+
+  _isHostInSet(hostname, domainSet, cache) {
+    if (!hostname || !domainSet || domainSet.size === 0) return false;
+    const cached = cache.get(hostname);
     if (cached !== undefined) return cached;
 
-    let blocked = this.blockedDomains.has(hostname);
-    if (!blocked) {
+    let matched = domainSet.has(hostname);
+    if (!matched) {
       let dotIdx = hostname.indexOf('.');
       while (dotIdx !== -1) {
         const suffix = hostname.slice(dotIdx + 1);
-        if (this.blockedDomains.has(suffix)) {
-          blocked = true;
+        if (domainSet.has(suffix)) {
+          matched = true;
           break;
         }
         dotIdx = hostname.indexOf('.', dotIdx + 1);
       }
     }
 
-    if (this._hostBlockCache.size > 1024) {
-      this._hostBlockCache.clear();
+    if (cache.size > 1024) {
+      cache.clear();
     }
-    this._hostBlockCache.set(hostname, blocked);
-    return blocked;
+    cache.set(hostname, matched);
+    return matched;
   }
 
-  shouldBlockUrl(url, resourceType = '') {
+  isHostnameBlocked(hostname) {
+    return this._isHostInSet(hostname, this.blockedDomains, this._hostBlockCache);
+  }
+
+  isThirdPartyHostnameBlocked(hostname) {
+    return this._isHostInSet(hostname, this.thirdPartyBlockedDomains, this._tpHostBlockCache);
+  }
+
+  isAllowlistedHost(hostname) {
+    return this._isHostInSet(hostname, this.allowDomains, this._allowHostCache);
+  }
+
+  getRootDomain(hostname) {
+    if (!hostname) return '';
+    const parts = hostname.split('.');
+    if (parts.length <= 2) return hostname;
+    const sld = parts[parts.length - 2];
+    const tld = parts[parts.length - 1];
+    if (tld.length === 2 && /^(?:co|com|net|org|edu|gov|ac)$/.test(sld) && parts.length >= 3) {
+      return parts.slice(-3).join('.');
+    }
+    return parts.slice(-2).join('.');
+  }
+
+  isThirdPartyRequest(targetHostname, initiatorHostname) {
+    if (!targetHostname || !initiatorHostname) return false;
+    if (targetHostname === initiatorHostname) return false;
+    return this.getRootDomain(targetHostname) !== this.getRootDomain(initiatorHostname);
+  }
+
+  getPageCosmeticConfig(hostname) {
+    if (!this.enabled) {
+      return { enabled: false, cosmeticCss: '' };
+    }
+    const cleanHost = (hostname || '').trim().toLowerCase().replace(/:\d+$/, '');
+    if (cleanHost && storage.isDomainWhitelisted && storage.isDomainWhitelisted(cleanHost)) {
+      return { enabled: false, cosmeticCss: '' };
+    }
+    if (!cleanHost) {
+      return { enabled: true, cosmeticCss: this.globalCosmeticCss || '' };
+    }
+
+    const cached = this._domainCosmeticCache.get(cleanHost);
+    if (cached !== undefined) {
+      return { enabled: true, cosmeticCss: cached };
+    }
+
+    const matchedSelectors = [];
+    const seen = new Set();
+    let cur = cleanHost;
+    while (cur) {
+      const list = this.domainCosmeticMap.get(cur);
+      if (list && list.length > 0) {
+        for (const sel of list) {
+          if (cleanHost.includes('youtube.com') && /caption|subtitle|timedtext/i.test(sel)) {
+            continue;
+          }
+          if (!seen.has(sel)) {
+            seen.add(sel);
+            matchedSelectors.push(sel);
+          }
+        }
+      }
+      const dot = cur.indexOf('.');
+      if (dot === -1) break;
+      cur = cur.slice(dot + 1);
+    }
+
+    let css = this.globalCosmeticCss || '';
+    if (matchedSelectors.length > 0) {
+      const domainCss = matchedSelectors
+        .map(sel => `${sel} { display: none !important; visibility: hidden !important; }`)
+        .join('\n');
+      css = css ? `${css}\n${domainCss}` : domainCss;
+    }
+
+    if (this._domainCosmeticCache.size > 512) {
+      this._domainCosmeticCache.clear();
+    }
+    this._domainCosmeticCache.set(cleanHost, css);
+    return { enabled: true, cosmeticCss: css };
+  }
+
+  shouldBlockUrl(url, resourceType = '', initiatorHostname = '') {
     try {
       const urlObj = new URL(url);
       const hostname = urlObj.hostname.toLowerCase();
@@ -465,10 +699,18 @@ class AdBlocker {
         return false;
       }
 
+      // 3b. Honor filter list @@||domain^ exception rules
+      if (this.isAllowlistedHost(hostname)) {
+        return false;
+      }
+
+      const isThirdParty = resourceType !== 'mainFrame' && this.isThirdPartyRequest(hostname, initiatorHostname);
+      const isDomainBlocked = this.isHostnameBlocked(hostname) || (isThirdParty && this.isThirdPartyHostnameBlocked(hostname));
+
       // 4. Critical safety guard for media streaming (video/audio chunks)
       // If resource is media (e.g. video segments, audio), NEVER block it unless the host itself is explicitly an ad network
       if (resourceType === 'media') {
-        return this.isHostnameBlocked(hostname);
+        return isDomainBlocked;
       }
 
       // 5. Protect legitimate image and poster resources from over-zealous path blocking
@@ -477,11 +719,11 @@ class AdBlocker {
                               pathname.endsWith('.avif') || pathname.endsWith('.gif') ||
                               pathname.endsWith('.svg') || pathname.endsWith('.ico');
       if (isImageResource) {
-        return this.isHostnameBlocked(hostname);
+        return isDomainBlocked;
       }
 
-      // 6 & 7. Direct + Suffix domain check via O(labels) Set lookup + cache
-      if (this.isHostnameBlocked(hostname)) {
+      // 6 & 7. Direct + Suffix + Third-party domain check via O(labels) Set lookup + cache
+      if (isDomainBlocked) {
         return true;
       }
 
