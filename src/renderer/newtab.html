@@ -2061,7 +2061,7 @@
           <span>История обновлений (Changelog)</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="changelog-badge-latest">v1.16.4.1 • Новейшая</span>
+          <span class="changelog-badge-latest">v1.16.4.2 • Новейшая</span>
           <button type="button" class="btn-hide-changelog" id="btn-hide-changelog-header" title="Скрыть блок истории обновлений">
             <span>Скрыть</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -2070,7 +2070,34 @@
       </div>
 
       <div class="changelog-card">
-        <!-- Version 1.16.4.1 (Current) -->
+        <!-- Version 1.16.4.2 (Current) -->
+        <div class="version-block">
+          <div class="version-header">
+            <div class="version-title-group">
+              <span class="version-pill">v1.16.4.2</span>
+              <span class="version-name">Микропатч: быстрое открытие вкладок с главной и фикс навигации</span>
+            </div>
+            <span class="version-date">23 Декабря 2026</span>
+          </div>
+          <ul class="version-items-list">
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-cyan">Навигация</span>
+                <strong>Исправлен сбой переходов:</strong> устранена ошибка <code>syncViewUserAgent is not defined</code> в <code>viewManager.js</code> при открытии ссылок и редиректах.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-purple">Скорость</span>
+                <strong>Быстрое открытие вкладок с главной страницы:</strong> исправлен прогрев запасной вкладки <code>_spareNewTab</code>, добавлена ленивая отрисовка старых ченджлогов, кэш запроса настроек, ускоренная докачка фавиконок и открытие ярлыков в новой вкладке по <code>Ctrl+Click</code> / СКМ.
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Version 1.16.4.1 -->
         <div class="version-block">
           <div class="version-header">
             <div class="version-title-group">
@@ -2178,6 +2205,9 @@
           </ul>
         </div>
 
+        <!-- Collapsible Older Versions Container (Lazy-inflated for fast new tab startup) -->
+        <div id="older-versions" style="display: none; flex-direction: column; gap: 20px;">
+        <template id="older-versions-tpl">
         <!-- Version 1.16.2 -->
         <div class="version-block">
           <div class="version-header">
@@ -2897,8 +2927,6 @@
           </ul>
         </div>
 
-        <!-- Collapsible Older Versions Container -->
-        <div id="older-versions" style="display: none; flex-direction: column; gap: 20px;">
           <!-- Version 1.8.3 -->
           <div class="version-block">
             <div class="version-header">
@@ -3263,10 +3291,11 @@
               </li>
             </ul>
           </div>
+        </template>
         </div>
 
         <button type="button" class="changelog-expand-btn" id="btn-toggle-changelog">
-          <span id="changelog-btn-text">Показать все версии (v1.8.3, v1.8.2, v1.8.1, v1.8.0, v1.7.0...)</span>
+          <span id="changelog-btn-text">Показать все версии (v1.16.2 .. v1.4.0)</span>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
       </div>
@@ -3717,38 +3746,21 @@
         }
       }
 
-      const tryDirectBrowserFallbacks = () => {
-        if (cached && cached.dataUrl) return;
-        const mirrorUrls = [
-          `https://favicon.yandex.net/favicon/${encodeURIComponent(hostname)}?size=32`,
-          `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`,
-          `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`
-        ];
-        let idx = 0;
-        const nextMirror = () => {
-          if (idx >= mirrorUrls.length || !imgEl.isConnected) return;
-          const nextUrl = mirrorUrls[idx++];
-          showImageIfValid(nextUrl, nextMirror);
-        };
-        nextMirror();
-      };
-
       if (window.electronAPI && typeof window.electronAPI.resolveFavicon === 'function') {
-        window.electronAPI.resolveFavicon(item.url, Boolean(cached))
-          .then((dataUrl) => {
-            if (!imgEl.isConnected) return;
-            if (dataUrl && typeof dataUrl === 'string') {
-              saveCachedFavicon(hostname, dataUrl);
-              showImageIfValid(dataUrl);
-            } else {
-              tryDirectBrowserFallbacks();
-            }
-          })
-          .catch(() => {
-            tryDirectBrowserFallbacks();
-          });
-      } else {
-        tryDirectBrowserFallbacks();
+        const triggerResolve = () => {
+          if (!imgEl.isConnected) return;
+          window.electronAPI.resolveFavicon(item.url, Boolean(cached))
+            .then((dataUrl) => {
+              if (!imgEl.isConnected) return;
+              if (dataUrl && typeof dataUrl === 'string') {
+                saveCachedFavicon(hostname, dataUrl);
+                showImageIfValid(dataUrl);
+              }
+            })
+            .catch(() => {});
+        };
+        // Defer background network resolution slightly so first paint & did-finish-load complete immediately
+        setTimeout(triggerResolve, cached ? 250 : 60);
       }
     }
 
@@ -3815,15 +3827,34 @@
         fallbackEl.textContent = letter;
         titleEl.textContent = item.name || '';
 
-        // Click on item opens site (only if not dragging)
-        el.addEventListener('click', (e) => {
-          if (justDragged) return;
-          if (e.target.closest('.shortcut-actions')) return;
+        // Click on item opens site (normal click navigates current tab; Ctrl/Cmd/Middle-click opens new tab)
+        const openShortcut = (inNewTab = false, activeNewTab = true) => {
           let targetUrl = item.url;
           if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
             targetUrl = 'https://' + targetUrl;
           }
-          window.location.href = targetUrl;
+          if (inNewTab && window.electronAPI && typeof window.electronAPI.createTab === 'function') {
+            window.electronAPI.createTab({ url: targetUrl, active: activeNewTab });
+          } else {
+            window.location.href = targetUrl;
+          }
+        };
+
+        el.addEventListener('click', (e) => {
+          if (justDragged) return;
+          if (e.target.closest('.shortcut-actions')) return;
+          if (e.ctrlKey || e.metaKey) {
+            openShortcut(true, false);
+            return;
+          }
+          openShortcut(false);
+        });
+
+        el.addEventListener('auxclick', (e) => {
+          if (e.button !== 1) return;
+          if (justDragged || e.target.closest('.shortcut-actions')) return;
+          e.preventDefault();
+          openShortcut(true, false);
         });
 
         // Drag & Drop handlers
@@ -4049,13 +4080,18 @@
       btnToggleChangelog.addEventListener('click', () => {
         const isHidden = olderVersions.style.display === 'none';
         if (isHidden) {
+          const tpl = document.getElementById('older-versions-tpl');
+          if (tpl && tpl.content && !olderVersions.dataset.inflated) {
+            olderVersions.appendChild(tpl.content.cloneNode(true));
+            olderVersions.dataset.inflated = '1';
+          }
           olderVersions.style.display = 'flex';
           btnToggleChangelog.classList.add('expanded');
           changelogBtnText.textContent = 'Свернуть ранние версии';
         } else {
           olderVersions.style.display = 'none';
           btnToggleChangelog.classList.remove('expanded');
-          changelogBtnText.textContent = 'Показать все версии (v1.8.3, v1.8.2, v1.8.1, v1.8.0, v1.7.0...)';
+          changelogBtnText.textContent = 'Показать все версии (v1.16.2 .. v1.4.0)';
         }
       });
     }
@@ -4071,7 +4107,7 @@
       document.body.classList.toggle('changelog-collapsed', Boolean(hidden));
       if (hidden) {
         changelogWrapper.classList.add('changelog-hidden');
-        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.4.1';
+        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.4.2';
         if (btnBottomLeft) {
           btnBottomLeft.title = 'Показать историю обновлений (Changelog)';
         }
@@ -4108,6 +4144,18 @@
     }
 
     // --- Theme Handling ---
+    let __sharedSettingsPromise = null;
+    function getInitialSettingsOnce() {
+      if (!__sharedSettingsPromise) {
+        if (window.electronAPI && window.electronAPI.getSettings) {
+          __sharedSettingsPromise = window.electronAPI.getSettings().catch(() => null);
+        } else {
+          __sharedSettingsPromise = Promise.resolve(null);
+        }
+      }
+      return __sharedSettingsPromise;
+    }
+
     function applyTheme(theme) {
       const isLight = theme === 'light' || (theme === 'system' && window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.body.classList.toggle('theme-light', isLight);
@@ -4116,8 +4164,8 @@
     async function loadTheme() {
       try {
         let theme = localStorage.getItem('eclipse_theme');
-        if (!theme && window.electronAPI && window.electronAPI.getSettings) {
-          const s = await window.electronAPI.getSettings();
+        if (!theme) {
+          const s = await getInitialSettingsOnce();
           if (s && s.theme) theme = s.theme;
         }
         applyTheme(theme || 'dark');
@@ -4641,7 +4689,7 @@
 
       if (window.electronAPI && window.electronAPI.getSettings) {
         try {
-          const s = await window.electronAPI.getSettings();
+          const s = await getInitialSettingsOnce();
           if (s) {
             if (s.neonGlowEnabled !== undefined) applyNeonGlowState(s.neonGlowEnabled !== false, false);
             if (s.neonThemeColor) applyNeon(s.neonThemeColor, false);

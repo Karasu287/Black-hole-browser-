@@ -2,6 +2,24 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.4.2] — 2026-12-23
+
+### 🇬🇧 English: Navigation Bugfix & Faster Tab Opening from New Tab
+- **Fixed Navigation `ReferenceError` (`viewManager.js`)**: moved `isGoogleAuthUrl` and `syncViewUserAgent` onto `ViewManager` prototype methods so `will-navigate`, `will-redirect`, and `did-start-navigation` no longer throw `ReferenceError: syncViewUserAgent is not defined`.
+- **Reliable Spare New-Tab Pre-Warming (`viewManager.js`)**: always schedule `scheduleSpareNewTabWarmup` after active tab creation when no spare view exists yet (and `.unref()` the hibernation watchdog interval), keeping `+` / `Ctrl+T` instant.
+- **Faster `newtab.html` & Favicon Resolution (`newtab.html`, `ipcHandlers.js`)**:
+  - Lazy-inflated older changelog blocks (`v1.16.2`..`v1.4.0`) via `<template id="older-versions-tpl">`, deduplicated `settings-get` IPC into a single shared promise (`getInitialSettingsOnce()`), deferred background uncached favicon lookups, tightened `fetchFaviconDataUrl` timeouts (`1200–1800ms`) with a 10-minute negative cache (`failedFavicons`), and added `Ctrl+Click` / middle-click (`auxclick`) support for opening shortcuts in new tabs.
+
+---
+
+### 🇷🇺 Русский: Микропатч навигации и ускорение открытия вкладок с главной страницы
+- **Исправлена ошибка навигации (`viewManager.js`)**: `isGoogleAuthUrl` и `syncViewUserAgent` перенесены в методы класса `ViewManager`, что полностью устранило `ReferenceError: syncViewUserAgent is not defined` при переходах и редиректах.
+- **Стабильный прогрев запасной вкладки (`viewManager.js`)**: предзагрузка `_spareNewTab` теперь планируется при создании любой активной вкладки, если резерв ещё не готов.
+- **Ускорение главной страницы и иконок (`newtab.html`, `ipcHandlers.js`)**:
+  - Ранние версии истории изменений (`v1.16.2`–`v1.4.0`) вынесены в ленивый `<template id="older-versions-tpl">`, убраны дублирующиеся вызовы `settings-get`, фоновая докачка некэшированных иконок отложена после первой отрисовки, таймауты в `fetchFaviconDataUrl` снижены до `1200–1800мс` с 10-минутным негативным кэшем (`failedFavicons`), а ярлыки теперь открываются в новой вкладке по `Ctrl+Click` и средней кнопке мыши.
+
+---
+
 ## [v1.16.4.1] — 2026-12-22
 
 ### 🇬🇧 English: AdBlock Engine Upgrade (uBO/AdGuard), Google/Gmail Login Fix, Cached New Tab Favicons & Minimizable Update Panel

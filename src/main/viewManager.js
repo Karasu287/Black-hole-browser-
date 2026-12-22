@@ -565,6 +565,9 @@ class ViewManager {
     this.sleepInterval = setInterval(() => {
       this.checkAndHibernateTabs();
     }, 20000); // Check every 20 seconds
+    if (this.sleepInterval && this.sleepInterval.unref) {
+      this.sleepInterval.unref();
+    }
   }
 
   checkAndHibernateTabs(customTimeoutMs = null) {
@@ -636,6 +639,28 @@ class ViewManager {
     }
   }
 
+  isGoogleAuthUrl(targetUrl) {
+    try {
+      if (!targetUrl || !targetUrl.startsWith('http')) return false;
+      const h = new URL(targetUrl).hostname.toLowerCase();
+      return h === 'accounts.google.com' || h.endsWith('.accounts.google.com') || h === 'accounts.youtube.com';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  syncViewUserAgent(targetWc, targetUrl) {
+    try {
+      if (!targetWc || targetWc.isDestroyed()) return;
+      const chromeUserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+      const googleAuthUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36';
+      const desiredUA = this.isGoogleAuthUrl(targetUrl) ? googleAuthUA : chromeUserAgent;
+      if (typeof targetWc.getUserAgent !== 'function' || targetWc.getUserAgent() !== desiredUA) {
+        targetWc.setUserAgent(desiredUA);
+      }
+    } catch (e) {}
+  }
+
   createWebContentsView(initialUrl) {
     const webPreferences = {
       preload: path.join(__dirname, '../preload/tabPreload.js'),
@@ -657,27 +682,7 @@ class ViewManager {
     const isInternal = initialUrl && (initialUrl.startsWith('eclipse://') || initialUrl.startsWith('blackhole://'));
     view.setBackgroundColor(isInternal ? (isDark ? '#0b0d14' : '#f8fafc') : '#ffffff');
 
-    const chromeUserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
-    const googleAuthUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36';
-    const isGoogleAuthUrl = (targetUrl) => {
-      try {
-        if (!targetUrl || !targetUrl.startsWith('http')) return false;
-        const h = new URL(targetUrl).hostname.toLowerCase();
-        return h === 'accounts.google.com' || h.endsWith('.accounts.google.com') || h === 'accounts.youtube.com';
-      } catch (e) {
-        return false;
-      }
-    };
-    const syncViewUserAgent = (targetWc, targetUrl) => {
-      try {
-        if (!targetWc || targetWc.isDestroyed()) return;
-        const desiredUA = isGoogleAuthUrl(targetUrl) ? googleAuthUA : chromeUserAgent;
-        if (typeof targetWc.getUserAgent !== 'function' || targetWc.getUserAgent() !== desiredUA) {
-          targetWc.setUserAgent(desiredUA);
-        }
-      } catch (e) {}
-    };
-    syncViewUserAgent(view.webContents, initialUrl);
+    this.syncViewUserAgent(view.webContents, initialUrl);
 
     // Handle new-window / target=_blank to open in new browser tab with flood/spam protection
     view.webContents.setWindowOpenHandler(({ url, disposition }) => {
@@ -920,14 +925,14 @@ class ViewManager {
       if (handleExternalProtocol(event, url)) {
         return;
       }
-      syncViewUserAgent(wc, url);
+      this.syncViewUserAgent(wc, url);
     });
 
     wc.on('will-redirect', (event, url) => {
       if (handleExternalProtocol(event, url)) {
         return;
       }
-      syncViewUserAgent(wc, url);
+      this.syncViewUserAgent(wc, url);
     });
 
     // Note: Cosmetic ad-hiding CSS is injected cleanly inside the renderer via tabPreload.js (webFrame.insertCSS).
@@ -936,7 +941,7 @@ class ViewManager {
 
     wc.on('did-start-navigation', (event, url, isInPlace, isMainFrame) => {
       if (isMainFrame && url) {
-        if (!isInPlace) syncViewUserAgent(wc, url);
+        if (!isInPlace) this.syncViewUserAgent(wc, url);
         this.applyWebColorScheme(wc);
         const isErrPage = this.isErrorPageUrl(url);
         const isDark = this.isAppDarkTheme();
@@ -2099,7 +2104,6 @@ class ViewManager {
             view.webContents.send('newtab-activated');
           }
         } catch (e) {}
-        this.scheduleSpareNewTabWarmup(120);
       } else if (url.startsWith('eclipse://incognito') || url.startsWith('blackhole://incognito') || url.startsWith('chrome://incognito') || url.startsWith('about:incognito')) {
         this.loadInternalPage(view, 'incognito');
       } else if (url.startsWith('eclipse://newtab') || url.startsWith('blackhole://newtab') || url.startsWith('chrome://newtab') || url.startsWith('about:newtab')) {
@@ -2110,6 +2114,10 @@ class ViewManager {
         this.loadInternalPage(view, 'downloads');
       } else if (url && url !== 'about:blank') {
         this.loadUrlWithErrorFallback(id, url);
+      }
+
+      if (!this._spareNewTab && !this._spareWarmTimer && !this._isCleanedUp) {
+        this.scheduleSpareNewTabWarmup(isDefaultNewTab ? 40 : 180);
       }
     }
 
@@ -3429,11 +3437,19 @@ class ViewManager {
   cleanUp() {
     this._isCleanedUp = true;
     if (this.sleepInterval) clearInterval(this.sleepInterval);
+    if (this._spareWarmTimer) {
+      clearTimeout(this._spareWarmTimer);
+      this._spareWarmTimer = null;
+    }
     if (this._backgroundSleepTimer) {
       clearTimeout(this._backgroundSleepTimer);
       this._backgroundSleepTimer = null;
     }
     this.releaseSpareNewTab();
+  }
+
+  cleanup() {
+    return this.cleanUp();
   }
 }
 

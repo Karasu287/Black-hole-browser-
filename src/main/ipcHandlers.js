@@ -919,7 +919,10 @@ function setupIpcHandlers(mainWindow) {
     return `data:${mime};base64,${buf.toString('base64')}`;
   }
 
-  async function fetchFaviconDataUrl(candidateUrl, timeoutMs = 4500) {
+  const FAVICON_NEG_TTL_MS = 10 * 60 * 1000;
+  const failedFavicons = new Map();
+
+  async function fetchFaviconDataUrl(candidateUrl, timeoutMs = 1800) {
     if (!candidateUrl || typeof candidateUrl !== 'string') return null;
     if (candidateUrl.startsWith('data:image/')) return candidateUrl;
     if (!candidateUrl.startsWith('http://') && !candidateUrl.startsWith('https://')) return null;
@@ -977,6 +980,13 @@ function setupIpcHandlers(mainWindow) {
         return cached.dataUrl;
       }
 
+      if (!forceRefresh && !cached) {
+        const failedAt = failedFavicons.get(hostname);
+        if (failedAt && (Date.now() - failedAt) < FAVICON_NEG_TTL_MS) {
+          return null;
+        }
+      }
+
       if (inFlightFavicons.has(hostname)) {
         return await inFlightFavicons.get(hostname);
       }
@@ -984,21 +994,25 @@ function setupIpcHandlers(mainWindow) {
       const promise = (async () => {
         const candidates = [];
         const knownFav = findKnownFaviconForHost(hostname);
-        if (knownFav) candidates.push(knownFav);
+        if (knownFav) candidates.push({ url: knownFav, timeout: 1500 });
         candidates.push(
-          `https://favicon.yandex.net/favicon/${encodeURIComponent(hostname)}?size=32`,
-          `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`,
-          `${parsed.origin}/favicon.ico`,
-          `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`
+          { url: `https://favicon.yandex.net/favicon/${encodeURIComponent(hostname)}?size=32`, timeout: 1600 },
+          { url: `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`, timeout: 1800 },
+          { url: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`, timeout: 1800 },
+          { url: `${parsed.origin}/favicon.ico`, timeout: 1200 }
         );
 
-        for (const url of candidates) {
-          const dataUrl = await fetchFaviconDataUrl(url);
+        for (const c of candidates) {
+          const dataUrl = await fetchFaviconDataUrl(c.url, c.timeout);
           if (dataUrl) {
+            failedFavicons.delete(hostname);
             cache[hostname] = { dataUrl, ts: Date.now() };
             scheduleFaviconCacheSave();
             return dataUrl;
           }
+        }
+        if (!cached) {
+          failedFavicons.set(hostname, Date.now());
         }
         return cached?.dataUrl || null;
       })();

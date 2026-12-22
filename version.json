@@ -1,14 +1,13 @@
 {
-  "version": "1.16.4.1",
-  "releaseDate": "2026-12-22",
-  "title": "Black Hole Browser v1.16.4.1 (AdBlock v2, Google/Gmail Login Fix, Cached Favicons & Mini Update Panel)",
+  "version": "1.16.4.2",
+  "releaseDate": "2026-12-23",
+  "title": "Black Hole Browser v1.16.4.2 (Instant Tabs Fix & Navigation Patch)",
   "changelog": [
-    "Усиленный AdBlock (по образцу uBO / AdGuard): добавлены скомпилированные базы AdGuard (Russian, Base, Tracking) и Peter Lowe (23 400+ доменов, $third-party и @@ исключения) с автообновлением раз в 7 дней, скриптлеты (sendBeacon, googletag, pbjs, Taboola, Criteo, advads), блокировка липкой видео-рекламы (vak345.com / #movie_video) и сохранённая защита субтитров YouTube",
-    "Исправлен вход в Google и Gmail (accounts.google.com): устранена ошибка «Возможно, этот браузер или приложение небезопасны» за счёт профиля авторизации Android Chrome без десктопных Client Hints и чистой JS-среды на страницах входа с авто-возвратом десктопного профиля Chrome после входа",
-    "Исправлено пропадание иконок на новой вкладке: добавлены локальный и дисковый кэш фавиконок, каскад резервных источников (закладки/история, Яндекс, DuckDuckGo, сайт, Google) с отсевом пустых 1x1 заглушек и мгновенный буквенный фолбэк вместо пустых чёрных кружков",
-    "Сворачивание окна обновления в мини-панель снизу слева: во время загрузки или готовности установки окно можно свернуть в компактный прямоугольник с полосой прогресса и процентами (с поддержкой квадратных углов и тем)"
+    "Исправлена ошибка ReferenceError (syncViewUserAgent is not defined) в viewManager.js при переходах по ссылкам, навигации и редиректах",
+    "Ускорено открытие вкладок с главной страницы: предзагрузка запасной вкладки (_spareNewTab) теперь запускается стабильно после старта и создания любых активных вкладок",
+    "Оптимизирована стартовая страница newtab.html: ленивая подгрузка ранних ченджлогов, единый запрос настроек, ускоренная фоновая докачка иконок с негативным кэшем и поддержка Ctrl+Click / средней кнопки мыши по ярлыкам"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.4.1/Black_Hole_Browser_Setup_v1.16.4.1.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.4.1",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.4.2/Black_Hole_Browser_Setup_v1.16.4.2.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.4.2",
   "mandatory": false
 }
