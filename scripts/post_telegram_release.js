@@ -45,7 +45,10 @@ function markdownToTelegramHtml(mdText) {
       return `\u0000T${idx}\u0000`;
     });
 
-    line = escapeHtml(line).replace(/\u0000T(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || '');
+    line = escapeHtml(line);
+    while (/\u0000T\d+\u0000/.test(line)) {
+      line = line.replace(/\u0000T(\d+)\u0000/g, (_, idx) => tokens[Number(idx)] || '');
+    }
     out.push(line);
   }
 
