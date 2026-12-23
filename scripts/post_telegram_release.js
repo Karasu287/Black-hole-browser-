@@ -6,6 +6,7 @@ const GH_TOKEN = process.env.GITHUB_TOKEN || '';
 const TG_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const TG_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || '').trim();
 const INPUT_TAG = (process.env.RELEASE_TAG || '').trim();
+const CUSTOM_MESSAGE = (process.env.CUSTOM_MESSAGE || '').trim();
 const DRY_RUN = String(process.env.DRY_RUN || 'false').toLowerCase() === 'true';
 
 function escapeHtml(str) {
@@ -141,42 +142,6 @@ async function main() {
   if (!TG_TOKEN) throw new Error('TELEGRAM_BOT_TOKEN is not set');
   if (!TG_CHAT_ID) throw new Error('TELEGRAM_CHAT_ID is not set');
 
-  const release = await getTargetRelease();
-  const tag = release.tag_name || 'unknown';
-  const releaseUrl = release.html_url || `https://github.com/${REPO}/releases/tag/${tag}`;
-  const assets = Array.isArray(release.assets) ? release.assets : [];
-  const exeAsset = assets.find((a) => /\.exe$/i.test(a.name || '')) || null;
-  const exeUrl = exeAsset ? exeAsset.browser_download_url : '';
-  const exeSizeMb = exeAsset && exeAsset.size ? (exeAsset.size / (1024 * 1024)).toFixed(1) : '';
-
-  const rawChanges = extractRussianSectionFromChangelog(tag) || extractRussianFromReleaseBody(release.body);
-  let formattedChanges = markdownToTelegramHtml(rawChanges);
-  if (formattedChanges.length > 2800) {
-    formattedChanges = `${formattedChanges.slice(0, 2790)}\n...`;
-  }
-
-  const lines = [
-    `🌌 <b>Black hole Browser ${escapeHtml(tag)}</b>`,
-    ''
-  ];
-
-  if (formattedChanges) {
-    lines.push('<b>Что нового:</b>');
-    lines.push(formattedChanges);
-    lines.push('');
-  }
-
-  lines.push(`🔗 <b>Релиз на GitHub:</b> <a href="${escapeHtml(releaseUrl)}">${escapeHtml(tag)}</a>`);
-  if (exeUrl) {
-    const sizeNote = exeSizeMb ? ` (${exeSizeMb} МБ)` : '';
-    lines.push(`📥 <b>Установщик (.exe):</b> <a href="${escapeHtml(exeUrl)}">${escapeHtml(exeAsset.name)}</a>${escapeHtml(sizeNote)}`);
-  }
-
-  const messageText = lines.join('\n').slice(0, 4096);
-  const buttons = [];
-  if (exeUrl) buttons.push({ text: '📥 Скачать .exe установщик', url: exeUrl });
-  buttons.push({ text: '🌐 GitHub Релиз', url: releaseUrl });
-
   const me = await tgCall('getMe');
   console.log(`Bot verified: @${me.username} (id=${me.id})`);
 
@@ -185,6 +150,49 @@ async function main() {
 
   const member = await tgCall('getChatMember', { chat_id: chat.id, user_id: me.id });
   console.log(`Bot status in channel: ${member.status}, can_post_messages=${member.can_post_messages}`);
+
+  let messageText = '';
+  let buttons = [];
+
+  if (CUSTOM_MESSAGE) {
+    messageText = CUSTOM_MESSAGE.slice(0, 4096);
+    buttons = [{ text: '🌐 GitHub проекта', url: `https://github.com/${REPO}` }];
+  } else {
+    const release = await getTargetRelease();
+    const tag = release.tag_name || 'unknown';
+    const releaseUrl = release.html_url || `https://github.com/${REPO}/releases/tag/${tag}`;
+    const assets = Array.isArray(release.assets) ? release.assets : [];
+    const exeAsset = assets.find((a) => /\.exe$/i.test(a.name || '')) || null;
+    const exeUrl = exeAsset ? exeAsset.browser_download_url : '';
+    const exeSizeMb = exeAsset && exeAsset.size ? (exeAsset.size / (1024 * 1024)).toFixed(1) : '';
+
+    const rawChanges = extractRussianSectionFromChangelog(tag) || extractRussianFromReleaseBody(release.body);
+    let formattedChanges = markdownToTelegramHtml(rawChanges);
+    if (formattedChanges.length > 2800) {
+      formattedChanges = `${formattedChanges.slice(0, 2790)}\n...`;
+    }
+
+    const lines = [
+      `🌌 <b>Black hole Browser ${escapeHtml(tag)}</b>`,
+      ''
+    ];
+
+    if (formattedChanges) {
+      lines.push('<b>Что нового:</b>');
+      lines.push(formattedChanges);
+      lines.push('');
+    }
+
+    lines.push(`🔗 <b>Релиз на GitHub:</b> <a href="${escapeHtml(releaseUrl)}">${escapeHtml(tag)}</a>`);
+    if (exeUrl) {
+      const sizeNote = exeSizeMb ? ` (${exeSizeMb} МБ)` : '';
+      lines.push(`📥 <b>Установщик (.exe):</b> <a href="${escapeHtml(exeUrl)}">${escapeHtml(exeAsset.name)}</a>${escapeHtml(sizeNote)}`);
+    }
+
+    messageText = lines.join('\n').slice(0, 4096);
+    if (exeUrl) buttons.push({ text: '📥 Скачать .exe установщик', url: exeUrl });
+    buttons.push({ text: '🌐 GitHub Релиз', url: releaseUrl });
+  }
 
   if (DRY_RUN) {
     console.log('DRY_RUN=true -> skipping sendMessage. Preview:');
@@ -197,7 +205,7 @@ async function main() {
     text: messageText,
     parse_mode: 'HTML',
     link_preview_options: { is_disabled: true },
-    reply_markup: { inline_keyboard: [buttons] }
+    reply_markup: buttons.length ? { inline_keyboard: [buttons] } : undefined
   });
   console.log(`SENT_MESSAGE_ID: ${sent.message_id} in ${TG_CHAT_ID}`);
 }

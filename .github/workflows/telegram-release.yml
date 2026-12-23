@@ -9,6 +9,10 @@ on:
         description: 'Release tag (e.g. v1.16.4.2; empty = latest release)'
         required: false
         default: ''
+      custom_message:
+        description: 'Optional custom Telegram HTML post instead of a release changelog'
+        required: false
+        default: ''
       dry_run:
         description: 'Verify bot & preview message without posting'
         required: false
@@ -36,5 +40,6 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           RELEASE_TAG: ${{ github.event.inputs.tag }}
+          CUSTOM_MESSAGE: ${{ github.event.inputs.custom_message }}
           DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: node scripts/post_telegram_release.js
