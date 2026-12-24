@@ -110,39 +110,232 @@ class InstallEngine {
     return path.join(localAppData, 'Programs', 'Black hole Browser');
   }
 
-  async checkInstalledStatus(targetPath) {
-    const defaultPath = this.getDefaultInstallPath();
-    const pathsToCheck = [
-      targetPath,
-      defaultPath,
-      path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Black hole Browser')
-    ].filter(Boolean);
+  normalizeCandidateDir(rawPath) {
+    if (!rawPath || typeof rawPath !== 'string') return '';
+    let p = rawPath.trim().replace(/^"+|"+$/g, '');
+    if (!p) return '';
+    // Collapse accidental double backslashes inside Windows paths (except leading UNC \\)
+    p = p.replace(/^([a-zA-Z]:)\\+/, '$1\\').replace(/(?!^)\\\\+/g, '\\');
+    p = p.replace(/,\s*-?\d+$/, '').trim().replace(/^"+|"+$/g, '');
+    if (!p) return '';
+    const lower = p.toLowerCase();
+    if (lower.endsWith('.exe') || lower.endsWith('.bat') || lower.endsWith('.ico')) {
+      p = path.dirname(p);
+    }
+    p = p.replace(/[\\/]+$/, '');
+    return p;
+  }
 
-    for (const p of pathsToCheck) {
-      try {
-        const exePath = path.join(p, 'Black hole Browser.exe');
-        if (fs.existsSync(exePath)) {
-          let detectedVersion = this.getInstallerVersion();
+  extractPathFromCommand(cmd) {
+    if (!cmd || typeof cmd !== 'string') return '';
+    const trimmed = cmd.trim();
+    const quoted = trimmed.match(/^"([^"]+\.exe)"/i);
+    if (quoted && quoted[1]) return this.normalizeCandidateDir(quoted[1]);
+    const unquoted = trimmed.match(/^([a-zA-Z]:\\[^\r\n"]+?\.exe)\b/i);
+    if (unquoted && unquoted[1]) return this.normalizeCandidateDir(unquoted[1]);
+    return this.normalizeCandidateDir(trimmed);
+  }
+
+  async discoverWindowsInstallLocations() {
+    const candidates = [];
+    const seen = new Set();
+    const addCandidate = (raw, isCommand = false) => {
+      const dir = isCommand ? this.extractPathFromCommand(raw) : this.normalizeCandidateDir(raw);
+      if (!dir) return;
+      const key = dir.toLowerCase();
+      // Never treat local dev/packaging folders as user installations to overwrite
+      if (
+        key.includes('\\dist\\') ||
+        key.includes('\\dist_clean\\') ||
+        key.includes('\\dist_installer\\') ||
+        key.includes('\\app_payload') ||
+        key.endsWith('\\dist') ||
+        key.endsWith('\\dist_clean')
+      ) {
+        return;
+      }
+      if (seen.has(key)) return;
+      seen.add(key);
+      candidates.push(dir);
+    };
+
+    if (process.platform === 'win32') {
+      const psProbe = `
+        $OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        $items = New-Object System.Collections.Generic.List[string]
+
+        try {
+          Get-Process -Name 'Black hole Browser' -ErrorAction SilentlyContinue | ForEach-Object {
+            if ($_.Path) { [void]$items.Add("PROC|" + $_.Path) }
+          }
+        } catch {}
+
+        $regProps = @(
+          @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BlackHoleBrowser', 'InstallLocation'),
+          @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BlackHoleBrowser', 'UninstallString'),
+          @('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BlackHoleBrowser', 'DisplayIcon'),
+          @('HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BlackHoleBrowser', 'InstallLocation'),
+          @('HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BlackHoleBrowser', 'UninstallString'),
+          @('HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BlackHoleBrowser', 'InstallLocation'),
+          @('HKCU:\\Software\\Clients\\StartMenuInternet\\Black hole Browser\\shell\\open\\command', '(default)'),
+          @('HKCU:\\Software\\Clients\\StartMenuInternet\\Black hole Browser\\Capabilities', 'ApplicationIcon'),
+          @('HKCU:\\Software\\Clients\\StartMenuInternet\\BlackHoleBrowser\\shell\\open\\command', '(default)'),
+          @('HKCU:\\Software\\Clients\\StartMenuInternet\\BlackHoleBrowser\\Capabilities', 'ApplicationIcon'),
+          @('HKCU:\\Software\\Classes\\BlackHoleHTML\\shell\\open\\command', '(default)'),
+          @('HKCU:\\Software\\Classes\\BlackHoleHTML\\DefaultIcon', '(default)')
+        )
+        foreach ($rp in $regProps) {
           try {
-            const pkgPath = path.join(p, 'resources', 'app', 'package.json');
-            if (fs.existsSync(pkgPath)) {
-              const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
-              if (pkg && pkg.version) detectedVersion = pkg.version;
+            $k = $rp[0]; $v = $rp[1]
+            if (Test-Path $k) {
+              $obj = Get-ItemProperty -Path $k -ErrorAction SilentlyContinue
+              $val = $obj.$v
+              if ($val -and ($val -is [string])) { [void]$items.Add("CMD|" + $val) }
             }
-          } catch (e) {}
+          } catch {}
+        }
+
+        try {
+          $sh = New-Object -ComObject WScript.Shell
+          $topDirs = @(
+            [Environment]::GetFolderPath('Desktop'),
+            [Environment]::GetFolderPath('CommonDesktopDirectory')
+          ) | Where-Object { $_ -and (Test-Path $_) }
+          foreach ($d in $topDirs) {
+            Get-ChildItem -Path $d -Filter '*Black*hole*Browser*.lnk' -ErrorAction SilentlyContinue | ForEach-Object {
+              try {
+                $t = $sh.CreateShortcut($_.FullName).TargetPath
+                if ($t) { [void]$items.Add("PATH|" + $t) }
+              } catch {}
+            }
+          }
+          $progDirs = @(
+            [Environment]::GetFolderPath('Programs'),
+            [Environment]::GetFolderPath('CommonPrograms')
+          ) | Where-Object { $_ -and (Test-Path $_) }
+          foreach ($d in $progDirs) {
+            Get-ChildItem -Path $d -Filter '*Black*hole*Browser*.lnk' -Recurse -Depth 1 -ErrorAction SilentlyContinue | ForEach-Object {
+              try {
+                $t = $sh.CreateShortcut($_.FullName).TargetPath
+                if ($t) { [void]$items.Add("PATH|" + $t) }
+              } catch {}
+            }
+          }
+        } catch {}
+
+        try {
+          [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.IsReady -and $_.DriveType -eq 'Fixed' } | ForEach-Object {
+            $r = $_.RootDirectory.FullName
+            [void]$items.Add("PATH|" + (Join-Path $r 'Black hole Browser'))
+            [void]$items.Add("PATH|" + (Join-Path $r 'Programs\\Black hole Browser'))
+            [void]$items.Add("PATH|" + (Join-Path $r 'Program Files\\Black hole Browser'))
+            [void]$items.Add("PATH|" + (Join-Path $r 'Apps\\Black hole Browser'))
+          }
+        } catch {}
+
+        $items -join "\`n"
+      `;
+
+      const out = await this.runPowerShellOutput(psProbe, 4000);
+      if (out) {
+        for (const line of out.split(/\r?\n/)) {
+          if (!line) continue;
+          const sep = line.indexOf('|');
+          if (sep === -1) continue;
+          const kind = line.slice(0, sep);
+          const payload = line.slice(sep + 1);
+          addCandidate(payload, kind === 'CMD');
+        }
+      }
+    }
+
+    const envPaths = [
+      this.getDefaultInstallPath(),
+      process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Black hole Browser') : '',
+      path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Black hole Browser'),
+      process.env['PROGRAMFILES(X86)'] ? path.join(process.env['PROGRAMFILES(X86)'], 'Black hole Browser') : '',
+      process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'Black hole Browser') : '',
+      process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'Desktop', 'Black hole Browser') : '',
+      process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'Downloads', 'Black hole Browser') : '',
+      'C:\\Black hole Browser'
+    ];
+    for (const ep of envPaths) {
+      addCandidate(ep, false);
+    }
+
+    return candidates;
+  }
+
+  readInstalledVersionAt(installDir) {
+    let detectedVersion = '';
+    try {
+      const vJsonPath = path.join(installDir, 'resources', 'app', 'version.json');
+      if (fs.existsSync(vJsonPath)) {
+        const vObj = JSON.parse(fs.readFileSync(vJsonPath, 'utf8'));
+        if (vObj && vObj.version) detectedVersion = vObj.version;
+      }
+    } catch (e) {}
+    if (!detectedVersion) {
+      try {
+        const pkgPath = path.join(installDir, 'resources', 'app', 'package.json');
+        if (fs.existsSync(pkgPath)) {
+          const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+          if (pkg && pkg.version) detectedVersion = pkg.version;
+        }
+      } catch (e) {}
+    }
+    return detectedVersion || this.getInstallerVersion();
+  }
+
+  async checkInstalledStatus(targetPath, options = {}) {
+    const defaultPath = this.getDefaultInstallPath();
+    const autoDiscover = !(options && options.autoDiscover === false);
+    const normalizedTarget = this.normalizeCandidateDir(targetPath);
+
+    const checkOneDir = (dir) => {
+      if (!dir) return null;
+      try {
+        const exePath = path.join(dir, 'Black hole Browser.exe');
+        if (fs.existsSync(exePath)) {
           return {
             isInstalled: true,
-            installPath: p,
-            version: detectedVersion
+            installPath: dir,
+            version: this.readInstalledVersionAt(dir)
           };
         }
       } catch (e) {}
+      return null;
+    };
+
+    if (normalizedTarget) {
+      const directHit = checkOneDir(normalizedTarget);
+      if (directHit) {
+        return { ...directHit, autoDetected: false };
+      }
+    }
+
+    if (!autoDiscover) {
+      return {
+        isInstalled: false,
+        installPath: normalizedTarget || defaultPath,
+        version: '',
+        autoDetected: false
+      };
+    }
+
+    const discoveredDirs = await this.discoverWindowsInstallLocations();
+    for (const dir of discoveredDirs) {
+      const hit = checkOneDir(dir);
+      if (hit) {
+        return { ...hit, autoDetected: true };
+      }
     }
 
     return {
       isInstalled: false,
-      installPath: defaultPath,
-      version: ''
+      installPath: normalizedTarget || defaultPath,
+      version: '',
+      autoDetected: false
     };
   }
 
@@ -313,16 +506,23 @@ exit
     } catch (e) {}
 
     // 2. PowerShell script to register classes, uninstaller in Control Panel & default browser
+    const psQ = (s) => `'${String(s || '').replace(/'/g, "''")}'`;
     const psCommands = `
+      $exePath = ${psQ(exePath)}
+      $iconPath = ${psQ(iconPath)}
+      $uninstPath = ${psQ(uninstScriptPath)}
+      $installDir = ${psQ(targetDir)}
+      $ver = ${psQ(this.getInstallerVersion())}
+
       # Registry uninstaller
       $uninstKey = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\BlackHoleBrowser"
       New-Item -Path $uninstKey -Force | Out-Null
       Set-ItemProperty -Path $uninstKey -Name "DisplayName" -Value "Black hole Browser"
-      Set-ItemProperty -Path $uninstKey -Name "DisplayVersion" -Value "${this.getInstallerVersion()}"
+      Set-ItemProperty -Path $uninstKey -Name "DisplayVersion" -Value $ver
       Set-ItemProperty -Path $uninstKey -Name "Publisher" -Value "Karasu x Gemini"
-      Set-ItemProperty -Path $uninstKey -Name "DisplayIcon" -Value "${iconPath.replace(/\\/g, '\\\\')},0"
-      Set-ItemProperty -Path $uninstKey -Name "UninstallString" -Value """${uninstScriptPath.replace(/\\/g, '\\\\')}"""
-      Set-ItemProperty -Path $uninstKey -Name "InstallLocation" -Value "${targetDir.replace(/\\/g, '\\\\')}"
+      Set-ItemProperty -Path $uninstKey -Name "DisplayIcon" -Value "$iconPath,0"
+      Set-ItemProperty -Path $uninstKey -Name "UninstallString" -Value ('"' + $uninstPath + '"')
+      Set-ItemProperty -Path $uninstKey -Name "InstallLocation" -Value $installDir
       Set-ItemProperty -Path $uninstKey -Name "NoModify" -Value 1 -Type DWord
       Set-ItemProperty -Path $uninstKey -Name "NoRepair" -Value 1 -Type DWord
 
@@ -331,9 +531,9 @@ exit
       New-Item -Path $htmlKey -Force | Out-Null
       Set-ItemProperty -Path $htmlKey -Name "(default)" -Value "Black hole HTML Document"
       New-Item -Path "$htmlKey\\DefaultIcon" -Force | Out-Null
-      Set-ItemProperty -Path "$htmlKey\\DefaultIcon" -Name "(default)" -Value "${iconPath.replace(/\\/g, '\\\\')},0"
+      Set-ItemProperty -Path "$htmlKey\\DefaultIcon" -Name "(default)" -Value "$iconPath,0"
       New-Item -Path "$htmlKey\\shell\\open\\command" -Force | Out-Null
-      Set-ItemProperty -Path "$htmlKey\\shell\\open\\command" -Name "(default)" -Value """${exePath.replace(/\\/g, '\\\\')}"" ""%1"""
+      Set-ItemProperty -Path "$htmlKey\\shell\\open\\command" -Name "(default)" -Value ('"' + $exePath + '" "%1"')
 
       # URL Protocols
       New-Item -Path "HKCU:\\Software\\Classes\\http\\OpenWithProgids" -Force | Out-Null
@@ -348,7 +548,7 @@ exit
       New-Item -Path "$clientKey\\Capabilities" -Force | Out-Null
       Set-ItemProperty -Path "$clientKey\\Capabilities" -Name "ApplicationName" -Value "Black hole Browser"
       Set-ItemProperty -Path "$clientKey\\Capabilities" -Name "ApplicationDescription" -Value "Ultra-fast Dark Chromium Browser"
-      Set-ItemProperty -Path "$clientKey\\Capabilities" -Name "ApplicationIcon" -Value "${iconPath.replace(/\\/g, '\\\\')},0"
+      Set-ItemProperty -Path "$clientKey\\Capabilities" -Name "ApplicationIcon" -Value "$iconPath,0"
       New-Item -Path "$clientKey\\Capabilities\\FileAssociations" -Force | Out-Null
       Set-ItemProperty -Path "$clientKey\\Capabilities\\FileAssociations" -Name ".htm" -Value "BlackHoleHTML"
       Set-ItemProperty -Path "$clientKey\\Capabilities\\FileAssociations" -Name ".html" -Value "BlackHoleHTML"
@@ -365,7 +565,8 @@ exit
 
   runPowerShell(script) {
     return new Promise((resolve) => {
-      const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+      const encoded = Buffer.from(String(script || ''), 'utf16le').toString('base64');
+      const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
         windowsHide: true
       });
       child.on('close', () => resolve());
@@ -373,10 +574,61 @@ exit
     });
   }
 
+  runPowerShellOutput(script, timeoutMs = 4000) {
+    return new Promise((resolve) => {
+      const encoded = Buffer.from(String(script || ''), 'utf16le').toString('base64');
+      let stdout = '';
+      let settled = false;
+      const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], {
+        windowsHide: true
+      });
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(val);
+      };
+      const timer = setTimeout(() => {
+        try { child.kill(); } catch (e) {}
+        finish(stdout);
+      }, timeoutMs);
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk.toString('utf8');
+      });
+      child.on('close', () => finish(stdout));
+      child.on('error', () => finish(''));
+    });
+  }
+
+  async stopRunningBrowserForUpdate(targetDir) {
+    if (process.platform !== 'win32') return;
+    const normalizedDir = this.normalizeCandidateDir(targetDir);
+    const dirPrefix = normalizedDir ? `${normalizedDir.toLowerCase()}\\` : '';
+    const escapedPrefix = dirPrefix.replace(/'/g, "''");
+    const stopScript = `
+      Get-Process -Name 'Black hole Browser' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      if ('${escapedPrefix}') {
+        @('winws', 'winws2', 'ciadpi') | ForEach-Object {
+          Get-Process -Name $_ -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -and $_.Path.ToLower().StartsWith('${escapedPrefix}')
+          } | Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+      }
+    `;
+    await this.runPowerShellOutput(stopScript, 4000);
+    await new Promise(r => setTimeout(r, 400));
+  }
+
   async install(options) {
-    const targetDir = options.targetPath || this.getDefaultInstallPath();
+    const targetDir = this.normalizeCandidateDir(options.targetPath) || this.getDefaultInstallPath();
 
     try {
+      const isUpdatingExisting = fs.existsSync(path.join(targetDir, 'Black hole Browser.exe'));
+      if (isUpdatingExisting) {
+        this.notifyProgress(3, 'Закрытие запущенного браузера перед обновлением...');
+        await this.stopRunningBrowserForUpdate(targetDir);
+      }
+
       this.notifyProgress(5, 'Подготовка директории установки...');
 
       const srcDir = this.getSourcePayloadDir();
@@ -386,7 +638,7 @@ exit
 
       await this.waitForPayloadReady(srcDir);
 
-      this.notifyProgress(10, 'Распаковка ядра и ресурсов Chromium...');
+      this.notifyProgress(10, isUpdatingExisting ? 'Обновление ядра и ресурсов Chromium...' : 'Распаковка ядра и ресурсов Chromium...');
       await this.copyFolderWithProgress(srcDir, targetDir, 10, 80);
 
       this.notifyProgress(85, 'Создание ярлыков...');
@@ -395,7 +647,7 @@ exit
       this.notifyProgress(92, 'Настройка реестра и ассоциаций...');
       await this.registerProtocolsAndUninstaller(targetDir, options.makeDefault);
 
-      this.notifyProgress(100, 'Установка успешно завершена! 🚀');
+      this.notifyProgress(100, isUpdatingExisting ? 'Обновление успешно завершено! 🚀' : 'Установка успешно завершена! 🚀');
       await new Promise(r => setTimeout(r, 600));
 
       this.notifyComplete(targetDir, options.launchAfter);

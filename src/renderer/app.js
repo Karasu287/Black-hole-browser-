@@ -143,17 +143,30 @@ async function init() {
     const idx = currentTabs.findIndex(t => t.id === state.id);
     if (idx >= 0) {
       const prev = currentTabs[idx];
+      const needsFullRender = prev.isPinned !== state.isPinned ||
+                              prev.groupId !== state.groupId ||
+                              prev.isActive !== state.isActive ||
+                              prev.isPlayingAudio !== state.isPlayingAudio ||
+                              prev.isMuted !== state.isMuted ||
+                              prev.isSleeping !== state.isSleeping ||
+                              prev.isSplitSecondary !== state.isSplitSecondary;
       const hasVisualChanged = prev.title !== state.title ||
                                prev.url !== state.url ||
                                prev.favicon !== state.favicon ||
                                prev.isLoading !== state.isLoading ||
                                prev.isPlayingAudio !== state.isPlayingAudio ||
+                               prev.isMuted !== state.isMuted ||
                                prev.isSleeping !== state.isSleeping ||
                                prev.isPinned !== state.isPinned ||
                                prev.isSplitSecondary !== state.isSplitSecondary;
       currentTabs[idx] = { ...prev, ...state };
-      if (hasVisualChanged) {
+      if (needsFullRender) {
         renderTabs();
+      } else if (hasVisualChanged) {
+        const patched = patchTabVisualsInPlace(currentTabs[idx]);
+        if (!patched) {
+          renderTabs();
+        }
       }
     }
     if (state.id === activeTabId) {
@@ -412,9 +425,104 @@ function setupTabsListDragDrop() {
 }
 
 // --- Tabs Management ---
-function renderTabs() {
-  tabsListEl.innerHTML = '';
+const DEFAULT_TAB_GLOBE_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`;
+const TAB_SPINNER_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" class="spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+const failedTabFavicons = new Set();
+
+function renderTabFavicon(containerEl, tab, cachedImg = null) {
+  if (!containerEl) return;
+  const favUrl = (tab && tab.favicon && !failedTabFavicons.has(tab.favicon)) ? String(tab.favicon) : '';
+  const iconKey = tab && tab.isLoading ? 'loading' : (favUrl ? `url:${favUrl}` : 'globe');
+
+  if (containerEl.dataset.iconKey === iconKey) {
+    return;
+  }
+
+  containerEl.dataset.iconKey = iconKey;
+  if (tab && tab.isLoading) {
+    containerEl.innerHTML = TAB_SPINNER_SVG;
+    return;
+  }
+  if (favUrl) {
+    if (cachedImg && cachedImg.dataset && cachedImg.dataset.rawSrc === favUrl && cachedImg.complete && cachedImg.naturalWidth > 0) {
+      containerEl.innerHTML = '';
+      containerEl.appendChild(cachedImg);
+      return;
+    }
+    const img = document.createElement('img');
+    img.dataset.rawSrc = favUrl;
+    img.alt = '';
+    img.decoding = 'async';
+    img.addEventListener('error', () => {
+      failedTabFavicons.add(favUrl);
+      if (containerEl.dataset.iconKey === `url:${favUrl}`) {
+        containerEl.dataset.iconKey = 'globe';
+        containerEl.innerHTML = DEFAULT_TAB_GLOBE_SVG;
+      }
+    }, { once: true });
+    img.src = favUrl;
+    containerEl.innerHTML = '';
+    containerEl.appendChild(img);
+    return;
+  }
+  containerEl.innerHTML = DEFAULT_TAB_GLOBE_SVG;
+}
+
+function patchTabVisualsInPlace(tab) {
+  if (!tab) return false;
+  const selectorId = String(tab.id).replace(/"/g, '\\"');
+  const tabEl = tabsListEl ? tabsListEl.querySelector(`.browser-tab[data-tab-id="${selectorId}"]`) : null;
+  if (!tabEl) return false;
+
+  const isSplitSec = Boolean(tab.isSplitSecondary);
+  tabEl.classList.toggle('is-split-secondary', isSplitSec);
+  tabEl.classList.toggle('sleeping', Boolean(tab.isSleeping));
+
+  const favEl = tabEl.querySelector('.tab-favicon');
+  renderTabFavicon(favEl, tab);
+
+  const titleEl = tabEl.querySelector('.tab-title');
+  if (titleEl) titleEl.textContent = tab.title || 'Новая вкладка';
+
   const verticalTabsListEl = document.getElementById('vertical-tabs-list');
+  const vtabEl = verticalTabsListEl ? verticalTabsListEl.querySelector(`.vtab-item[data-tab-id="${selectorId}"]`) : null;
+  if (vtabEl) {
+    vtabEl.classList.toggle('is-split-secondary', isSplitSec);
+    vtabEl.classList.toggle('sleeping', Boolean(tab.isSleeping));
+    vtabEl.title = tab.title ? `${tab.title}\n${tab.url || ''}` : 'Вкладка';
+    const vFavEl = vtabEl.querySelector('.vtab-favicon');
+    renderTabFavicon(vFavEl, tab);
+    const vTitleEl = vtabEl.querySelector('.vtab-title');
+    if (vTitleEl) vTitleEl.textContent = tab.title || 'Новая вкладка';
+  }
+
+  return true;
+}
+
+function renderTabs() {
+  const existingHorizImgs = new Map();
+  if (tabsListEl) {
+    tabsListEl.querySelectorAll('.browser-tab').forEach((el) => {
+      const id = el.dataset.tabId;
+      const img = el.querySelector('.tab-favicon img');
+      if (id && img && img.dataset.rawSrc) {
+        existingHorizImgs.set(id, img);
+      }
+    });
+  }
+  const verticalTabsListEl = document.getElementById('vertical-tabs-list');
+  const existingVertImgs = new Map();
+  if (verticalTabsListEl) {
+    verticalTabsListEl.querySelectorAll('.vtab-item').forEach((el) => {
+      const id = el.dataset.tabId;
+      const img = el.querySelector('.vtab-favicon img');
+      if (id && img && img.dataset.rawSrc) {
+        existingVertImgs.set(id, img);
+      }
+    });
+  }
+
+  tabsListEl.innerHTML = '';
   if (verticalTabsListEl) verticalTabsListEl.innerHTML = '';
 
   const renderedGroupHeaders = new Set();
@@ -596,16 +704,10 @@ function renderTabs() {
     if (tab.groupId) tabEl.dataset.groupId = tab.groupId;
     tabEl.draggable = true;
 
-    // Favicon
+    // Favicon (reuses loaded <img> to eliminate tab-bar flicker; falls back to neutral globe SVG, never google.com)
     const faviconEl = document.createElement('div');
     faviconEl.className = 'tab-favicon';
-    if (tab.isLoading) {
-      faviconEl.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" class="spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
-    } else if (tab.favicon) {
-      faviconEl.innerHTML = `<img src="${tab.favicon}" onerror="this.src='https://www.google.com/favicon.ico'">`;
-    } else {
-      faviconEl.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>`;
-    }
+    renderTabFavicon(faviconEl, tab, existingHorizImgs.get(String(tab.id)) || null);
     tabEl.appendChild(faviconEl);
 
     // Title
@@ -710,8 +812,9 @@ function renderTabs() {
       try {
         const ghost = document.createElement('div');
         ghost.className = 'blackhole-drag-ghost';
-        const favHtml = tab.favicon
-          ? `<img src="${tab.favicon}" onerror="this.src='https://www.google.com/favicon.ico'">`
+        const safeFav = (tab.favicon && !failedTabFavicons.has(tab.favicon)) ? tab.favicon : '';
+        const favHtml = safeFav
+          ? `<img src="${safeFav}" onerror="this.style.display='none'">`
           : '🪐';
         const titleTxt = (tab.title || 'Новая вкладка').slice(0, 24);
         ghost.innerHTML = `<span class="ghost-favicon">${favHtml}</span><span class="ghost-title">${titleTxt}</span>`;
@@ -875,13 +978,7 @@ function renderTabs() {
       // Favicon
       const vFavEl = document.createElement('div');
       vFavEl.className = 'vtab-favicon';
-      if (tab.isLoading) {
-        vFavEl.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" class="spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
-      } else if (tab.favicon) {
-        vFavEl.innerHTML = `<img src="${tab.favicon}" onerror="this.src='https://www.google.com/favicon.ico'">`;
-      } else {
-        vFavEl.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1 4-10z"></path></svg>`;
-      }
+      renderTabFavicon(vFavEl, tab, existingVertImgs.get(String(tab.id)) || null);
       vtabEl.appendChild(vFavEl);
 
       // Title

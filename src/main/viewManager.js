@@ -648,18 +648,30 @@ class ViewManager {
     try {
       if (!targetWc || targetWc.isDestroyed()) return;
       if (willNavigateEvent && willNavigateEvent.isMainFrame === false) return;
-      const desiredUA = this.isGoogleAuthUrl(targetUrl) ? GOOGLE_AUTH_UA : DEFAULT_CHROME_UA;
+      const isTargetGoogleAuth = this.isGoogleAuthUrl(targetUrl);
+      const desiredUA = isTargetGoogleAuth ? GOOGLE_AUTH_UA : DEFAULT_CHROME_UA;
       const prevUA = typeof targetWc.getUserAgent === 'function' ? targetWc.getUserAgent() : '';
       if (prevUA !== desiredUA) {
         targetWc.setUserAgent(desiredUA);
+        // Only restart navigation when switching INTO Google Auth (so BotGuard sees Android UA on navigator.userAgent).
+        // Never cancel/restart when leaving Google Auth (preserves POST callbacks and prevents auth redirect loops).
         if (
+          isTargetGoogleAuth &&
           willNavigateEvent &&
           typeof willNavigateEvent.preventDefault === 'function' &&
           !willNavigateEvent.isSameDocument &&
           targetUrl &&
           /^https?:\/\//i.test(targetUrl)
         ) {
-          // Electron 33 keeps the prior renderer navigator.userAgent unless the new UA is set before loadURL starts.
+          const now = Date.now();
+          if (!targetWc._uaRestartHistory) targetWc._uaRestartHistory = [];
+          targetWc._uaRestartHistory = targetWc._uaRestartHistory.filter((entry) => now - entry.ts < 5000);
+          const sameUrlCount = targetWc._uaRestartHistory.filter((entry) => entry.url === targetUrl).length;
+          if (sameUrlCount >= 2 || targetWc._uaRestartHistory.length >= 4) {
+            return;
+          }
+          targetWc._uaRestartHistory.push({ url: targetUrl, ts: now });
+
           willNavigateEvent.preventDefault();
           setImmediate(() => {
             try {
@@ -1026,13 +1038,14 @@ class ViewManager {
       tab._lastCrashTime = now;
 
       if (tab._crashCount <= 2) {
+        const retryDelayMs = tab._crashCount === 1 ? 800 : 2000;
         setTimeout(() => {
           try {
             if (tab && !tab.isSleeping && tab.view && tab.view.webContents && !tab.view.webContents.isDestroyed()) {
               tab.view.webContents.reload();
             }
           } catch (e) {}
-        }, 400);
+        }, retryDelayMs);
       } else {
         console.warn(`[Black hole Shield] Tab ${tabId} exited multiple times. Putting to sleep to prevent browser crash.`);
         this.hibernateTab(tabId);
@@ -1139,6 +1152,13 @@ class ViewManager {
       const tab = this.tabs.get(tabId);
       if (tab) {
         tab._isMainFrameNavigating = false;
+        if (tab._crashResetTimer) clearTimeout(tab._crashResetTimer);
+        if (tab._crashCount) {
+          tab._crashResetTimer = setTimeout(() => {
+            if (tab && !tab.isSleeping) tab._crashCount = 0;
+          }, 10000);
+          if (tab._crashResetTimer.unref) tab._crashResetTimer.unref();
+        }
         if (tab.isLoading) {
           tab.isLoading = false;
           tab.canGoBack = getCanGoBack();

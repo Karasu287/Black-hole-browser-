@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('installerAPI', {
   getDefaultInstallPath: () => ipcRenderer.invoke('get-default-install-path'),
   getInstallerVersion: () => ipcRenderer.invoke('get-installer-version'),
-  checkInstalledStatus: (customPath) => ipcRenderer.invoke('check-installed-status', customPath),
+  checkInstalledStatus: (customPath, options) => ipcRenderer.invoke('check-installed-status', customPath, options),
   browseInstallPath: (currentPath) => ipcRenderer.invoke('browse-install-path', currentPath),
   startInstall: (options) => ipcRenderer.send('start-install', options),
   startUninstall: (targetPath) => ipcRenderer.send('start-uninstall', targetPath),

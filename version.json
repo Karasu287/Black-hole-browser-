@@ -1,12 +1,15 @@
 {
-  "version": "1.16.4.3",
+  "version": "1.16.5",
   "releaseDate": "2026-12-24",
-  "title": "Black Hole Browser v1.16.4.3 (Google Account Sign-In & OAuth Fix)",
+  "title": "Black Hole Browser v1.16.5 (Consolidated 1.16.4.x + Stability & Installer Fixes)",
   "changelog": [
-    "Исправлен баг со входом в Google-аккаунт (цикл возврата на экран выбора аккаунта и вход через Google на сайтах вроде Twitch)",
-    "Добавлена корректная поддержка OAuth-попапов с сохранением window.opener и чистое переключение User-Agent без отключения нативных функций браузера на страницах авторизации"
+    "Все изменения и исправления из подверсий 1.16.4 (1.16.4.1, 1.16.4.2, 1.16.4.3) объединены в единый стабильный релиз v1.16.5",
+    "Установщик теперь автоматически находит уже установленный браузер на ПК (процесс, реестр, ярлыки, корни дисков), подставляет его путь для обновления и корректно закрывает запущенный экземпляр перед перезаписью",
+    "Исправлено мерцание иконок вкладок и подмена упавших иконок на логотип Google — добавлены кэш ошибок и нейтральная иконка глобуса, а загрузка фавиконок сначала идёт напрямую с сайта",
+    "Добавлена защита от циклических перезагрузок страниц в syncViewUserAgent (ограничение повторов и сохранение POST-редиректов) и плавный backoff при восстановлении вкладки",
+    "Очищено поведение tabPreload на обычных сайтах и страницах Google: сохранено нативное navigator.webdriver === false, webstorePrivate ограничен магазином Chrome Web Store, пропущены патчи на google.*/sorry"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.4.3/Black_Hole_Browser_Setup_v1.16.4.3.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.4.3",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.5/Black_Hole_Browser_Setup_v1.16.5.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.5",
   "mandatory": false
 }

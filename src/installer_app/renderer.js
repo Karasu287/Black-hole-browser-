@@ -58,23 +58,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   pathInput.value = defPathRes || 'C:\\Program Files\\Black hole Browser';
 
-  // Initialize installed status
-  async function refreshInstalledStatus() {
+  // Detect installed status (autoDiscover=true on startup finds existing install anywhere on PC)
+  async function refreshInstalledStatus(autoDiscover = false) {
     try {
       if (window.installerAPI && typeof window.installerAPI.checkInstalledStatus === 'function') {
-        const info = await window.installerAPI.checkInstalledStatus(pathInput.value);
+        const currentInput = autoDiscover ? '' : pathInput.value;
+        const info = await window.installerAPI.checkInstalledStatus(currentInput, { autoDiscover });
         if (info && info.isInstalled) {
           isInstalled = true;
           installedTargetPath = info.installPath;
-          if (info.installPath && !pathInput.value) {
+          if (info.installPath && (autoDiscover || !pathInput.value.trim())) {
             pathInput.value = info.installPath;
           }
           installedBanner.style.display = 'flex';
-          installedText.textContent = `Обнаружена установленная версия (v${info.version || currentInstallerVersion})`;
+          installedText.textContent = `Обнаружена установленная версия (v${info.version || currentInstallerVersion}) — обновление`;
           btnInstallLabel.textContent = '⚡ ОБНОВИТЬ / ПЕРЕУСТАНОВИТЬ';
           btnUninstall.style.display = 'flex';
         } else {
           isInstalled = false;
+          if (autoDiscover && !pathInput.value.trim()) {
+            pathInput.value = (info && info.installPath) || defPathRes || 'C:\\Program Files\\Black hole Browser';
+          }
           installedBanner.style.display = 'none';
           btnInstallLabel.textContent = '⚡ УСТАНОВИТЬ';
           btnUninstall.style.display = 'none';
@@ -85,10 +89,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  await refreshInstalledStatus();
+  await refreshInstalledStatus(true);
 
   pathInput.addEventListener('input', () => {
-    refreshInstalledStatus();
+    refreshInstalledStatus(false);
   });
 
   // 2. Window minimize and close

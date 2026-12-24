@@ -2,6 +2,33 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.5] — 2026-12-24
+
+### 🇬🇧 English: Consolidated v1.16.4.x Release + Stability, Favicon & Installer Fixes
+- **All `v1.16.4.x` Sub-Releases Consolidated**: combines all updates and fixes from `v1.16.4.1`, `v1.16.4.2`, and `v1.16.4.3` into a single stable build (AdBlock v2 with AdGuard/Peter Lowe lists & uBO scriptlets, minimizable bottom-left update panel, instant spare new tabs & faster `newtab.html` favicons, navigation `ReferenceError` fix, Google Account / Twitch OAuth popup fix).
+- **Installer Auto-Detection (`installEngine.js`, `main.js`, `preload.js`, `renderer.js`)**:
+  - Automatically discovers existing installations (running process, Windows Registry, `.lnk` shortcuts, fixed drive roots, standard folders; excludes local dev build directories) and fills the install path for one-click updating.
+  - Stops running `Black hole Browser.exe` (and bundled `winws`/`ciadpi` inside the target folder only) before overwriting files, reads version from `version.json`/`package.json`, and fixes double-backslash registry writes.
+- **Tab Favicon Flicker & Fallback Fix (`app.js`, `ipcHandlers.js`)**:
+  - Removed the `google.com/favicon.ico` `onerror` fallback on tabs, vertical tabs, and drag ghosts; broken icons now cache in `failedTabFavicons` and fall back to a neutral globe SVG.
+  - Added `renderTabFavicon()` and `patchTabVisualsInPlace()` with `<img>` reuse so updating one tab no longer flashes every tab icon.
+  - Prioritized direct `${origin}/favicon.ico` before third-party favicon services in `resolve-shortcut-favicon`.
+- **Reload-Loop Protection (`viewManager.js`)**:
+  - Restricted `syncViewUserAgent()` `loadURL` restarts strictly to transitions *into* Google Auth (preserving `POST` callbacks), added `_uaRestartHistory` loop guard, and adjusted `render-process-gone` retry backoff (`800ms` / `2000ms`) with a 10s stability reset.
+- **Cleaner Page Environment (`tabPreload.js`)**:
+  - Preserved native `navigator.webdriver === false`, scoped `chrome.webstorePrivate` / `chrome.webstore` / `chrome.management` stubs strictly to Chrome Web Store hosts, and skipped prototype patches on `google.*/sorry`.
+
+---
+
+### 🇷🇺 Русский: Единый релиз (все подверсии 1.16.4.x) и мелкие фиксы
+- **Объединены все подверсии `1.16.4`**: все изменения и исправления из `v1.16.4.1`, `v1.16.4.2` и `v1.16.4.3` скомпилированы в эту версию (AdBlock v2 на базах AdGuard + Peter Lowe, мини-панель обновления снизу слева, мгновенное открытие новых вкладок и кэш иконок на главной, фикс `syncViewUserAgent`, фикс входа в Google-аккаунт и OAuth-попапов Twitch).
+- **Автопоиск браузера в установщике (`installEngine.js`, `main.js`, `preload.js`, `renderer.js`)**: установщик сам находит уже установленную копию (по процессу, реестру, ярлыкам, корням дисков и стандартным папкам), сразу подставляет её путь для обновления, корректно закрывает запущенный браузер перед перезаписью файлов и пишет пути в реестр без двойных слешей.
+- **Исправлены мелькание и подмена иконок вкладок (`app.js`, `ipcHandlers.js`)**: убрана подмена сломанных фавиконок на иконку Google (теперь ставится нейтральный SVG-глобус с кэшем `failedTabFavicons`), добавлено точечное обновление вкладок без пересоздания всех `<img>`, а загрузка иконок сначала идёт напрямую с самого сайта.
+- **Защита от циклических перезагрузок страниц (`viewManager.js`)**: в `syncViewUserAgent` перезапуск `loadURL` оставлен только при переходе на страницы Google Auth и защищён лимитом повторов (`_uaRestartHistory`), увеличена задержка автовосстановления вкладки (`800 мс` / `2000 мс`) со сбросом счётчика после 10 секунд стабильной работы.
+- **Аккуратная работа на сайтах и страницах Google (`tabPreload.js`)**: сохранено нативное `navigator.webdriver === false`, эмуляция `chrome.webstorePrivate` / `chrome.webstore` / `chrome.management` ограничена Chrome Web Store, пропущена инъекция патчей на `google.*/sorry`.
+
+---
+
 ## [v1.16.4.3] — 2026-12-24
 
 ### 🇬🇧 English: Google Account Sign-In & OAuth Popup Fix

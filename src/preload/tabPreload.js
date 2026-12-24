@@ -198,6 +198,15 @@ function initStealthAndAntiDetection() {
     return;
   }
 
+  // Keep Google's own search/sorry pages free of JS prototype patches
+  const currentHost = ((window.location && window.location.hostname) || '').toLowerCase();
+  const currentPath = ((window.location && window.location.pathname) || '').toLowerCase();
+  const isGoogleSorryPage = /^(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(currentHost) && currentPath.startsWith('/sorry');
+  if (isGoogleSorryPage) {
+    return;
+  }
+  const isChromeWebStore = currentHost === 'chromewebstore.google.com' || (currentHost === 'chrome.google.com' && currentPath.startsWith('/webstore'));
+
   const stealthScript = `
     (function() {
       if (window.__eclipse_stealth_injected__) return;
@@ -226,18 +235,17 @@ function initStealthAndAntiDetection() {
 
       window.__eclipse_make_native__ = makeNative;
 
-      // 2. Hide navigator.webdriver completely & naturally
+      // 2. Keep navigator.webdriver matching standard Chrome (false, never undefined)
       try {
-        const navProto = Object.getPrototypeOf(navigator) || Navigator.prototype;
-        if ('webdriver' in navProto || 'webdriver' in navigator) {
+        if (navigator.webdriver === true) {
+          const navProto = Object.getPrototypeOf(navigator) || Navigator.prototype;
           Object.defineProperty(navProto, 'webdriver', {
-            get: makeNative(function webdriver() { return undefined; }, 'get webdriver'),
+            get: makeNative(function webdriver() { return false; }, 'get webdriver'),
             set: undefined,
             enumerable: true,
             configurable: true
           });
         }
-        try { delete navigator.webdriver; } catch(e) {}
       } catch (e) {}
 
       // 3. Realistic Native PluginArray & MimeTypeArray (5 Plugins, 2 MimeTypes matching Chrome on Windows)
@@ -434,6 +442,7 @@ function initStealthAndAntiDetection() {
           }, 'loadTimes');
         }
 
+        if (${isChromeWebStore ? 'true' : 'false'}) {
         if (!window.chrome.management) {
           window.chrome.management = {
             get: makeNative(function(id, cb) { if (typeof cb === 'function') { try { cb(null); } catch (e) {} } return Promise.resolve(null); }, 'get'),
@@ -506,6 +515,7 @@ function initStealthAndAntiDetection() {
             getStoreLogin: makeNative(function getStoreLogin(cb) { if (typeof cb === 'function') { try { cb(''); } catch (err) {} } return Promise.resolve(''); }, 'getStoreLogin'),
             setStoreLogin: makeNative(function setStoreLogin(login, cb) { if (typeof cb === 'function') { try { cb(); } catch (err) {} } return Promise.resolve(); }, 'setStoreLogin')
           };
+        }
         }
       } catch (e) {}
 

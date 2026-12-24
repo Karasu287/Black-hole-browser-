@@ -1,6 +1,6 @@
 ﻿; Minimalist Silent Bootstrapper for Black hole Browser Setup
 #define MyAppName "Black hole Browser Setup"
-#define MyAppVersion "1.16.4.3"
+#define MyAppVersion "1.16.5"
 #define MyAppPublisher "Karasu x Gemini"
 #define MyAppExeName "Black hole Browser Setup.exe"
 
@@ -17,7 +17,7 @@ DisableFinishedPage=yes
 DisableWelcomePage=yes
 ShowLanguageDialog=no
 OutputDir=output_installer
-OutputBaseFilename=Black_Hole_Browser_Setup_v1.16.4.3
+OutputBaseFilename=Black_Hole_Browser_Setup_v1.16.5
 SetupIconFile=icon.ico
 Compression=lzma2/fast
 SolidCompression=yes

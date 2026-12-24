@@ -74,9 +74,9 @@ if (!gotTheLock) {
     });
 
     // Check if browser is already installed
-    ipcMain.handle('check-installed-status', async (event, customPath) => {
+    ipcMain.handle('check-installed-status', async (event, customPath, options) => {
       if (installEngine) {
-        return await installEngine.checkInstalledStatus(customPath);
+        return await installEngine.checkInstalledStatus(customPath, options);
       }
       return { isInstalled: false, installPath: '', version: '' };
     });

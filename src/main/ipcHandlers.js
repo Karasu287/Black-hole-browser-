@@ -996,10 +996,10 @@ function setupIpcHandlers(mainWindow) {
         const knownFav = findKnownFaviconForHost(hostname);
         if (knownFav) candidates.push({ url: knownFav, timeout: 1500 });
         candidates.push(
+          { url: `${parsed.origin}/favicon.ico`, timeout: 1200 },
           { url: `https://favicon.yandex.net/favicon/${encodeURIComponent(hostname)}?size=32`, timeout: 1600 },
           { url: `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`, timeout: 1800 },
-          { url: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`, timeout: 1800 },
-          { url: `${parsed.origin}/favicon.ico`, timeout: 1200 }
+          { url: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=64`, timeout: 1800 }
         );
 
         for (const c of candidates) {
