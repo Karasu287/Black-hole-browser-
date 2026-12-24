@@ -2,6 +2,20 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.4.3] — 2026-12-24
+
+### 🇬🇧 English: Google Account Sign-In & OAuth Popup Fix
+- **Fixed Google Account Login & Chooser Loop (`googleAuthHelper.js`, `main.js`, `viewManager.js`, `tabPreload.js`, `adBlocker.js`)**:
+  - Resolved the redirect loop on Google account selection and Google OAuth sign-in on sites such as Twitch by disabling `FedCm`, preserving `window.opener` in OAuth popups, switching User-Agent cleanly on `will-navigate` (including regional `accounts.google.*` / `consent.google.*` domains), and skipping stealth/AdBlock hooks on authentication and anti-bot challenge hosts.
+
+---
+
+### 🇷🇺 Русский: Исправление входа в Google-аккаунт
+- Исправлен баг со входом в Google-аккаунт (исчез цикл возврата на выбор аккаунта и починена авторизация через Google на сайтах, включая Twitch).
+- Улучшена работа OAuth-окон и переключение профиля браузера на страницах входа Google без вмешательства блокировщика рекламы и сторонних скриптов.
+
+---
+
 ## [v1.16.4.2] — 2026-12-23
 
 ### 🇬🇧 English: Navigation Bugfix & Faster Tab Opening from New Tab

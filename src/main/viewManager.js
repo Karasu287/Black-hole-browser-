@@ -2,6 +2,7 @@ const { WebContentsView, BrowserWindow, session, shell, Menu, MenuItem, dialog, 
 const path = require('path');
 const storage = require('./storage');
 const adBlocker = require('./adBlocker');
+const { DEFAULT_CHROME_UA, GOOGLE_AUTH_UA, isGoogleAuthUrl, isOAuthOrAuthPopupUrl } = require('./googleAuthHelper');
 
 const GROUP_COLORS = {
   purple: '#a855f7',
@@ -640,52 +641,54 @@ class ViewManager {
   }
 
   isGoogleAuthUrl(targetUrl) {
-    try {
-      if (!targetUrl || !targetUrl.startsWith('http')) return false;
-      const h = new URL(targetUrl).hostname.toLowerCase();
-      return h === 'accounts.google.com' || h.endsWith('.accounts.google.com') || h === 'accounts.youtube.com';
-    } catch (e) {
-      return false;
-    }
+    return isGoogleAuthUrl(targetUrl);
   }
 
-  syncViewUserAgent(targetWc, targetUrl) {
+  syncViewUserAgent(targetWc, targetUrl, willNavigateEvent = null) {
     try {
       if (!targetWc || targetWc.isDestroyed()) return;
-      const chromeUserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
-      const googleAuthUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36';
-      const desiredUA = this.isGoogleAuthUrl(targetUrl) ? googleAuthUA : chromeUserAgent;
-      if (typeof targetWc.getUserAgent !== 'function' || targetWc.getUserAgent() !== desiredUA) {
+      if (willNavigateEvent && willNavigateEvent.isMainFrame === false) return;
+      const desiredUA = this.isGoogleAuthUrl(targetUrl) ? GOOGLE_AUTH_UA : DEFAULT_CHROME_UA;
+      const prevUA = typeof targetWc.getUserAgent === 'function' ? targetWc.getUserAgent() : '';
+      if (prevUA !== desiredUA) {
         targetWc.setUserAgent(desiredUA);
+        if (
+          willNavigateEvent &&
+          typeof willNavigateEvent.preventDefault === 'function' &&
+          !willNavigateEvent.isSameDocument &&
+          targetUrl &&
+          /^https?:\/\//i.test(targetUrl)
+        ) {
+          // Electron 33 keeps the prior renderer navigator.userAgent unless the new UA is set before loadURL starts.
+          willNavigateEvent.preventDefault();
+          setImmediate(() => {
+            try {
+              if (!targetWc.isDestroyed()) {
+                targetWc.loadURL(targetUrl).catch(() => {});
+              }
+            } catch (e) {}
+          });
+        }
       }
     } catch (e) {}
   }
 
-  createWebContentsView(initialUrl) {
-    const webPreferences = {
-      preload: path.join(__dirname, '../preload/tabPreload.js'),
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: false,
-      webSecurity: true,
-      spellcheck: true,
-      autoplayPolicy: 'user-gesture-required'
-    };
+  parsePopupDimensions(features = '') {
+    const raw = typeof features === 'string' ? features : '';
+    const wMatch = raw.match(/\b(?:width|innerWidth)\s*=\s*(\d+)/i);
+    const hMatch = raw.match(/\b(?:height|innerHeight)\s*=\s*(\d+)/i);
+    const hasExplicitSize = Boolean(wMatch || hMatch);
+    const parsedW = wMatch ? parseInt(wMatch[1], 10) : 520;
+    const parsedH = hMatch ? parseInt(hMatch[1], 10) : 740;
+    const width = Math.max(420, Math.min(1080, Number.isFinite(parsedW) ? parsedW : 520));
+    const height = Math.max(520, Math.min(920, Number.isFinite(parsedH) ? parsedH : 740));
+    return { hasExplicitSize, width, height };
+  }
 
-    if (this.isIncognito) {
-      webPreferences.partition = 'incognito';
-    }
+  attachWindowOpenAndPopupSupport(targetWc, rateBucketOwner = targetWc) {
+    if (!targetWc || targetWc.isDestroyed()) return;
 
-    const view = new WebContentsView({ webPreferences });
-
-    const isDark = nativeTheme.shouldUseDarkColors;
-    const isInternal = initialUrl && (initialUrl.startsWith('eclipse://') || initialUrl.startsWith('blackhole://'));
-    view.setBackgroundColor(isInternal ? (isDark ? '#0b0d14' : '#f8fafc') : '#ffffff');
-
-    this.syncViewUserAgent(view.webContents, initialUrl);
-
-    // Handle new-window / target=_blank to open in new browser tab with flood/spam protection
-    view.webContents.setWindowOpenHandler(({ url, disposition }) => {
+    targetWc.setWindowOpenHandler(({ url, disposition, features }) => {
       const trimmedUrl = (url && typeof url === 'string') ? url.trim() : '';
       if (trimmedUrl.startsWith('javascript:') || trimmedUrl.startsWith('data:')) {
         return { action: 'deny' };
@@ -716,21 +719,140 @@ class ViewManager {
         }
       }
 
-      // Rate limit popup tabs to max 5 within 2 seconds per view
+      // Rate limit popup tabs/windows to max 5 within 2 seconds per source
       const now = Date.now();
-      if (!view._popupWindow) view._popupWindow = { start: now, count: 0 };
-      if (now - view._popupWindow.start > 2000) {
-        view._popupWindow = { start: now, count: 0 };
+      const bucketHost = rateBucketOwner || targetWc;
+      if (!bucketHost._popupWindow) bucketHost._popupWindow = { start: now, count: 0 };
+      if (now - bucketHost._popupWindow.start > 2000) {
+        bucketHost._popupWindow = { start: now, count: 0 };
       }
-      view._popupWindow.count++;
-      if (view._popupWindow.count > 5) {
+      bucketHost._popupWindow.count++;
+      if (bucketHost._popupWindow.count > 5) {
         console.warn('[Black hole Shield] Blocked excessive popup spam:', targetUrl);
+        return { action: 'deny' };
+      }
+
+      const { hasExplicitSize, width, height } = this.parsePopupDimensions(features);
+      const isBlankTarget = targetUrl === 'about:blank';
+      const isAuthPopup = isOAuthOrAuthPopupUrl(targetUrl);
+      const shouldOpenAsPopup =
+        (isBlankTarget && (disposition === 'new-window' || hasExplicitSize)) ||
+        (isAuthPopup && (disposition === 'new-window' || hasExplicitSize)) ||
+        (disposition === 'new-window' && hasExplicitSize);
+
+      if (shouldOpenAsPopup) {
+        const isDark = this.isAppDarkTheme();
+        const webPreferences = {
+          preload: path.join(__dirname, '../preload/tabPreload.js'),
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: false,
+          webSecurity: true,
+          spellcheck: true,
+          autoplayPolicy: 'user-gesture-required'
+        };
+        if (this.isIncognito) {
+          webPreferences.partition = 'incognito';
+        }
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            width,
+            height,
+            minWidth: 380,
+            minHeight: 460,
+            center: true,
+            autoHideMenuBar: true,
+            backgroundColor: isDark ? '#0b0d14' : '#ffffff',
+            icon: path.join(__dirname, '../../icon.png'),
+            webPreferences
+          }
+        };
+      }
+
+      if (isBlankTarget) {
         return { action: 'deny' };
       }
 
       this.createTab({ url: targetUrl, active: disposition !== 'background-tab', wasOpenedByScript: true });
       return { action: 'deny' };
     });
+
+    targetWc.on('did-create-window', (childWin, details) => {
+      try {
+        if (!childWin || childWin.isDestroyed()) return;
+        try {
+          childWin.setMenuBarVisibility(false);
+          childWin.removeMenu();
+        } catch (e) {}
+
+        const childWc = childWin.webContents;
+        if (!childWc || childWc.isDestroyed()) return;
+
+        this.syncViewUserAgent(childWc, details && details.url);
+        this.applyWebColorScheme(childWc);
+        this.attachWindowOpenAndPopupSupport(childWc);
+
+        const handlePopupExternalProtocol = (event, navUrl) => {
+          if (!navUrl || typeof navUrl !== 'string') return false;
+          const trimmed = navUrl.trim();
+          try {
+            const parsed = new URL(trimmed);
+            const internalSchemes = ['http:', 'https:', 'eclipse:', 'blackhole:', 'about:', 'chrome:', 'file:', 'data:', 'blob:'];
+            if (!internalSchemes.includes(parsed.protocol)) {
+              if (event && typeof event.preventDefault === 'function') event.preventDefault();
+              shell.openExternal(trimmed).catch(() => {});
+              return true;
+            }
+          } catch (e) {}
+          return false;
+        };
+
+        childWc.on('will-navigate', (event, navUrl) => {
+          if (handlePopupExternalProtocol(event, navUrl)) return;
+          this.syncViewUserAgent(childWc, navUrl, event);
+        });
+        childWc.on('will-redirect', (event, navUrl) => {
+          if (handlePopupExternalProtocol(event, navUrl)) return;
+          if (!event || event.isMainFrame !== false) {
+            this.syncViewUserAgent(childWc, navUrl);
+          }
+        });
+        childWc.on('did-start-navigation', (event, navUrl, isInPlace, isMainFrame) => {
+          if (isMainFrame && navUrl && !isInPlace) {
+            this.applyWebColorScheme(childWc);
+          }
+        });
+        childWc.on('did-finish-load', () => {
+          this.applyWebColorScheme(childWc);
+        });
+      } catch (e) {}
+    });
+  }
+
+  createWebContentsView(initialUrl) {
+    const webPreferences = {
+      preload: path.join(__dirname, '../preload/tabPreload.js'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: false,
+      webSecurity: true,
+      spellcheck: true,
+      autoplayPolicy: 'user-gesture-required'
+    };
+
+    if (this.isIncognito) {
+      webPreferences.partition = 'incognito';
+    }
+
+    const view = new WebContentsView({ webPreferences });
+
+    const isDark = nativeTheme.shouldUseDarkColors;
+    const isInternal = initialUrl && (initialUrl.startsWith('eclipse://') || initialUrl.startsWith('blackhole://'));
+    view.setBackgroundColor(isInternal ? (isDark ? '#0b0d14' : '#f8fafc') : '#ffffff');
+
+    this.syncViewUserAgent(view.webContents, initialUrl);
+    this.attachWindowOpenAndPopupSupport(view.webContents, view);
 
     return view;
   }
@@ -925,14 +1047,16 @@ class ViewManager {
       if (handleExternalProtocol(event, url)) {
         return;
       }
-      this.syncViewUserAgent(wc, url);
+      this.syncViewUserAgent(wc, url, event);
     });
 
     wc.on('will-redirect', (event, url) => {
       if (handleExternalProtocol(event, url)) {
         return;
       }
-      this.syncViewUserAgent(wc, url);
+      if (!event || event.isMainFrame !== false) {
+        this.syncViewUserAgent(wc, url);
+      }
     });
 
     // Note: Cosmetic ad-hiding CSS is injected cleanly inside the renderer via tabPreload.js (webFrame.insertCSS).
@@ -941,7 +1065,6 @@ class ViewManager {
 
     wc.on('did-start-navigation', (event, url, isInPlace, isMainFrame) => {
       if (isMainFrame && url) {
-        if (!isInPlace) this.syncViewUserAgent(wc, url);
         this.applyWebColorScheme(wc);
         const isErrPage = this.isErrorPageUrl(url);
         const isDark = this.isAppDarkTheme();
@@ -1998,6 +2121,7 @@ class ViewManager {
   loadUrlWithErrorFallback(tabId, targetUrl) {
     const tab = this.tabs.get(tabId);
     if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) return;
+    this.syncViewUserAgent(tab.view.webContents, targetUrl);
     tab.view.webContents.loadURL(targetUrl).catch((err) => {
       console.warn('Navigation error:', err && err.message ? err.message : err);
       const code = (err && typeof err.errno === 'number') ? err.errno : -2;
@@ -2410,36 +2534,14 @@ class ViewManager {
         'page-title-updated', 'page-favicon-updated', 'did-navigate',
         'did-navigate-in-page', 'media-started-playing', 'media-paused',
         'enter-html-full-screen', 'leave-html-full-screen', 'before-input-event',
-        'context-menu'
+        'context-menu', 'did-create-window'
       ];
       for (const ev of eventsToRemove) {
         detachedTab.view.webContents.removeAllListeners(ev);
       }
 
       this.setupViewEvents(newTabId, detachedTab.view);
-
-      detachedTab.view.webContents.setWindowOpenHandler(({ url, disposition }) => {
-        if (!url || typeof url !== 'string') return { action: 'deny' };
-        const trimmedUrl = url.trim();
-        if (trimmedUrl.startsWith('javascript:') || trimmedUrl.startsWith('data:') || trimmedUrl.startsWith('about:blank')) {
-          return { action: 'deny' };
-        }
-        try {
-          const parsed = new URL(trimmedUrl);
-          const internalSchemes = ['http:', 'https:', 'eclipse:', 'blackhole:', 'about:', 'chrome:', 'file:'];
-          if (!internalSchemes.includes(parsed.protocol)) {
-            shell.openExternal(trimmedUrl).catch(() => {});
-            return { action: 'deny' };
-          }
-        } catch (e) {
-          if (!trimmedUrl.startsWith('http://') && !trimmedUrl.startsWith('https://') && !trimmedUrl.startsWith('eclipse://') && !trimmedUrl.startsWith('blackhole://')) {
-            shell.openExternal(trimmedUrl).catch(() => {});
-            return { action: 'deny' };
-          }
-        }
-        this.createTab({ url: trimmedUrl, active: disposition !== 'background-tab' });
-        return { action: 'deny' };
-      });
+      this.attachWindowOpenAndPopupSupport(detachedTab.view.webContents, detachedTab.view);
     }
 
     // Switch to adopted tab and bring window to front

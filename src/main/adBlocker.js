@@ -685,6 +685,10 @@ class AdBlocker {
           hostname === 'steampowered.com' || hostname.endsWith('.steampowered.com') ||
           hostname === 'steamstatic.com' || hostname.endsWith('.steamstatic.com') ||
           hostname === 'steamusercontent.com' || hostname.endsWith('.steamusercontent.com') ||
+          hostname === 'id.twitch.tv' || hostname === 'passport.twitch.tv' ||
+          hostname === 'noredirect.twitch.tv' || hostname === 'gql.twitch.tv' ||
+          hostname === 'k.twitchcdn.net' || hostname === 'static.twitchcdn.net' ||
+          hostname === 'assets.twitch.tv' || /^accounts\.google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(hostname) ||
           hostname.includes('gamma.app') || hostname.includes('clerk.com') || hostname.includes('clerk.gamma.app') ||
           hostname.includes('riotgames.com') || hostname.includes('riotcdn.net') || hostname.includes('leagueoflegends.com') ||
           hostname.includes('arkoselabs.com') || hostname.includes('datadome.co') ||

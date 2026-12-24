@@ -144,10 +144,48 @@ if (isInternalPage) {
   return;
 }
 
+let googleAuthHelper = null;
+try {
+  googleAuthHelper = require('../main/googleAuthHelper');
+} catch (e) {}
+
 const isGoogleAuthHost = (() => {
   try {
+    const href = (window.location && window.location.href) || '';
     const h = (window.location && window.location.hostname || '').toLowerCase();
-    return h === 'accounts.google.com' || h.endsWith('.accounts.google.com') || h === 'accounts.youtube.com';
+    if (googleAuthHelper && typeof googleAuthHelper.isGoogleAuthUrl === 'function') {
+      return googleAuthHelper.isGoogleAuthUrl(href) || googleAuthHelper.isGoogleAuthHost(h);
+    }
+    return (
+      h === 'accounts.google.com' ||
+      h.endsWith('.accounts.google.com') ||
+      /^accounts\.google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(h) ||
+      h === 'accounts.youtube.com' ||
+      h === 'consent.google.com' ||
+      h === 'consent.youtube.com' ||
+      h === 'myaccount.google.com'
+    );
+  } catch (e) {
+    return false;
+  }
+})();
+
+const isAntiBotOrChallengeHost = (() => {
+  try {
+    const h = (window.location && window.location.hostname || '').toLowerCase();
+    if (googleAuthHelper && typeof googleAuthHelper.isAntiBotOrChallengeHost === 'function') {
+      return googleAuthHelper.isAntiBotOrChallengeHost(h);
+    }
+    return (
+      h === 'k.twitchcdn.net' ||
+      h === 'challenges.cloudflare.com' ||
+      h.endsWith('.arkoselabs.com') ||
+      h === 'arkoselabs.com' ||
+      h.endsWith('.hcaptcha.com') ||
+      h === 'hcaptcha.com' ||
+      h.endsWith('.recaptcha.net') ||
+      h === 'recaptcha.net'
+    );
   } catch (e) {
     return false;
   }
@@ -155,9 +193,8 @@ const isGoogleAuthHost = (() => {
 
 // Google Account, WAF & Anti-Detection Native Stealth Engine
 function initStealthAndAntiDetection() {
-  if (isGoogleAuthHost) {
-    // On accounts.google.com we present Android Chrome UA + strip desktop sec-ch-ua headers cleanly;
-    // do NOT override Navigator.prototype getters (non-native descriptors fail BotGuard JS checks).
+  if (isGoogleAuthHost || isAntiBotOrChallengeHost) {
+    // On Google Auth / anti-bot challenge hosts, preserve untouched native prototypes and descriptors.
     return;
   }
 
@@ -1179,63 +1216,66 @@ function initPictureInPictureEngine() {
           }, '*');
         } catch (e) {}
       }
-      try {
-        var origXhrOpen = XMLHttpRequest.prototype.open;
-        var origXhrSend = XMLHttpRequest.prototype.send;
-        XMLHttpRequest.prototype.open = function(method, url) {
-          try {
-            if (typeof url === 'string' && url.indexOf('/api/timedtext') !== -1) {
-              this.__bh_tt_url = url;
-            } else {
-              this.__bh_tt_url = null;
-            }
-          } catch (e) {}
-          return origXhrOpen.apply(this, arguments);
-        };
-        XMLHttpRequest.prototype.send = function() {
-          if (this.__bh_tt_url && !this.__bh_tt_hooked) {
-            this.__bh_tt_hooked = true;
-            var xhr = this;
-            xhr.addEventListener('load', function() {
-              try {
-                var rt = xhr.responseType || '';
-                var txt = '';
-                if (!rt || rt === 'text') {
-                  txt = xhr.responseText;
-                } else if (rt === 'json' && xhr.response) {
-                  txt = JSON.stringify(xhr.response);
-                }
-                if (txt) _bhRecordTimedText(xhr.__bh_tt_url, txt);
-              } catch (e) {}
-            });
-          }
-          return origXhrSend.apply(this, arguments);
-        };
-      } catch (e) {}
-      try {
-        if (typeof window.fetch === 'function') {
-          var origFetch = window.fetch;
-          window.fetch = function(input) {
-            var reqUrl = '';
+      var _bhIsYouTubeHost = /(?:^|\.)youtube(?:-nocookie)?\.com$/i.test((window.location && window.location.hostname) || '');
+      if (_bhIsYouTubeHost) {
+        try {
+          var origXhrOpen = XMLHttpRequest.prototype.open;
+          var origXhrSend = XMLHttpRequest.prototype.send;
+          XMLHttpRequest.prototype.open = function(method, url) {
             try {
-              reqUrl = typeof input === 'string' ? input : (input && input.url) || '';
+              if (typeof url === 'string' && url.indexOf('/api/timedtext') !== -1) {
+                this.__bh_tt_url = url;
+              } else {
+                this.__bh_tt_url = null;
+              }
             } catch (e) {}
-            var p = origFetch.apply(this, arguments);
-            if (reqUrl && reqUrl.indexOf('/api/timedtext') !== -1) {
-              p.then(function(resp) {
-                try {
-                  if (resp && resp.ok && typeof resp.clone === 'function') {
-                    resp.clone().text().then(function(txt) {
-                      _bhRecordTimedText(reqUrl, txt);
-                    }).catch(function() {});
-                  }
-                } catch (e) {}
-              }).catch(function() {});
-            }
-            return p;
+            return origXhrOpen.apply(this, arguments);
           };
-        }
-      } catch (e) {}
+          XMLHttpRequest.prototype.send = function() {
+            if (this.__bh_tt_url && !this.__bh_tt_hooked) {
+              this.__bh_tt_hooked = true;
+              var xhr = this;
+              xhr.addEventListener('load', function() {
+                try {
+                  var rt = xhr.responseType || '';
+                  var txt = '';
+                  if (!rt || rt === 'text') {
+                    txt = xhr.responseText;
+                  } else if (rt === 'json' && xhr.response) {
+                    txt = JSON.stringify(xhr.response);
+                  }
+                  if (txt) _bhRecordTimedText(xhr.__bh_tt_url, txt);
+                } catch (e) {}
+              });
+            }
+            return origXhrSend.apply(this, arguments);
+          };
+        } catch (e) {}
+        try {
+          if (typeof window.fetch === 'function') {
+            var origFetch = window.fetch;
+            window.fetch = function(input) {
+              var reqUrl = '';
+              try {
+                reqUrl = typeof input === 'string' ? input : (input && input.url) || '';
+              } catch (e) {}
+              var p = origFetch.apply(this, arguments);
+              if (reqUrl && reqUrl.indexOf('/api/timedtext') !== -1) {
+                p.then(function(resp) {
+                  try {
+                    if (resp && resp.ok && typeof resp.clone === 'function') {
+                      resp.clone().text().then(function(txt) {
+                        _bhRecordTimedText(reqUrl, txt);
+                      }).catch(function() {});
+                    }
+                  } catch (e) {}
+                }).catch(function() {});
+              }
+              return p;
+            };
+          }
+        } catch (e) {}
+      }
 
       // 1. Helper to find active video
       function getActiveVideo() {
@@ -4127,9 +4167,11 @@ function initPictureInPictureEngine() {
   initVideoTranslatorEngine();
 }
 
-try { initYouTubeTheaterMode(); } catch(e) { console.warn(e); }
-try { initYouTubeCommentFixEngine(); } catch(e) { console.warn(e); }
-try { initPictureInPictureEngine(); } catch(e) { console.warn(e); }
+if (!isGoogleAuthHost && !isAntiBotOrChallengeHost) {
+  try { initYouTubeTheaterMode(); } catch(e) { console.warn(e); }
+  try { initYouTubeCommentFixEngine(); } catch(e) { console.warn(e); }
+  try { initPictureInPictureEngine(); } catch(e) { console.warn(e); }
+}
 
 // 7. Universal Context Menu Media Sniffer & Image/Video Processing Engine
 function initContextMenuMediaSniffer() {
@@ -4396,7 +4438,7 @@ initContextMenuMediaSniffer();
 
 // 8. Built-in Universal AdBlock Engine (Cosmetic Filtering + Video Ad Auto-Skipper & Anti-Adblock Defeater)
 function initAdBlockerEngine() {
-  if (isGoogleAuthHost) return;
+  if (isGoogleAuthHost || isAntiBotOrChallengeHost) return;
   let pageCosmeticCss = '';
   try {
     const hostname = window.location ? window.location.hostname : '';

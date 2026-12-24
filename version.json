@@ -1,13 +1,12 @@
 {
-  "version": "1.16.4.2",
-  "releaseDate": "2026-12-23",
-  "title": "Black Hole Browser v1.16.4.2 (Instant Tabs Fix & Navigation Patch)",
+  "version": "1.16.4.3",
+  "releaseDate": "2026-12-24",
+  "title": "Black Hole Browser v1.16.4.3 (Google Account Sign-In & OAuth Fix)",
   "changelog": [
-    "Исправлена ошибка ReferenceError (syncViewUserAgent is not defined) в viewManager.js при переходах по ссылкам, навигации и редиректах",
-    "Ускорено открытие вкладок с главной страницы: предзагрузка запасной вкладки (_spareNewTab) теперь запускается стабильно после старта и создания любых активных вкладок",
-    "Оптимизирована стартовая страница newtab.html: ленивая подгрузка ранних ченджлогов, единый запрос настроек, ускоренная фоновая докачка иконок с негативным кэшем и поддержка Ctrl+Click / средней кнопки мыши по ярлыкам"
+    "Исправлен баг со входом в Google-аккаунт (цикл возврата на экран выбора аккаунта и вход через Google на сайтах вроде Twitch)",
+    "Добавлена корректная поддержка OAuth-попапов с сохранением window.opener и чистое переключение User-Agent без отключения нативных функций браузера на страницах авторизации"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.4.2/Black_Hole_Browser_Setup_v1.16.4.2.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.4.2",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.4.3/Black_Hole_Browser_Setup_v1.16.4.3.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.4.3",
   "mandatory": false
 }

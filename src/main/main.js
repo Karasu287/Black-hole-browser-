@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, protocol, globalShortcut, nativeTheme, nativeImage } = require('electron');
+const { app, BrowserWindow, session, protocol, globalShortcut, nativeTheme, nativeImage, webContents } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const viewManager = require('./viewManager');
@@ -12,6 +12,14 @@ const storage = require('./storage');
 const downloadManager = require('./downloadManager');
 const defaultBrowser = require('./defaultBrowser');
 const { setupIpcHandlers } = require('./ipcHandlers');
+const {
+  DEFAULT_CHROME_UA,
+  GOOGLE_AUTH_UA,
+  DEFAULT_ACCEPT_LANGUAGES,
+  getUrlHost,
+  isGoogleAuthHost,
+  isGoogleAuthUrl
+} = require('./googleAuthHelper');
 
 // Set Application Name & User Model ID for Windows Taskbar pinning & grouping
 app.name = 'Black hole Browser';
@@ -152,7 +160,7 @@ app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar,ParallelDownlo
 // In Russia, TSPU heavily throttles UDP port 443 on GoogleVideo IPs, and oversized Kyber ClientHello (3.5KB)
 // breaks TLS desynchronization and gets blocked by TSPU. Disabling forces clean standard TLS 1.3 over TCP.
 app.commandLine.appendSwitch('disable-quic');
-app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,PostQuantumKyber,PostQuantumKeyAgreement,X25519Kyber768,X25519Kyber768Draft00');
+app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,PostQuantumKyber,PostQuantumKeyAgreement,X25519Kyber768,X25519Kyber768Draft00,FedCm');
 app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled');
 // Chromium native background timer throttling is preserved: drastically cuts CPU/RAM when Alt-Tabbed
 app.commandLine.appendSwitch('enable-background-thread-pool');
@@ -557,38 +565,46 @@ if (!gotTheLock) {
     protocol.registerFileProtocol('eclipse', handleInternalProtocol);
     protocol.registerFileProtocol('blackhole', handleInternalProtocol);
 
-    const defaultChromeUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
-    const googleAuthUA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36';
-    const defaultAcceptLanguages = 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7';
-
-    const getUrlHost = (rawUrl) => {
-      try {
-        return rawUrl ? new URL(rawUrl).hostname.toLowerCase() : '';
-      } catch (e) {
-        return '';
-      }
-    };
-
-    const isGoogleAuthHost = (host) => {
-      return host === 'accounts.google.com' ||
-        host.endsWith('.accounts.google.com') ||
-        host === 'accounts.youtube.com';
-    };
-
     const shouldUseGoogleAuthUA = (details) => {
-      const targetHost = getUrlHost(details.url);
-      if (isGoogleAuthHost(targetHost)) return true;
+      if (isGoogleAuthUrl(details.url)) return true;
 
-      const initiatorHost = getUrlHost(details.initiator || details.referrer);
-      if (isGoogleAuthHost(initiatorHost)) {
-        if (targetHost === 'mail.google.com' || targetHost === 'www.youtube.com' || targetHost === 'chromewebstore.google.com') {
-          return false;
-        }
+      const targetHost = getUrlHost(details.url);
+      if (
+        targetHost === 'mail.google.com' ||
+        targetHost === 'www.youtube.com' ||
+        targetHost === 'chromewebstore.google.com'
+      ) {
+        return false;
+      }
+
+      if (details.resourceType === 'mainFrame') {
+        return false;
+      }
+
+      let activeTabIsGoogleAuth = false;
+      if (typeof details.webContentsId === 'number' && details.webContentsId > 0) {
+        try {
+          const wc = webContents.fromId(details.webContentsId);
+          if (wc && !wc.isDestroyed()) {
+            activeTabIsGoogleAuth = isGoogleAuthUrl(wc.getURL());
+          }
+        } catch (e) {}
+      }
+
+      const initiatorUrl = details.initiator || details.referrer || '';
+      const initiatorHost = getUrlHost(initiatorUrl);
+      if (isGoogleAuthHost(initiatorHost) || isGoogleAuthUrl(initiatorUrl) || activeTabIsGoogleAuth) {
         if (
           targetHost === 'google.com' || targetHost.endsWith('.google.com') ||
+          /^google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(targetHost) ||
+          /\.google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(targetHost) ||
           targetHost === 'gstatic.com' || targetHost.endsWith('.gstatic.com') ||
           targetHost === 'googleusercontent.com' || targetHost.endsWith('.googleusercontent.com') ||
-          targetHost === 'googleapis.com' || targetHost.endsWith('.googleapis.com')
+          targetHost === 'googleapis.com' || targetHost.endsWith('.googleapis.com') ||
+          targetHost === 'withgoogle.com' || targetHost.endsWith('.withgoogle.com') ||
+          targetHost === 'recaptcha.net' || targetHost.endsWith('.recaptcha.net') ||
+          targetHost === 'ggpht.com' || targetHost.endsWith('.ggpht.com') ||
+          targetHost === 'accounts.youtube.com'
         ) {
           return true;
         }
@@ -596,8 +612,8 @@ if (!gotTheLock) {
       return false;
     };
 
-    app.userAgentFallback = defaultChromeUA;
-    session.defaultSession.setUserAgent(defaultChromeUA, defaultAcceptLanguages);
+    app.userAgentFallback = DEFAULT_CHROME_UA;
+    session.defaultSession.setUserAgent(DEFAULT_CHROME_UA, DEFAULT_ACCEPT_LANGUAGES);
 
     const setupSessionHeaders = (targetSession) => {
       if (!targetSession || !targetSession.webRequest) return;
@@ -607,7 +623,7 @@ if (!gotTheLock) {
         if (shouldUseGoogleAuthUA(details)) {
           // Google Sign-In rejects desktop Chrome/Firefox Electron binaries with rrk=46 ("browser may not be secure");
           // Android Chrome mobile UA without desktop sec-ch-ua Client Hints passes BotGuard cleanly.
-          requestHeaders['User-Agent'] = googleAuthUA;
+          requestHeaders['User-Agent'] = GOOGLE_AUTH_UA;
           for (const key of Object.keys(requestHeaders)) {
             if (key.toLowerCase().startsWith('sec-ch-ua')) {
               delete requestHeaders[key];
@@ -615,7 +631,7 @@ if (!gotTheLock) {
           }
         } else {
           // 1. Ensure genuine Chrome 130 User-Agent
-          requestHeaders['User-Agent'] = defaultChromeUA;
+          requestHeaders['User-Agent'] = DEFAULT_CHROME_UA;
 
           // 2. Standard Low-Entropy Client Hints (Never send anomalous high-entropy hints like sec-ch-ua-platform-version without Accept-CH)
           requestHeaders['sec-ch-ua'] = '"Chromium";v="130", "Google Chrome";v="130", "Not?A_Brand";v="99"';
@@ -631,7 +647,7 @@ if (!gotTheLock) {
 
         // 3. Ensure Accept-Language header is present and authentic
         if (!requestHeaders['Accept-Language']) {
-          requestHeaders['Accept-Language'] = defaultAcceptLanguages;
+          requestHeaders['Accept-Language'] = DEFAULT_ACCEPT_LANGUAGES;
         }
 
         callback({ requestHeaders });
@@ -659,7 +675,7 @@ if (!gotTheLock) {
     // Configure both default session and incognito in-memory session
     setupSessionHeaders(session.defaultSession);
     const incognitoSession = session.fromPartition('incognito');
-    incognitoSession.setUserAgent(defaultChromeUA, defaultAcceptLanguages);
+    incognitoSession.setUserAgent(DEFAULT_CHROME_UA, DEFAULT_ACCEPT_LANGUAGES);
     setupSessionHeaders(incognitoSession);
 
     // Apply theme settings and configure YouTube cookies
