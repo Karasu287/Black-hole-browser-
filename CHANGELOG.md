@@ -2,6 +2,23 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.5.1] — 2026-12-25
+
+### 🇬🇧 English: Hotfix — Reload Loops, Google Sign-In & Dark-Mode White Flash
+- **Eliminated Infinite Reload Loops (`viewManager.js`)**:
+  - Removed all `webContents.setUserAgent()` calls during `will-navigate` / `will-redirect` (in Electron 33, `setUserAgent()` unconditionally reloads the last committed entry, causing ~330ms infinite loops on `mail.google.com`, wiping typed email on `WebLiteSignIn`, and breaking Passkey `challenge/pk/presend`).
+  - Switched User-Agent transitions cleanly to `loadURL(url, { userAgent })` strictly for main-frame navigations into Google Auth (`isMainFrame === true`), tracking `_bhActiveUA` without restarting return redirects.
+- **Fixed White Screen Flashes on Navigation (`viewManager.js`)**:
+  - Replaced hardcoded `#ffffff` `WebContentsView` background on HTTP/HTTPS tabs with theme-aware `#0b0d14` (dark) / `#f8fafc` (light) in `createWebContentsView` and `did-start-navigation`.
+
+---
+
+### 🇷🇺 Русский: Мелкий фикс — циклы обновлений, вход Google и белые экраны
+- Исправлены бесконечные обновления страниц (~0.3–0.5 с) и сброс ввода на `mail.google.com`, `accounts.google.com` и Passkey: полностью убран `webContents.setUserAgent()` из редиректов, переключение User-Agent идёт через `loadURL(url, { userAgent })` только для главного фрейма.
+- Убраны белые экраны при открытии вкладок и переходе на сайты в тёмной теме (`#0b0d14` вместо жёсткого `#ffffff`).
+
+---
+
 ## [v1.16.5] — 2026-12-24
 
 ### 🇬🇧 English: Consolidated v1.16.4.x Release + Stability, Favicon & Installer Fixes

@@ -644,22 +644,34 @@ class ViewManager {
     return isGoogleAuthUrl(targetUrl);
   }
 
-  syncViewUserAgent(targetWc, targetUrl, willNavigateEvent = null) {
+  getDesiredUserAgent(targetUrl) {
+    return this.isGoogleAuthUrl(targetUrl) ? GOOGLE_AUTH_UA : DEFAULT_CHROME_UA;
+  }
+
+  // Electron 33's webContents.setUserAgent() unconditionally reloads the last committed entry!
+  // Never call setUserAgent() inside navigation/redirect listeners; switch UA strictly via loadURL(url, { userAgent }).
+  syncViewUserAgent(targetWc, targetUrl, navEvent = null, isMainFrameArg = true) {
     try {
-      if (!targetWc || targetWc.isDestroyed()) return;
-      if (willNavigateEvent && willNavigateEvent.isMainFrame === false) return;
+      if (!targetWc || targetWc.isDestroyed()) return DEFAULT_CHROME_UA;
       const isTargetGoogleAuth = this.isGoogleAuthUrl(targetUrl);
       const desiredUA = isTargetGoogleAuth ? GOOGLE_AUTH_UA : DEFAULT_CHROME_UA;
-      const prevUA = typeof targetWc.getUserAgent === 'function' ? targetWc.getUserAgent() : '';
-      if (prevUA !== desiredUA) {
-        targetWc.setUserAgent(desiredUA);
-        // Only restart navigation when switching INTO Google Auth (so BotGuard sees Android UA on navigator.userAgent).
-        // Never cancel/restart when leaving Google Auth (preserves POST callbacks and prevents auth redirect loops).
+      const currentUA = targetWc._bhActiveUA || DEFAULT_CHROME_UA;
+
+      if (!navEvent) {
+        // Initial setup (no active navigation to abort)
+        targetWc._bhActiveUA = desiredUA;
+        return desiredUA;
+      }
+
+      const isMainFrame = (typeof navEvent.isMainFrame === 'boolean')
+        ? navEvent.isMainFrame
+        : (isMainFrameArg !== false);
+      if (!isMainFrame) return currentUA;
+
+      if (isTargetGoogleAuth && currentUA !== GOOGLE_AUTH_UA) {
         if (
-          isTargetGoogleAuth &&
-          willNavigateEvent &&
-          typeof willNavigateEvent.preventDefault === 'function' &&
-          !willNavigateEvent.isSameDocument &&
+          typeof navEvent.preventDefault === 'function' &&
+          !navEvent.isSameDocument &&
           targetUrl &&
           /^https?:\/\//i.test(targetUrl)
         ) {
@@ -668,21 +680,29 @@ class ViewManager {
           targetWc._uaRestartHistory = targetWc._uaRestartHistory.filter((entry) => now - entry.ts < 5000);
           const sameUrlCount = targetWc._uaRestartHistory.filter((entry) => entry.url === targetUrl).length;
           if (sameUrlCount >= 2 || targetWc._uaRestartHistory.length >= 4) {
-            return;
+            return currentUA;
           }
           targetWc._uaRestartHistory.push({ url: targetUrl, ts: now });
 
-          willNavigateEvent.preventDefault();
+          targetWc._bhActiveUA = GOOGLE_AUTH_UA;
+          navEvent.preventDefault();
           setImmediate(() => {
             try {
               if (!targetWc.isDestroyed()) {
-                targetWc.loadURL(targetUrl).catch(() => {});
+                targetWc.loadURL(targetUrl, { userAgent: GOOGLE_AUTH_UA }).catch(() => {});
               }
             } catch (e) {}
           });
         }
+      } else if (!isTargetGoogleAuth) {
+        // Leaving Google Auth: update tracked UA without cancelling/reloading (preserves POST callbacks & avoids loops).
+        // Main-process webRequest.onBeforeSendHeaders already sends DEFAULT_CHROME_UA on the HTTP request.
+        targetWc._bhActiveUA = DEFAULT_CHROME_UA;
       }
-    } catch (e) {}
+      return desiredUA;
+    } catch (e) {
+      return DEFAULT_CHROME_UA;
+    }
   }
 
   parsePopupDimensions(features = '') {
@@ -820,15 +840,16 @@ class ViewManager {
           return false;
         };
 
-        childWc.on('will-navigate', (event, navUrl) => {
+        childWc.on('will-navigate', (event, navUrl, _isInPlace, isMainFrame) => {
           if (handlePopupExternalProtocol(event, navUrl)) return;
-          this.syncViewUserAgent(childWc, navUrl, event);
+          this.syncViewUserAgent(childWc, navUrl, event, isMainFrame);
         });
-        childWc.on('will-redirect', (event, navUrl) => {
+        childWc.on('will-redirect', (event, navUrl, _isInPlace, isMainFrame) => {
           if (handlePopupExternalProtocol(event, navUrl)) return;
-          if (!event || event.isMainFrame !== false) {
-            this.syncViewUserAgent(childWc, navUrl);
-          }
+          this.syncViewUserAgent(childWc, navUrl, event, isMainFrame);
+        });
+        childWc.on('did-navigate', (_event, navUrl) => {
+          childWc._bhActiveUA = this.getDesiredUserAgent(navUrl);
         });
         childWc.on('did-start-navigation', (event, navUrl, isInPlace, isMainFrame) => {
           if (isMainFrame && navUrl && !isInPlace) {
@@ -859,9 +880,8 @@ class ViewManager {
 
     const view = new WebContentsView({ webPreferences });
 
-    const isDark = nativeTheme.shouldUseDarkColors;
-    const isInternal = initialUrl && (initialUrl.startsWith('eclipse://') || initialUrl.startsWith('blackhole://'));
-    view.setBackgroundColor(isInternal ? (isDark ? '#0b0d14' : '#f8fafc') : '#ffffff');
+    const isDark = this.isAppDarkTheme();
+    view.setBackgroundColor(isDark ? '#0b0d14' : '#f8fafc');
 
     this.syncViewUserAgent(view.webContents, initialUrl);
     this.attachWindowOpenAndPopupSupport(view.webContents, view);
@@ -1056,20 +1076,18 @@ class ViewManager {
       console.warn(`[Black hole Shield] Tab ${tabId} became temporarily unresponsive`);
     });
 
-    wc.on('will-navigate', (event, url) => {
+    wc.on('will-navigate', (event, url, _isInPlace, isMainFrame) => {
       if (handleExternalProtocol(event, url)) {
         return;
       }
-      this.syncViewUserAgent(wc, url, event);
+      this.syncViewUserAgent(wc, url, event, isMainFrame);
     });
 
-    wc.on('will-redirect', (event, url) => {
+    wc.on('will-redirect', (event, url, _isInPlace, isMainFrame) => {
       if (handleExternalProtocol(event, url)) {
         return;
       }
-      if (!event || event.isMainFrame !== false) {
-        this.syncViewUserAgent(wc, url);
-      }
+      this.syncViewUserAgent(wc, url, event, isMainFrame);
     });
 
     // Note: Cosmetic ad-hiding CSS is injected cleanly inside the renderer via tabPreload.js (webFrame.insertCSS).
@@ -1087,7 +1105,8 @@ class ViewManager {
         } else if (url.startsWith('http://') || url.startsWith('https://')) {
           const tab = this.tabs.get(tabId);
           if (tab && !isInPlace) tab._failedLoadState = null;
-          try { view.setBackgroundColor('#ffffff'); } catch(e) {}
+          // Match browser theme while loading to eliminate blinding white screen flashes in dark mode
+          try { view.setBackgroundColor(isDark ? '#0b0d14' : '#f8fafc'); } catch(e) {}
         }
       }
       if (isMainFrame && !isInPlace) {
@@ -1225,6 +1244,7 @@ class ViewManager {
     });
 
     wc.on('did-navigate', (event, url) => {
+      wc._bhActiveUA = this.getDesiredUserAgent(url);
       adBlocker.resetTabStats(wc.id);
       const tab = this.tabs.get(tabId);
       if (tab) {
@@ -2141,8 +2161,8 @@ class ViewManager {
   loadUrlWithErrorFallback(tabId, targetUrl) {
     const tab = this.tabs.get(tabId);
     if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed()) return;
-    this.syncViewUserAgent(tab.view.webContents, targetUrl);
-    tab.view.webContents.loadURL(targetUrl).catch((err) => {
+    const desiredUA = this.syncViewUserAgent(tab.view.webContents, targetUrl);
+    tab.view.webContents.loadURL(targetUrl, { userAgent: desiredUA }).catch((err) => {
       console.warn('Navigation error:', err && err.message ? err.message : err);
       const code = (err && typeof err.errno === 'number') ? err.errno : -2;
       if (code === -3 || (err && err.code === 'ERR_ABORTED')) return;

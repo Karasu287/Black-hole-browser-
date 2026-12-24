@@ -7,7 +7,55 @@ const TG_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const TG_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || '').trim();
 const INPUT_TAG = (process.env.RELEASE_TAG || '').trim();
 const CUSTOM_MESSAGE = (process.env.CUSTOM_MESSAGE || '').trim();
+const BANNER_OVERRIDE = (process.env.BANNER_TYPE || '').trim().toLowerCase();
 const DRY_RUN = String(process.env.DRY_RUN || 'false').toLowerCase() === 'true';
+
+const BANNER_DIR = path.resolve(__dirname, '..', 'assets', 'tg_banners');
+
+function parseVersionParts(tagName) {
+  const clean = String(tagName || '').trim().replace(/^v/i, '').split('-')[0];
+  if (!clean || !/^\d+(?:\.\d+)*$/.test(clean)) return [];
+  return clean.split('.').map((p) => parseInt(p, 10) || 0);
+}
+
+/**
+ * Selects release banner image based on Black hole Browser versioning rules:
+ * - Extra 4th digit (x.xx.x.y) => small_fix.jpg ("МЕЛКИЙ ФИКС")
+ * - 3rd digit changed (x.xx.Z) => update.jpg ("ОБНОВЛЕНИЕ")
+ * - 1st or 2nd digit changed (X.Y / x.Y.0) => major_update.jpg ("КРУПНЫЙ UPDATE")
+ */
+function selectBannerType(tagName, prevTagName = '') {
+  if (['small_fix', 'update', 'major_update'].includes(BANNER_OVERRIDE)) {
+    return BANNER_OVERRIDE;
+  }
+
+  const cur = parseVersionParts(tagName);
+  const prev = parseVersionParts(prevTagName);
+
+  if (cur.length >= 4) {
+    return 'small_fix';
+  }
+  if (cur.length >= 2 && prev.length >= 2) {
+    if (cur[0] !== prev[0] || cur[1] !== prev[1]) {
+      return 'major_update';
+    }
+    if ((cur[2] || 0) !== (prev[2] || 0)) {
+      return 'update';
+    }
+  }
+  if (cur.length <= 2) {
+    return 'major_update';
+  }
+  if (cur.length === 3 && cur[2] === 0) {
+    return 'major_update';
+  }
+  return 'update';
+}
+
+function getBannerPath(bannerType) {
+  const candidate = path.join(BANNER_DIR, `${bannerType}.jpg`);
+  return fs.existsSync(candidate) ? candidate : '';
+}
 
 function escapeHtml(str) {
   return String(str || '')
@@ -124,6 +172,21 @@ async function getTargetRelease() {
   return await ghGet(`/repos/${REPO}/releases/latest`);
 }
 
+async function getPreviousReleaseTag(currentTag) {
+  try {
+    const releases = await ghGet(`/repos/${REPO}/releases?per_page=10`);
+    const list = (Array.isArray(releases) ? releases : []).filter((r) => !r.draft && !r.prerelease);
+    const idx = list.findIndex((r) => r.tag_name === currentTag);
+    if (idx >= 0 && list[idx + 1]) {
+      return list[idx + 1].tag_name || '';
+    }
+    const other = list.find((r) => r.tag_name && r.tag_name !== currentTag);
+    return other ? other.tag_name : '';
+  } catch (e) {
+    return '';
+  }
+}
+
 async function tgCall(method, payload = null) {
   const url = `https://api.telegram.org/bot${TG_TOKEN}/${method}`;
   const res = await fetch(url, {
@@ -134,6 +197,27 @@ async function tgCall(method, payload = null) {
   const data = await res.json();
   if (!res.ok || !data.ok) {
     throw new Error(`Telegram ${method} failed: ${JSON.stringify(data)}`);
+  }
+  return data.result;
+}
+
+async function tgSendPhoto(chatId, photoPath, caption, buttons = []) {
+  const url = `https://api.telegram.org/bot${TG_TOKEN}/sendPhoto`;
+  const form = new FormData();
+  form.append('chat_id', String(chatId));
+  form.append('photo', new Blob([fs.readFileSync(photoPath)], { type: 'image/jpeg' }), path.basename(photoPath));
+  if (caption) {
+    form.append('caption', caption);
+    form.append('parse_mode', 'HTML');
+  }
+  if (buttons.length) {
+    form.append('reply_markup', JSON.stringify({ inline_keyboard: [buttons] }));
+  }
+
+  const res = await fetch(url, { method: 'POST', body: form });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(`Telegram sendPhoto failed: ${JSON.stringify(data)}`);
   }
   return data.result;
 }
@@ -153,6 +237,8 @@ async function main() {
 
   let messageText = '';
   let buttons = [];
+  let bannerPath = '';
+  let bannerType = '';
 
   if (CUSTOM_MESSAGE) {
     messageText = CUSTOM_MESSAGE.slice(0, 4096);
@@ -160,6 +246,11 @@ async function main() {
   } else {
     const release = await getTargetRelease();
     const tag = release.tag_name || 'unknown';
+    const prevTag = await getPreviousReleaseTag(tag);
+    bannerType = selectBannerType(tag, prevTag);
+    bannerPath = getBannerPath(bannerType);
+    console.log(`BANNER_SELECTED: type=${bannerType}, tag=${tag}, prevTag=${prevTag || 'none'}, path=${bannerPath || 'missing'}`);
+
     const releaseUrl = release.html_url || `https://github.com/${REPO}/releases/tag/${tag}`;
     const assets = Array.isArray(release.assets) ? release.assets : [];
     const exeAsset = assets.find((a) => /\.exe$/i.test(a.name || '')) || null;
@@ -195,18 +286,37 @@ async function main() {
   }
 
   if (DRY_RUN) {
-    console.log('DRY_RUN=true -> skipping sendMessage. Preview:');
+    console.log('DRY_RUN=true -> skipping send. Preview:');
+    console.log(`Banner: ${bannerPath || 'none'}`);
     console.log(messageText);
     return;
   }
 
-  const sent = await tgCall('sendMessage', {
-    chat_id: TG_CHAT_ID,
-    text: messageText,
-    parse_mode: 'HTML',
-    link_preview_options: { is_disabled: true },
-    reply_markup: buttons.length ? { inline_keyboard: [buttons] } : undefined
-  });
+  let sent;
+  if (bannerPath) {
+    // Telegram photo caption limit is 1024 characters
+    if (messageText.length <= 1024) {
+      sent = await tgSendPhoto(TG_CHAT_ID, bannerPath, messageText, buttons);
+    } else {
+      const photoMsg = await tgSendPhoto(TG_CHAT_ID, bannerPath, '');
+      console.log(`SENT_BANNER_ID: ${photoMsg.message_id}`);
+      sent = await tgCall('sendMessage', {
+        chat_id: TG_CHAT_ID,
+        text: messageText,
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        reply_markup: buttons.length ? { inline_keyboard: [buttons] } : undefined
+      });
+    }
+  } else {
+    sent = await tgCall('sendMessage', {
+      chat_id: TG_CHAT_ID,
+      text: messageText,
+      parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
+      reply_markup: buttons.length ? { inline_keyboard: [buttons] } : undefined
+    });
+  }
   console.log(`SENT_MESSAGE_ID: ${sent.message_id} in ${TG_CHAT_ID}`);
 }
 

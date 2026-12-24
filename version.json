@@ -1,15 +1,13 @@
 {
-  "version": "1.16.5",
-  "releaseDate": "2026-12-24",
-  "title": "Black Hole Browser v1.16.5 (Consolidated 1.16.4.x + Stability & Installer Fixes)",
+  "version": "1.16.5.1",
+  "releaseDate": "2026-12-25",
+  "title": "Black Hole Browser v1.16.5.1 (Hotfix: Reload Loops & White Flash)",
   "changelog": [
-    "Все изменения и исправления из подверсий 1.16.4 (1.16.4.1, 1.16.4.2, 1.16.4.3) объединены в единый стабильный релиз v1.16.5",
-    "Установщик теперь автоматически находит уже установленный браузер на ПК (процесс, реестр, ярлыки, корни дисков), подставляет его путь для обновления и корректно закрывает запущенный экземпляр перед перезаписью",
-    "Исправлено мерцание иконок вкладок и подмена упавших иконок на логотип Google — добавлены кэш ошибок и нейтральная иконка глобуса, а загрузка фавиконок сначала идёт напрямую с сайта",
-    "Добавлена защита от циклических перезагрузок страниц в syncViewUserAgent (ограничение повторов и сохранение POST-редиректов) и плавный backoff при восстановлении вкладки",
-    "Очищено поведение tabPreload на обычных сайтах и страницах Google: сохранено нативное navigator.webdriver === false, webstorePrivate ограничен магазином Chrome Web Store, пропущены патчи на google.*/sorry"
+    "Исправлен бесконечный цикл перезагрузок (~0.3–0.5 сек) на mail.google.com, accounts.google.com (WebLiteSignIn) и странице ключа доступа (Passkey): полностью убран вызов webContents.setUserAgent() из обработчиков навигации и редиректов",
+    "Переключение User-Agent на страницах входа Google переведено на безопасный loadURL(url, { userAgent }) строго для главного фрейма (скрытые iframe больше не сбрасывают страницу)",
+    "Убраны белые экраны и вспышки при открытии новых вкладок и переходе на сайты в тёмной теме (фон вью теперь подстраивается под тему: #0b0d14 / #f8fafc)"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.5/Black_Hole_Browser_Setup_v1.16.5.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.5",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.5.1/Black_Hole_Browser_Setup_v1.16.5.1.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.5.1",
   "mandatory": false
 }
