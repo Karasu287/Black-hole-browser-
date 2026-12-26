@@ -1,6 +1,8 @@
 const DEFAULT_CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 const GOOGLE_AUTH_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36';
-const DEFAULT_ACCEPT_LANGUAGES = 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7';
+// Plain comma-separated list for Electron session.setUserAgent() (it auto-generates q-values!)
+const DEFAULT_ACCEPT_LANGUAGES = 'ru-RU,ru,en-US,en';
+const DEFAULT_ACCEPT_LANGUAGE_HEADER = 'ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7';
 
 function getUrlHost(rawUrl) {
   try {
@@ -102,6 +104,7 @@ module.exports = {
   DEFAULT_CHROME_UA,
   GOOGLE_AUTH_UA,
   DEFAULT_ACCEPT_LANGUAGES,
+  DEFAULT_ACCEPT_LANGUAGE_HEADER,
   getUrlHost,
   isGoogleAuthHost,
   isGoogleAuthUrl,

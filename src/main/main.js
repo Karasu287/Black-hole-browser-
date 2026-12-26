@@ -16,6 +16,7 @@ const {
   DEFAULT_CHROME_UA,
   GOOGLE_AUTH_UA,
   DEFAULT_ACCEPT_LANGUAGES,
+  DEFAULT_ACCEPT_LANGUAGE_HEADER,
   getUrlHost,
   isGoogleAuthHost,
   isGoogleAuthUrl
@@ -630,24 +631,16 @@ if (!gotTheLock) {
             }
           }
         } else {
-          // 1. Ensure genuine Chrome 130 User-Agent
-          requestHeaders['User-Agent'] = DEFAULT_CHROME_UA;
-
-          // 2. Standard Low-Entropy Client Hints (Never send anomalous high-entropy hints like sec-ch-ua-platform-version without Accept-CH)
-          requestHeaders['sec-ch-ua'] = '"Chromium";v="130", "Google Chrome";v="130", "Not?A_Brand";v="99"';
-          requestHeaders['sec-ch-ua-mobile'] = '?0';
-          requestHeaders['sec-ch-ua-platform'] = '"Windows"';
-
-          delete requestHeaders['sec-ch-ua-platform-version'];
-          delete requestHeaders['sec-ch-ua-arch'];
-          delete requestHeaders['sec-ch-ua-model'];
-          delete requestHeaders['sec-ch-ua-bitness'];
-          delete requestHeaders['sec-ch-ua-full-version-list'];
+          // Leave genuine Chromium 130 User-Agent and Client Hints untouched so HTTP headers match JS navigator.userAgentData.
+          // Only fill defaults if missing.
+          if (!requestHeaders['User-Agent']) {
+            requestHeaders['User-Agent'] = DEFAULT_CHROME_UA;
+          }
         }
 
-        // 3. Ensure Accept-Language header is present and authentic
+        // 3. Ensure Accept-Language header is present with valid RFC q-values
         if (!requestHeaders['Accept-Language']) {
-          requestHeaders['Accept-Language'] = DEFAULT_ACCEPT_LANGUAGES;
+          requestHeaders['Accept-Language'] = DEFAULT_ACCEPT_LANGUAGE_HEADER;
         }
 
         callback({ requestHeaders });

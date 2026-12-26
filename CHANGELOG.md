@@ -2,6 +2,18 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.5.2] — 2026-12-26
+
+### 🇬🇧 English: Hotfix — Verification Check Cleanup
+- Fixed verification check issues by removing unnecessary environment/header overrides (`tabPreload.js`, `main.js`, `googleAuthHelper.js`), letting Chromium 130 send genuine native Client Hints, JS APIs, and valid `Accept-Language` headers.
+
+---
+
+### 🇷🇺 Русский: Мелкий фикс — проверка браузера
+- Фикс проверки: убраны лишние подмены окружения и заголовков (`tabPreload.js`, `main.js`, `googleAuthHelper.js`), браузер теперь передаёт нативные данные Chromium 130 и корректный `Accept-Language`.
+
+---
+
 ## [v1.16.5.1] — 2026-12-25
 
 ### 🇬🇧 English: Hotfix — Reload Loops, Google Sign-In & Dark-Mode White Flash

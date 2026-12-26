@@ -1,13 +1,11 @@
 {
-  "version": "1.16.5.1",
-  "releaseDate": "2026-12-25",
-  "title": "Black Hole Browser v1.16.5.1 (Hotfix: Reload Loops & White Flash)",
+  "version": "1.16.5.2",
+  "releaseDate": "2026-12-26",
+  "title": "Black Hole Browser v1.16.5.2 (Hotfix: Verification Check)",
   "changelog": [
-    "Исправлен бесконечный цикл перезагрузок (~0.3–0.5 сек) на mail.google.com, accounts.google.com (WebLiteSignIn) и странице ключа доступа (Passkey): полностью убран вызов webContents.setUserAgent() из обработчиков навигации и редиректов",
-    "Переключение User-Agent на страницах входа Google переведено на безопасный loadURL(url, { userAgent }) строго для главного фрейма (скрытые iframe больше не сбрасывают страницу)",
-    "Убраны белые экраны и вспышки при открытии новых вкладок и переходе на сайты в тёмной теме (фон вью теперь подстраивается под тему: #0b0d14 / #f8fafc)"
+    "Фикс проверки: убраны лишние подмены окружения и заголовков, браузер теперь передаёт нативные данные Chromium 130 и корректный Accept-Language"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.5.1/Black_Hole_Browser_Setup_v1.16.5.1.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.5.1",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.5.2/Black_Hole_Browser_Setup_v1.16.5.2.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.5.2",
   "mandatory": false
 }

@@ -191,362 +191,119 @@ const isAntiBotOrChallengeHost = (() => {
   }
 })();
 
-// Google Account, WAF & Anti-Detection Native Stealth Engine
+// Keep page environment genuinely native (no fake navigator/chrome/Function.prototype.toString spoofing).
+// Only attach Chrome Web Store install bridges on the Web Store itself and protect non-opener tabs from window.close().
 function initStealthAndAntiDetection() {
   if (isGoogleAuthHost || isAntiBotOrChallengeHost) {
-    // On Google Auth / anti-bot challenge hosts, preserve untouched native prototypes and descriptors.
     return;
   }
 
-  // Keep Google's own search/sorry pages free of JS prototype patches
   const currentHost = ((window.location && window.location.hostname) || '').toLowerCase();
   const currentPath = ((window.location && window.location.pathname) || '').toLowerCase();
   const isGoogleSorryPage = /^(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$/.test(currentHost) && currentPath.startsWith('/sorry');
   if (isGoogleSorryPage) {
     return;
   }
+
   const isChromeWebStore = currentHost === 'chromewebstore.google.com' || (currentHost === 'chrome.google.com' && currentPath.startsWith('/webstore'));
 
-  const stealthScript = `
+  const guardScript = `
     (function() {
-      if (window.__eclipse_stealth_injected__) return;
-      window.__eclipse_stealth_injected__ = true;
+      if (window.__eclipse_page_guard__) return;
+      window.__eclipse_page_guard__ = true;
 
-      // 1. Native toString Protection Engine
-      const nativeFunctions = new WeakMap();
-      const origToString = Function.prototype.toString;
-
-      const makeNative = function(fn, name) {
-        if (!fn || typeof fn !== 'function') return fn;
-        const fnName = name || fn.name || '';
-        nativeFunctions.set(fn, 'function ' + fnName + '() { [native code] }');
-        return fn;
-      };
-
-      try {
-        Function.prototype.toString = function toString() {
-          if (nativeFunctions.has(this)) {
-            return nativeFunctions.get(this);
-          }
-          return origToString.call(this);
-        };
-        makeNative(Function.prototype.toString, 'toString');
-      } catch (e) {}
-
-      window.__eclipse_make_native__ = makeNative;
-
-      // 2. Keep navigator.webdriver matching standard Chrome (false, never undefined)
-      try {
-        if (navigator.webdriver === true) {
-          const navProto = Object.getPrototypeOf(navigator) || Navigator.prototype;
-          Object.defineProperty(navProto, 'webdriver', {
-            get: makeNative(function webdriver() { return false; }, 'get webdriver'),
-            set: undefined,
-            enumerable: true,
-            configurable: true
-          });
-        }
-      } catch (e) {}
-
-      // 3. Realistic Native PluginArray & MimeTypeArray (5 Plugins, 2 MimeTypes matching Chrome on Windows)
-      try {
-        const mimeTypesData = [
-          { type: 'application/pdf', suffixes: 'pdf', description: 'Portable Document Format' },
-          { type: 'text/pdf', suffixes: 'pdf', description: 'Portable Document Format' }
-        ];
-
-        const pluginsData = [
-          { name: 'PDF Viewer', filename: 'internal-pdf-viewer', description: 'Portable Document Format' },
-          { name: 'Chrome PDF Viewer', filename: 'mhjfbmdgcfjbbpaeojofohoefgiehjai', description: 'Portable Document Format' },
-          { name: 'Chromium PDF Viewer', filename: 'internal-pdf-viewer', description: 'Portable Document Format' },
-          { name: 'Microsoft Edge PDF Viewer', filename: 'internal-pdf-viewer', description: 'Portable Document Format' },
-          { name: 'WebKit built-in PDF', filename: 'internal-pdf-viewer', description: 'Portable Document Format' }
-        ];
-
-        const pluginArray = Object.create(PluginArray.prototype);
-        const mimeTypeArray = Object.create(MimeTypeArray.prototype);
-
-        const plugins = pluginsData.map(p => {
-          const plug = Object.create(Plugin.prototype);
-          Object.defineProperties(plug, {
-            name: { value: p.name, enumerable: true },
-            filename: { value: p.filename, enumerable: true },
-            description: { value: p.description, enumerable: true },
-            length: { value: 2, enumerable: true }
-          });
-          return plug;
-        });
-
-        const mimeTypes = mimeTypesData.map(m => {
-          const mime = Object.create(MimeType.prototype);
-          Object.defineProperties(mime, {
-            type: { value: m.type, enumerable: true },
-            suffixes: { value: m.suffixes, enumerable: true },
-            description: { value: m.description, enumerable: true },
-            enabledPlugin: { value: plugins[0], enumerable: true }
-          });
-          return mime;
-        });
-
-        plugins.forEach((plug, i) => {
-          Object.defineProperty(pluginArray, i, { value: plug, enumerable: true });
-          Object.defineProperty(pluginArray, plug.name, { value: plug, enumerable: false });
-          Object.defineProperty(plug, 0, { value: mimeTypes[0], enumerable: true });
-          Object.defineProperty(plug, 1, { value: mimeTypes[1], enumerable: true });
-          Object.defineProperty(plug, mimeTypes[0].type, { value: mimeTypes[0], enumerable: false });
-          Object.defineProperty(plug, mimeTypes[1].type, { value: mimeTypes[1], enumerable: false });
-        });
-        Object.defineProperty(pluginArray, 'length', { value: plugins.length, enumerable: true });
-        Object.defineProperty(pluginArray, 'item', { value: makeNative(function item(index) { return plugins[index] || null; }, 'item') });
-        Object.defineProperty(pluginArray, 'namedItem', { value: makeNative(function namedItem(name) { return pluginArray[name] || null; }, 'namedItem') });
-        Object.defineProperty(pluginArray, 'refresh', { value: makeNative(function refresh() {}, 'refresh') });
-
-        mimeTypes.forEach((mime, i) => {
-          Object.defineProperty(mimeTypeArray, i, { value: mime, enumerable: true });
-          Object.defineProperty(mimeTypeArray, mime.type, { value: mime, enumerable: false });
-        });
-        Object.defineProperty(mimeTypeArray, 'length', { value: mimeTypes.length, enumerable: true });
-        Object.defineProperty(mimeTypeArray, 'item', { value: makeNative(function item(index) { return mimeTypes[index] || null; }, 'item') });
-        Object.defineProperty(mimeTypeArray, 'namedItem', { value: makeNative(function namedItem(name) { return mimeTypeArray[name] || null; }, 'namedItem') });
-
-        const navProto = Object.getPrototypeOf(navigator) || Navigator.prototype;
-        Object.defineProperty(navProto, 'plugins', { get: makeNative(function plugins() { return pluginArray; }, 'get plugins'), enumerable: true, configurable: true });
-        Object.defineProperty(navProto, 'mimeTypes', { get: makeNative(function mimeTypes() { return mimeTypeArray; }, 'get mimeTypes'), enumerable: true, configurable: true });
-      } catch (e) {}
-
-      // 4. Languages and Locale Settings
-      try {
-        const navProto = Object.getPrototypeOf(navigator) || Navigator.prototype;
-        const languagesList = Object.freeze(['ru-RU', 'ru', 'en-US', 'en']);
-        Object.defineProperty(navProto, 'languages', { get: makeNative(function languages() { return languagesList; }, 'get languages'), enumerable: true, configurable: true });
-        Object.defineProperty(navProto, 'language', { get: makeNative(function language() { return 'ru-RU'; }, 'get language'), enumerable: true, configurable: true });
-        Object.defineProperty(navProto, 'vendor', { get: makeNative(function vendor() { return 'Google Inc.'; }, 'get vendor'), enumerable: true, configurable: true });
-      } catch (e) {}
-
-      // 4.1. Authentic navigator.userAgentData (Chrome 130 Windows 64-bit Client Hints)
-      try {
-        const brandsData = Object.freeze([
-          { brand: 'Chromium', version: '130' },
-          { brand: 'Google Chrome', version: '130' },
-          { brand: 'Not?A_Brand', version: '99' }
-        ]);
-        const fullVersionListData = Object.freeze([
-          { brand: 'Chromium', version: '130.0.6723.70' },
-          { brand: 'Google Chrome', version: '130.0.6723.70' },
-          { brand: 'Not?A_Brand', version: '99.0.0.0' }
-        ]);
-
-        const fakeUaData = {
-          brands: brandsData,
-          mobile: false,
-          platform: 'Windows',
-          getHighEntropyValues: makeNative(function getHighEntropyValues(hints) {
-            return Promise.resolve({
-              architecture: 'x86',
-              bitness: '64',
-              brands: brandsData,
-              fullVersionList: fullVersionListData,
-              mobile: false,
-              model: '',
-              platform: 'Windows',
-              platformVersion: '15.0.0',
-              uaFullVersion: '130.0.6723.70',
-              wow64: false
-            });
-          }, 'getHighEntropyValues'),
-          toJSON: makeNative(function toJSON() {
-            return {
-              brands: brandsData,
-              mobile: false,
-              platform: 'Windows'
-            };
-          }, 'toJSON')
-        };
-
-        const navProto = Object.getPrototypeOf(navigator) || Navigator.prototype;
-        Object.defineProperty(navProto, 'userAgentData', {
-          get: makeNative(function userAgentData() { return fakeUaData; }, 'get userAgentData'),
-          enumerable: true,
-          configurable: true
-        });
+      if (${isChromeWebStore ? 'true' : 'false'}) {
         try {
-          Object.defineProperty(navigator, 'userAgentData', {
-            get: makeNative(function userAgentData() { return fakeUaData; }, 'get userAgentData'),
-            enumerable: true,
-            configurable: true
-          });
-        } catch (e) {}
-      } catch (e) {}
+          if (!window.chrome) window.chrome = {};
 
-      // 5. Authentic window.chrome Object & Performance APIs
-      try {
-        if (!window.chrome) {
-          window.chrome = {};
-        }
-
-        if (!window.chrome.app) {
-          window.chrome.app = {
-            isInstalled: false,
-            InstallState: { DISABLED: 'disabled', INSTALLED: 'installed', NOT_INSTALLED: 'not_installed' },
-            RunningState: { CANNOT_RUN: 'cannot_run', READY_TO_RUN: 'ready_to_run', RUNNING: 'running' },
-            getDetails: makeNative(function getDetails() { return null; }, 'getDetails'),
-            getIsInstalled: makeNative(function getIsInstalled() { return false; }, 'getIsInstalled'),
-            installState: makeNative(function installState(cb) { if (typeof cb === 'function') cb('not_installed'); }, 'installState'),
-            runningState: makeNative(function runningState() { return 'cannot_run'; }, 'runningState')
-          };
-        }
-
-        if (!window.chrome.runtime) {
-          window.chrome.runtime = {
-            OnInstalledReason: { CHROME_UPDATE: 'chrome_update', INSTALL: 'install', SHARED_MODULE_UPDATE: 'shared_module_update', UPDATE: 'update' },
-            OnRestartRequiredReason: { APP_UPDATE: 'app_update', OS_UPDATE: 'os_update', PERIODIC: 'periodic' },
-            PlatformArch: { ARM: 'arm', ARM64: 'arm64', MIPS: 'mips', MIPS64: 'mips64', X86_32: 'x86-32', X86_64: 'x86-64' },
-            PlatformNaclArch: { ARM: 'arm', MIPS: 'mips', MIPS64: 'mips64', X86_32: 'x86-32', X86_64: 'x86-64' },
-            PlatformOs: { ANDROID: 'android', CROS: 'cros', LINUX: 'linux', MAC: 'mac', OPENBSD: 'openbsd', WIN: 'win' },
-            RequestUpdateCheckStatus: { NO_UPDATE: 'no_update', THROTTLED: 'throttled', UPDATE_AVAILABLE: 'update_available' },
-            connect: makeNative(function connect() { return { disconnect: function() {}, onDisconnect: { addListener: function() {} }, onMessage: { addListener: function() {} }, postMessage: function() {} }; }, 'connect'),
-            sendMessage: makeNative(function sendMessage() {}, 'sendMessage'),
-            id: undefined
-          };
-        }
-
-        if (!window.chrome.csi) {
-          window.chrome.csi = makeNative(function csi() {
-            return {
-              startE: Date.now(),
-              onloadT: Date.now() + 50,
-              pageT: 50.12,
-              tran: 15
-            };
-          }, 'csi');
-        }
-
-        if (!window.chrome.loadTimes) {
-          window.chrome.loadTimes = makeNative(function loadTimes() {
-            const now = Date.now() / 1000;
-            return {
-              requestTime: now,
-              startLoadTime: now,
-              commitLoadTime: now + 0.05,
-              finishDocumentLoadTime: now + 0.1,
-              finishLoadTime: now + 0.15,
-              firstPaintTime: now + 0.08,
-              firstPaintAfterLoadTime: 0,
-              navigationType: 'Other',
-              wasFetchedViaSpdy: true,
-              wasNpnNegotiated: true,
-              npnNegotiatedProtocol: 'h2',
-              wasAlternateProtocolAvailable: false,
-              connectionInfo: 'h2'
-            };
-          }, 'loadTimes');
-        }
-
-        if (${isChromeWebStore ? 'true' : 'false'}) {
-        if (!window.chrome.management) {
-          window.chrome.management = {
-            get: makeNative(function(id, cb) { if (typeof cb === 'function') { try { cb(null); } catch (e) {} } return Promise.resolve(null); }, 'get'),
-            getAll: makeNative(function(cb) { if (typeof cb === 'function') { try { cb([]); } catch (e) {} } return Promise.resolve([]); }, 'getAll'),
-            getSelf: makeNative(function(cb) { if (typeof cb === 'function') { try { cb(null); } catch (e) {} } return Promise.resolve(null); }, 'getSelf'),
-            setEnabled: makeNative(function(id, enabled, cb) { if (typeof cb === 'function') { try { cb(); } catch (e) {} } return Promise.resolve(); }, 'setEnabled'),
-            uninstall: makeNative(function(id, options, cb) { if (typeof cb === 'function') { try { cb(); } catch (e) {} } return Promise.resolve(); }, 'uninstall')
-          };
-        }
-
-        function triggerWebstoreInstall(extId, details) {
-          if (!extId) {
-            var match = window.location.pathname.match(/\\/detail\\/(?:[^\\/]+\\/)?([a-z]{32})/i) ||
-                        window.location.href.match(/([a-z]{32})/i);
-            if (match) extId = match[1];
-          }
-          if (extId) {
-            window.dispatchEvent(new CustomEvent('eclipse-webstore-install', {
-              detail: { id: extId, details: details }
-            }));
-          }
-        }
-
-        if (!window.chrome.webstore) {
-          window.chrome.webstore = {
-            install: makeNative(function install(url, successCb, failureCb) {
-              var match = (url || '').match(/([a-z]{32})/i) || window.location.href.match(/([a-z]{32})/i);
-              var extId = match ? match[1] : null;
-              if (extId) {
-                triggerWebstoreInstall(extId, null);
-                if (typeof successCb === 'function') { try { successCb(); } catch (e) {} }
-              } else if (typeof failureCb === 'function') {
-                try { failureCb('No extension ID found'); } catch (e) {}
-              }
-            }, 'install'),
-            onInstallStageChanged: { addListener: function() {}, removeListener: function() {}, hasListener: function() { return false; } },
-            onDownloadProgress: { addListener: function() {}, removeListener: function() {}, hasListener: function() { return false; } }
-          };
-        }
-
-        if (!window.chrome.webstorePrivate) {
-          window.chrome.webstorePrivate = {
-            getExtensionStatus: makeNative(function getExtensionStatus(extId, manifestOrCb, maybeCb) {
-              var cb = typeof maybeCb === 'function' ? maybeCb : (typeof manifestOrCb === 'function' ? manifestOrCb : null);
-              if (cb) { try { cb('can_install'); } catch (err) {} }
-              return Promise.resolve('can_install');
-            }, 'getExtensionStatus'),
-            beginInstallWithManifest3: makeNative(function beginInstallWithManifest3(details, cb) {
-              var extId = (details && details.id) ? details.id : details;
-              triggerWebstoreInstall(extId, details);
-              if (typeof cb === 'function') { try { cb(''); } catch (err) {} }
-              return Promise.resolve('');
-            }, 'beginInstallWithManifest3'),
-            install: makeNative(function install(extId, cb) {
-              triggerWebstoreInstall(extId, null);
-              if (typeof cb === 'function') { try { cb(''); } catch (err) {} }
-              return Promise.resolve('');
-            }, 'install'),
-            completeInstall: makeNative(function completeInstall(id, cb) {
-              if (typeof cb === 'function') { try { cb(''); } catch (err) {} }
-              return Promise.resolve('');
-            }, 'completeInstall'),
-            enableAppList: makeNative(function enableAppList(cb) { if (typeof cb === 'function') { try { cb(); } catch (err) {} } return Promise.resolve(); }, 'enableAppList'),
-            getIsLauncherEnabled: makeNative(function getIsLauncherEnabled(cb) { if (typeof cb === 'function') { try { cb(false); } catch (err) {} } return Promise.resolve(false); }, 'getIsLauncherEnabled'),
-            getReferrerChain: makeNative(function getReferrerChain(cb) { if (typeof cb === 'function') { try { cb('EgIIAA=='); } catch (err) {} } return Promise.resolve('EgIIAA=='); }, 'getReferrerChain'),
-            isExtensionInstalled: makeNative(function isExtensionInstalled(extId, cb) { if (typeof cb === 'function') { try { cb(false); } catch (err) {} } return Promise.resolve(false); }, 'isExtensionInstalled'),
-            isInIncognitoMode: makeNative(function isInIncognitoMode(cb) { if (typeof cb === 'function') { try { cb(false); } catch (err) {} } return Promise.resolve(false); }, 'isInIncognitoMode'),
-            getWebGLStatus: makeNative(function getWebGLStatus(cb) { if (typeof cb === 'function') { try { cb('webgl_allowed'); } catch (err) {} } return Promise.resolve('webgl_allowed'); }, 'getWebGLStatus'),
-            getBrowserLogin: makeNative(function getBrowserLogin(cb) { var res = { login: '' }; if (typeof cb === 'function') { try { cb(res); } catch (err) {} } return Promise.resolve(res); }, 'getBrowserLogin'),
-            getStoreLogin: makeNative(function getStoreLogin(cb) { if (typeof cb === 'function') { try { cb(''); } catch (err) {} } return Promise.resolve(''); }, 'getStoreLogin'),
-            setStoreLogin: makeNative(function setStoreLogin(login, cb) { if (typeof cb === 'function') { try { cb(); } catch (err) {} } return Promise.resolve(); }, 'setStoreLogin')
-          };
-        }
-        }
-      } catch (e) {}
-
-      // 6. Permissions API stealth (Standard Prompt State for Notifications)
-      try {
-        if (navigator.permissions && navigator.permissions.query) {
-          const origQuery = navigator.permissions.query;
-          navigator.permissions.query = makeNative(function query(parameters) {
-            if (parameters && parameters.name === 'notifications') {
-              return Promise.resolve({
-                state: Notification.permission === 'granted' ? 'granted' : (Notification.permission === 'denied' ? 'denied' : 'prompt'),
-                onchange: null
-              });
+          function triggerWebstoreInstall(extId, details) {
+            if (!extId) {
+              var match = window.location.pathname.match(/\\/detail\\/(?:[^\\/]+\\/)?([a-z]{32})/i) ||
+                          window.location.href.match(/([a-z]{32})/i);
+              if (match) extId = match[1];
             }
-            return origQuery.apply(this, arguments);
-          }, 'query');
-        }
+            if (extId) {
+              window.dispatchEvent(new CustomEvent('eclipse-webstore-install', {
+                detail: { id: extId, details: details }
+              }));
+            }
+          }
 
-        try {
-          if (!window.opener) {
-            window.close = function() {
-              console.warn('[Black hole Shield] Blocked main world window.close() call');
+          if (!window.chrome.management) {
+            window.chrome.management = {
+              get: function(id, cb) { if (typeof cb === 'function') { try { cb(null); } catch (e) {} } return Promise.resolve(null); },
+              getAll: function(cb) { if (typeof cb === 'function') { try { cb([]); } catch (e) {} } return Promise.resolve([]); },
+              getSelf: function(cb) { if (typeof cb === 'function') { try { cb(null); } catch (e) {} } return Promise.resolve(null); },
+              setEnabled: function(id, enabled, cb) { if (typeof cb === 'function') { try { cb(); } catch (e) {} } return Promise.resolve(); },
+              uninstall: function(id, options, cb) { if (typeof cb === 'function') { try { cb(); } catch (e) {} } return Promise.resolve(); }
+            };
+          }
+
+          if (!window.chrome.webstore) {
+            window.chrome.webstore = {
+              install: function install(url, successCb, failureCb) {
+                var match = (url || '').match(/([a-z]{32})/i) || window.location.href.match(/([a-z]{32})/i);
+                var extId = match ? match[1] : null;
+                if (extId) {
+                  triggerWebstoreInstall(extId, null);
+                  if (typeof successCb === 'function') { try { successCb(); } catch (e) {} }
+                } else if (typeof failureCb === 'function') {
+                  try { failureCb('No extension ID found'); } catch (e) {}
+                }
+              },
+              onInstallStageChanged: { addListener: function() {}, removeListener: function() {}, hasListener: function() { return false; } },
+              onDownloadProgress: { addListener: function() {}, removeListener: function() {}, hasListener: function() { return false; } }
+            };
+          }
+
+          if (!window.chrome.webstorePrivate) {
+            window.chrome.webstorePrivate = {
+              getExtensionStatus: function getExtensionStatus(extId, manifestOrCb, maybeCb) {
+                var cb = typeof maybeCb === 'function' ? maybeCb : (typeof manifestOrCb === 'function' ? manifestOrCb : null);
+                if (cb) { try { cb('can_install'); } catch (err) {} }
+                return Promise.resolve('can_install');
+              },
+              beginInstallWithManifest3: function beginInstallWithManifest3(details, cb) {
+                var extId = (details && details.id) ? details.id : details;
+                triggerWebstoreInstall(extId, details);
+                if (typeof cb === 'function') { try { cb(''); } catch (err) {} }
+                return Promise.resolve('');
+              },
+              install: function install(extId, cb) {
+                triggerWebstoreInstall(extId, null);
+                if (typeof cb === 'function') { try { cb(''); } catch (err) {} }
+                return Promise.resolve('');
+              },
+              completeInstall: function completeInstall(id, cb) {
+                if (typeof cb === 'function') { try { cb(''); } catch (err) {} }
+                return Promise.resolve('');
+              },
+              enableAppList: function enableAppList(cb) { if (typeof cb === 'function') { try { cb(); } catch (err) {} } return Promise.resolve(); },
+              getIsLauncherEnabled: function getIsLauncherEnabled(cb) { if (typeof cb === 'function') { try { cb(false); } catch (err) {} } return Promise.resolve(false); },
+              getReferrerChain: function getReferrerChain(cb) { if (typeof cb === 'function') { try { cb('EgIIAA=='); } catch (err) {} } return Promise.resolve('EgIIAA=='); },
+              isExtensionInstalled: function isExtensionInstalled(extId, cb) { if (typeof cb === 'function') { try { cb(false); } catch (err) {} } return Promise.resolve(false); },
+              isInIncognitoMode: function isInIncognitoMode(cb) { if (typeof cb === 'function') { try { cb(false); } catch (err) {} } return Promise.resolve(false); },
+              getWebGLStatus: function getWebGLStatus(cb) { if (typeof cb === 'function') { try { cb('webgl_allowed'); } catch (err) {} } return Promise.resolve('webgl_allowed'); },
+              getBrowserLogin: function getBrowserLogin(cb) { var res = { login: '' }; if (typeof cb === 'function') { try { cb(res); } catch (err) {} } return Promise.resolve(res); },
+              getStoreLogin: function getStoreLogin(cb) { if (typeof cb === 'function') { try { cb(''); } catch (err) {} } return Promise.resolve(''); },
+              setStoreLogin: function setStoreLogin(login, cb) { if (typeof cb === 'function') { try { cb(); } catch (err) {} } return Promise.resolve(); }
             };
           }
         } catch (e) {}
+      }
+
+      try {
+        if (!window.opener) {
+          window.close = function() {
+            console.warn('[Black hole Shield] Blocked main world window.close() call');
+          };
+        }
       } catch (e) {}
     })();
   `;
 
   try {
-    webFrame.executeJavaScript(stealthScript).catch(() => {});
+    webFrame.executeJavaScript(guardScript).catch(() => {});
   } catch (e) {}
 }
 

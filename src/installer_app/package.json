@@ -1,7 +1,7 @@
 {
   "name": "black-hole-browser-setup",
   "productName": "Black hole Browser Setup",
-  "version": "1.16.5.1",
+  "version": "1.16.5.2",
   "description": "Installer for Black hole Browser",
   "main": "main.js",
   "author": "Karasu x Gemini",
