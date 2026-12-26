@@ -808,22 +808,22 @@ function renderTabs() {
       e.dataTransfer.setData('text/plain', jsonStr);
       try { e.dataTransfer.setData('application/json', jsonStr); } catch (err) {}
 
-      // Custom sleek glowing drag ghost
+      // Hide OS/HTML5 floating drag ghost so the tab never visually leaves the tab bar.
+      // Instead, slide the tab strictly along X inside #tabs-list while preserving cross-window drop.
       try {
-        const ghost = document.createElement('div');
-        ghost.className = 'blackhole-drag-ghost';
-        const safeFav = (tab.favicon && !failedTabFavicons.has(tab.favicon)) ? tab.favicon : '';
-        const favHtml = safeFav
-          ? `<img src="${safeFav}" onerror="this.style.display='none'">`
-          : '🪐';
-        const titleTxt = (tab.title || 'Новая вкладка').slice(0, 24);
-        ghost.innerHTML = `<span class="ghost-favicon">${favHtml}</span><span class="ghost-title">${titleTxt}</span>`;
-        document.body.appendChild(ghost);
+        const emptyCanvas = document.createElement('canvas');
+        emptyCanvas.width = 1;
+        emptyCanvas.height = 1;
         if (e.dataTransfer.setDragImage) {
-          e.dataTransfer.setDragImage(ghost, 24, 16);
+          e.dataTransfer.setDragImage(emptyCanvas, 0, 0);
         }
-        requestAnimationFrame(() => ghost.remove());
       } catch (err) {}
+
+      tabEl._dragStartX = e.clientX;
+      tabEl._dragStartRect = tabEl.getBoundingClientRect();
+      tabEl._dragBarRect = tabsListEl ? tabsListEl.getBoundingClientRect() : null;
+      tabEl.style.transition = 'none';
+      tabEl.style.zIndex = '20';
 
       document.body.classList.add('is-tab-dragging');
 
@@ -834,8 +834,17 @@ function renderTabs() {
       setTimeout(() => tabEl.classList.add('dragging'), 0);
     });
 
+    tabEl.addEventListener('drag', () => {
+      // Disabled: handled by smooth pointermove handler below to prevent HTML5 drag jitter
+    });
+
     tabEl.addEventListener('dragend', async (e) => {
       clearDragIndicators();
+      tabEl.style.transform = '';
+      tabEl.style.transition = '';
+      tabEl.style.zIndex = '';
+      tabEl._dragStartRect = null;
+      tabEl._dragBarRect = null;
       tabEl.classList.remove('dragging');
       document.body.classList.remove('is-tab-dragging');
       isDraggingTab = false;
@@ -847,19 +856,8 @@ function renderTabs() {
         } catch (err) {}
       }
 
-      // Tab Tear-off: drag tab outside top bar to open in a separate window
-      // Only tear off if the drag was NOT handled by another window (or inside this window)
-      if (!isHandled && !tabDragDroppedInside && draggedTabId === tab.id) {
-        const stillExistsInWindow = currentTabs.some(t => t.id === tab.id);
-        const isDraggedOutside = (e.clientY > 75 || e.clientY < -20 || e.clientX < -20 || e.clientX > window.innerWidth + 20);
-        if (stillExistsInWindow && isDraggedOutside && window.electronAPI && window.electronAPI.moveTabToNewWindow) {
-          window.electronAPI.moveTabToNewWindow(tab.id, {
-            screenX: e.screenX,
-            screenY: e.screenY,
-            closeIfSingle: false
-          });
-        }
-      }
+      // Do not tear off tabs into a new window when released outside the tab bar.
+      // Cross-window transfer to another existing browser window is handled smoothly by drop -> transferTabBetweenWindows.
       draggedTabId = null;
       tabDragDroppedInside = false;
     });
@@ -964,6 +962,98 @@ function renderTabs() {
         remaining.splice(insertIdx, 0, ...groupTabs);
         applyTabReorder(remaining);
       }
+    });
+
+    // Smooth 60/120fps X-axis locked pointer drag inside #tabs-list (zero jitter, no floating ghost)
+    tabEl.draggable = false;
+    tabEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest('.tab-close-btn, .tab-badge')) return;
+      const startX = e.clientX;
+      const startRect = tabEl.getBoundingClientRect();
+      const barRect = tabsListEl ? tabsListEl.getBoundingClientRect() : null;
+      if (!barRect) return;
+      let moved = false;
+
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        if (!moved && Math.abs(dx) < 5) return;
+        if (!moved) {
+          moved = true;
+          isDraggingTab = true;
+          tabEl.classList.add('dragging');
+          tabEl.style.transition = 'none';
+          tabEl.style.zIndex = '25';
+          tabEl.setPointerCapture?.(e.pointerId);
+        }
+        const minDx = barRect.left - startRect.left;
+        const maxDx = barRect.right - startRect.right;
+        const clampedDx = Math.max(minDx, Math.min(maxDx, dx));
+        tabEl.style.transform = `translate3d(${clampedDx}px, 0, 0)`;
+      };
+
+      const onUp = (ev) => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        if (!moved) return;
+        tabEl.style.transform = '';
+        tabEl.style.transition = '';
+        tabEl.style.zIndex = '';
+        tabEl.classList.remove('dragging');
+        isDraggingTab = false;
+
+        // If released completely outside this browser window, detach into a new window
+        const outsideWindow = (
+          ev.screenX < window.screenX - 24 ||
+          ev.screenX > window.screenX + window.outerWidth + 24 ||
+          ev.screenY < window.screenY - 24 ||
+          ev.screenY > window.screenY + window.outerHeight + 24
+        );
+        if (outsideWindow && window.electronAPI) {
+          if (window.electronAPI.releaseTabOutside) {
+            window.electronAPI.releaseTabOutside({
+              tabId: tab.id,
+              screenX: ev.screenX,
+              screenY: ev.screenY
+            });
+            return;
+          }
+          if (currentTabs.length > 1 && window.electronAPI.moveTabToNewWindow) {
+            window.electronAPI.moveTabToNewWindow(tab.id, {
+              screenX: ev.screenX,
+              screenY: ev.screenY,
+              closeIfSingle: false
+            });
+            return;
+          }
+        }
+
+        // Reorder to the slot under cursor X inside #tabs-list
+        const siblings = Array.from(tabsListEl.querySelectorAll('.tab'));
+        const dropTabEl = siblings.find(el => {
+          if (el === tabEl) return false;
+          const r = el.getBoundingClientRect();
+          return ev.clientX >= r.left && ev.clientX <= r.right;
+        });
+        if (dropTabEl && dropTabEl.dataset.tabId && dropTabEl.dataset.tabId !== tab.id) {
+          const targetId = dropTabEl.dataset.tabId;
+          const targetRect = dropTabEl.getBoundingClientRect();
+          const isLeft = ev.clientX < (targetRect.left + targetRect.width / 2);
+          const remaining = currentTabs.filter(t => t.id !== tab.id);
+          const idx = remaining.findIndex(t => t.id === targetId);
+          if (idx !== -1) {
+            const targetTab = remaining[idx];
+            if (!tab.isPinned && !targetTab.isPinned) {
+              tab.groupId = targetTab.groupId || null;
+            }
+            remaining.splice(isLeft ? idx : idx + 1, 0, tab);
+            applyTabReorder(remaining);
+          }
+        }
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
     });
 
     tabsListEl.appendChild(tabEl);
@@ -1782,9 +1872,9 @@ function setupModals() {
     updatePerformanceStats();
   });
 
-  // Settings button
+  // Settings button -> open Settings as a dedicated tab (like History & Downloads)
   document.getElementById('btn-settings-menu').addEventListener('click', () => {
-    openModal(modalSettings);
+    openSettingsTab();
   });
 
   // Extensions button
@@ -1804,6 +1894,27 @@ function syncTopBarHeight() {
     if (h > 0) {
       window.electronAPI.setTopBarHeight(h);
     }
+  }
+}
+
+function openSettingsTab(section = '') {
+  const hash = section ? `#${String(section).replace(/^#/, '').trim()}` : '';
+  const targetUrl = `eclipse://settings${hash}`;
+  const existing = (currentTabs || []).find(t =>
+    t && t.url && (
+      t.url.startsWith('eclipse://settings') ||
+      t.url.startsWith('blackhole://settings')
+    )
+  );
+  if (existing && window.electronAPI && window.electronAPI.switchTab) {
+    window.electronAPI.switchTab(existing.id);
+    if (hash && window.electronAPI.navigate) {
+      window.electronAPI.navigate(targetUrl);
+    }
+    return;
+  }
+  if (window.electronAPI && window.electronAPI.createTab) {
+    window.electronAPI.createTab({ url: targetUrl, active: true, title: 'Настройки' });
   }
 }
 
@@ -3086,12 +3197,16 @@ function applyNeonTheme(hexColor, glowEnabled = (currentSettings.neonGlowEnabled
 
   if (glowEnabled === false) {
     root.style.setProperty('--accent-primary', '#64748b');
+    root.style.setProperty('--accent-contrast', '#ffffff');
     root.style.setProperty('--border-focus', '#475569');
     root.style.setProperty('--accent-rgb', '100, 116, 139');
     root.style.setProperty('--accent-glow', 'transparent');
     root.style.setProperty('--accent-glow-strong', 'transparent');
     root.style.setProperty('--accent-hover', '#78889e');
   } else {
+    const toLin = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+    const lum = 0.2126 * toLin(rgb.r) + 0.7152 * toLin(rgb.g) + 0.0722 * toLin(rgb.b);
+    root.style.setProperty('--accent-contrast', lum > 0.45 ? '#09070f' : '#ffffff');
     root.style.setProperty('--accent-primary', hexColor);
     root.style.setProperty('--border-focus', hexColor);
     root.style.setProperty('--accent-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
@@ -3187,6 +3302,37 @@ function applySettings(settings) {
     buttonSquareToggle.checked = isButtonSquare;
   }
   applyButtonCorners(isButtonSquare);
+
+  // UI Density
+  document.body.classList.remove('density-compact', 'density-spacious');
+  if (settings.uiDensity === 'compact') document.body.classList.add('density-compact');
+  else if (settings.uiDensity === 'spacious') document.body.classList.add('density-spacious');
+
+  // Theme preset background
+  document.body.classList.remove('preset-oled', 'preset-obsidian', 'preset-cyan', 'preset-crimson');
+  if (settings.themePreset) document.body.classList.add(`preset-${settings.themePreset}`);
+
+  // Active tab indicator style
+  document.body.classList.remove('tab-ind-bottom', 'tab-ind-fill', 'tab-ind-outline');
+  if (settings.tabIndicatorStyle === 'bottom') document.body.classList.add('tab-ind-bottom');
+  else if (settings.tabIndicatorStyle === 'fill') document.body.classList.add('tab-ind-fill');
+  else if (settings.tabIndicatorStyle === 'outline') document.body.classList.add('tab-ind-outline');
+
+  // Toolbar button visibility
+  const toggleBtnVis = (id, show) => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = show ? '' : 'none';
+  };
+  toggleBtnVis('btn-home', settings.toolbarShowHome !== false);
+  toggleBtnVis('btn-memory-saver', settings.toolbarShowGameBooster !== false);
+  toggleBtnVis('btn-pip-toggle', settings.toolbarShowPip !== false);
+  toggleBtnVis('btn-downloads-menu', settings.toolbarShowDownloads !== false);
+  toggleBtnVis('btn-extensions-menu', settings.toolbarShowExtensions !== false);
+  toggleBtnVis('btn-incognito', settings.toolbarShowIncognito !== false);
+  toggleBtnVis('btn-split-screen', settings.toolbarShowSplitScreen !== false);
+  toggleBtnVis('btn-bookmarks-menu', settings.toolbarShowBookmarks !== false);
+  toggleBtnVis('btn-new-window', settings.toolbarShowNewWindow !== false);
+  if (typeof syncTopBarHeight === 'function') syncTopBarHeight();
 
   const bubbleDimmingToggle = document.getElementById('setting-bubble-dimming-toggle');
   const bubbleDimmingItem = document.getElementById('setting-bubble-dimming-opacity-item');
@@ -3395,7 +3541,7 @@ function setupShieldUI() {
   if (btnShieldOpenSettings) {
     btnShieldOpenSettings.addEventListener('click', () => {
       closeModal(modalShield);
-      openModal(modalSettings);
+      openSettingsTab('shield');
     });
   }
 
@@ -4900,7 +5046,7 @@ function setupShortcuts() {
         break;
       }
       case 'open-settings':
-        openModal(modalSettings);
+        openSettingsTab();
         break;
       case 'open-passwords':
         openModal(modalPasswords);
@@ -5040,15 +5186,7 @@ function setupShortcuts() {
 
     if (window.electronAPI.onTriggerSettings) {
       window.electronAPI.onTriggerSettings((data) => {
-        openModal(modalSettings);
-        if (data && data.section === 'dns') {
-          const generalTabBtn = document.querySelector('.settings-nav-tab[data-tab="general"]');
-          if (generalTabBtn) generalTabBtn.click();
-          setTimeout(() => {
-            const dnsGroup = document.getElementById('setting-group-dns');
-            if (dnsGroup) dnsGroup.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 80);
-        }
+        openSettingsTab((data && data.section) || '');
       });
     }
 

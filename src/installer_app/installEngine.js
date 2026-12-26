@@ -636,6 +636,7 @@ exit
         throw new Error('Не найден исходный пакет файлов браузера (dist_clean).');
       }
 
+      this.notifyProgress(8, isUpdatingExisting ? 'Подготовка и распаковка пакета обновления...' : 'Подготовка и распаковка файлов...');
       await this.waitForPayloadReady(srcDir);
 
       this.notifyProgress(10, isUpdatingExisting ? 'Обновление ядра и ресурсов Chromium...' : 'Распаковка ядра и ресурсов Chromium...');

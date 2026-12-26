@@ -411,10 +411,18 @@ class UpdateManager {
       throw new Error('Файл установщика не найден на диске');
     }
 
-    console.log(`[UpdateManager] Launching installer: ${targetPath}`);
+    const args = ['--auto-update'];
+    if (app.isPackaged) {
+      const installDir = path.dirname(process.execPath);
+      if (installDir && fs.existsSync(path.join(installDir, 'Black hole Browser.exe'))) {
+        args.push(`--target-dir=${installDir}`);
+      }
+    }
 
-    // Launch installer detached from browser
-    const child = spawn(targetPath, [], {
+    console.log(`[UpdateManager] Launching installer: ${targetPath}`, args);
+
+    // Launch installer detached from browser with auto-update flag
+    const child = spawn(targetPath, args, {
       detached: true,
       stdio: 'ignore'
     });

@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   startTabDrag: (data) => ipcRenderer.invoke('tabs-start-drag', data),
   endTabDrag: () => ipcRenderer.invoke('tabs-end-drag'),
   transferTabBetweenWindows: (options) => ipcRenderer.invoke('tabs-transfer-between-windows', options),
+  releaseTabOutside: (options) => ipcRenderer.invoke('tabs-release-outside', options),
 
   // Window controls
   focusWindow: () => ipcRenderer.invoke('window-focus'),

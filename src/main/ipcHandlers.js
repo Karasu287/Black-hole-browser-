@@ -99,6 +99,31 @@ function setupIpcHandlers(mainWindow) {
     });
   });
 
+  ipcMain.handle('tabs-release-outside', async (event, options) => {
+    const { tabId, screenX, screenY } = options || {};
+    const sourceWin = getWindow(event, mainWindow);
+    if (!sourceWin || sourceWin.isDestroyed() || !sourceWin._viewManager) return { success: false };
+
+    const targetWin = BrowserWindow.getAllWindows().find(w => {
+      if (!w || w.isDestroyed() || w.id === sourceWin.id || !w._viewManager) return false;
+      if (w.isMinimized() || !w.isVisible()) return false;
+      const b = w.getBounds();
+      return screenX >= b.x && screenX <= b.x + b.width && screenY >= b.y && screenY <= b.y + b.height;
+    });
+
+    if (targetWin) {
+      targetWin.focus();
+      await targetWin._viewManager.adoptTabFromViewManager(sourceWin._viewManager, tabId, {});
+      return { success: true, mode: 'transferred' };
+    }
+
+    if (sourceWin._viewManager.tabs && sourceWin._viewManager.tabs.size > 1) {
+      sourceWin._viewManager.moveTabToNewWindow(tabId, { screenX, screenY, closeIfSingle: false });
+      return { success: true, mode: 'new-window' };
+    }
+    return { success: false };
+  });
+
   ipcMain.handle('window-focus', (event) => {
     const win = getWindow(event, mainWindow);
     if (win && !win.isDestroyed()) {

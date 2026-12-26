@@ -84,8 +84,8 @@ replaceInFile(
 );
 replaceInFile(
   path.join(rootDir, 'src/renderer/newtab.html'),
-  /bottomLeftText\.textContent = '📜 Ченджлог v[^']+'/,
-  `bottomLeftText.textContent = '📜 Ченджлог v${version}'`
+  /bottomLeftText\.textContent = '(?:📜\s*)?Ченджлог v[^']+'/,
+  `bottomLeftText.textContent = 'Ченджлог v${version}'`
 );
 
 // Helper for recursive directory copying

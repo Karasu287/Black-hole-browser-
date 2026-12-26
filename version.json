@@ -1,11 +1,15 @@
 {
-  "version": "1.16.5.2",
+  "version": "1.16.6",
   "releaseDate": "2026-12-26",
-  "title": "Black Hole Browser v1.16.5.2 (Hotfix: Verification Check)",
+  "title": "Black Hole Browser v1.16.6 (Settings Tab, Themes & Smooth Drag)",
   "changelog": [
-    "Фикс проверки: убраны лишние подмены окружения и заголовков, браузер теперь передаёт нативные данные Chromium 130 и корректный Accept-Language"
+    "Новая отдельная вкладка настроек (eclipse://settings) с боковым меню, поиском, превью часов и новыми иконками в стиле «тонкий неоновый контур»",
+    "Добавлены 4 готовые темы в 1 клик (Void OLED, Obsidian Purple, Cyber Cyan, Crimson Dark), плотность интерфейса, стиль индикатора активной вкладки, конструктор кнопок верхней панели и автоподбор контрастного цвета текста",
+    "Синхронизированы стили и живые фоны между Настройками, Историей и Загрузками",
+    "Плавное перетаскивание вкладок строго по оси X с отцеплением в новое окно и переносом в другое открытое окно",
+    "Автозапуск обновления в установщике и защита сессии от перезаписи пустым окном"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.5.2/Black_Hole_Browser_Setup_v1.16.5.2.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.5.2",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.6/Black_Hole_Browser_Setup_v1.16.6.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.6",
   "mandatory": false
 }

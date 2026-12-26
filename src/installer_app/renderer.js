@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let installedTargetPath = '';
   let isInstalled = false;
   let currentInstallerVersion = '1.14.0';
+  let autoUpdateStarted = false;
 
   // Defer background video playback slightly so initial window & controls paint first
   const bgVideo = document.getElementById('bg-video');
@@ -41,14 +42,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // 0 & 1. Fetch version & default install path in parallel
-  const [verRes, defPathRes] = await Promise.all([
+  // 0 & 1. Fetch version, default install path & launch config in parallel
+  const [verRes, defPathRes, launchCfg] = await Promise.all([
     (window.installerAPI && typeof window.installerAPI.getInstallerVersion === 'function')
       ? window.installerAPI.getInstallerVersion().catch(() => '')
       : Promise.resolve(''),
     (window.installerAPI && typeof window.installerAPI.getDefaultInstallPath === 'function')
       ? window.installerAPI.getDefaultInstallPath().catch(() => '')
-      : Promise.resolve('')
+      : Promise.resolve(''),
+    (window.installerAPI && typeof window.installerAPI.getLaunchConfig === 'function')
+      ? window.installerAPI.getLaunchConfig().catch(() => null)
+      : Promise.resolve(null)
   ]);
 
   if (verRes) {
@@ -56,7 +60,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const vTag = document.querySelector('.version-tag');
     if (vTag) vTag.textContent = 'v' + verRes;
   }
-  pathInput.value = defPathRes || 'C:\\Program Files\\Black hole Browser';
+  pathInput.value = (launchCfg && launchCfg.targetDir) || defPathRes || 'C:\\Program Files\\Black hole Browser';
 
   // Detect installed status (autoDiscover=true on startup finds existing install anywhere on PC)
   async function refreshInstalledStatus(autoDiscover = false) {
@@ -89,7 +93,62 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  await refreshInstalledStatus(true);
+  function beginInstall(isAutoUpdate = false) {
+    const targetPath = (pathInput.value || installedTargetPath || '').trim();
+    if (!targetPath) {
+      showError('Пожалуйста, укажите папку для установки.');
+      return;
+    }
+
+    hideError();
+    if (isAutoUpdate) {
+      heroTitle.textContent = 'Обновление Black hole Browser';
+      heroSubtitle.textContent = `Автоматическая установка версии v${currentInstallerVersion}...`;
+      statusText.textContent = 'Подготовка к автоматическому обновлению...';
+    }
+    buttonsRow.style.display = 'none';
+    installedBanner.style.display = 'none';
+    settingsCard.style.opacity = '0.5';
+    settingsCard.style.pointerEvents = 'none';
+    progressFill.classList.remove('red');
+    progressContainer.style.display = 'flex';
+
+    const options = {
+      targetPath,
+      createDesktopShortcut: chkDesktop.checked,
+      createStartMenuShortcut: chkStartmenu.checked,
+      makeDefault: chkDefault.checked,
+      launchAfter: chkLaunch.checked
+    };
+
+    if (window.installerAPI) {
+      window.installerAPI.startInstall(options);
+    }
+  }
+
+  function triggerAutoUpdate(overrideTargetDir = '') {
+    if (autoUpdateStarted) return;
+    autoUpdateStarted = true;
+    if (overrideTargetDir && overrideTargetDir.trim()) {
+      pathInput.value = overrideTargetDir.trim();
+    }
+    beginInstall(true);
+  }
+
+  // If launched with --auto-update from browser updater, verify target path and start immediately
+  const hasPresetTarget = Boolean(launchCfg && launchCfg.targetDir && launchCfg.targetDir.trim());
+  if (hasPresetTarget) {
+    await refreshInstalledStatus(false);
+    if (!isInstalled) {
+      await refreshInstalledStatus(true);
+    }
+  } else {
+    await refreshInstalledStatus(true);
+  }
+
+  if (launchCfg && launchCfg.autoUpdate) {
+    triggerAutoUpdate(launchCfg.targetDir || installedTargetPath || '');
+  }
 
   pathInput.addEventListener('input', () => {
     refreshInstalledStatus(false);
@@ -123,33 +182,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 4. Start installation
   if (btnInstall) {
-    btnInstall.addEventListener('click', () => {
-      const targetPath = (pathInput.value || '').trim();
-      if (!targetPath) {
-        showError('Пожалуйста, укажите папку для установки.');
-        return;
-      }
-
-      hideError();
-      buttonsRow.style.display = 'none';
-      installedBanner.style.display = 'none';
-      settingsCard.style.opacity = '0.5';
-      settingsCard.style.pointerEvents = 'none';
-      progressFill.classList.remove('red');
-      progressContainer.style.display = 'flex';
-
-      const options = {
-        targetPath,
-        createDesktopShortcut: chkDesktop.checked,
-        createStartMenuShortcut: chkStartmenu.checked,
-        makeDefault: chkDefault.checked,
-        launchAfter: chkLaunch.checked
-      };
-
-      if (window.installerAPI) {
-        window.installerAPI.startInstall(options);
-      }
-    });
+    btnInstall.addEventListener('click', () => beginInstall(false));
   }
 
   // 5. Start uninstallation
@@ -259,6 +292,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         btnUninstall.click();
       }
     });
+
+    // Direct auto-update mode triggered from CLI (--auto-update)
+    if (typeof window.installerAPI.onTriggerAutoUpdate === 'function') {
+      window.installerAPI.onTriggerAutoUpdate((payload) => {
+        triggerAutoUpdate((payload && payload.targetDir) || '');
+      });
+    }
   }
 
   // 7. Launch button & Close App button

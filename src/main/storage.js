@@ -22,6 +22,7 @@ class StorageManager {
       adBlockYouTubeAutoSkip: true,
       showBookmarksBar: true,
       theme: 'dark', // 'dark' | 'light' | 'system'
+      themePreset: 'obsidian', // 'oled' | 'obsidian' | 'cyan' | 'crimson'
       websiteDarkTheme: true,
       zoomLevel: 1.0,
       restoreSessionOnStartup: true,
@@ -52,6 +53,17 @@ class StorageManager {
       bubbleDimmingEnabled: true,
       bubbleDimmingOpacity: 0.35,
       neonThemeColor: '#a855f7',
+      uiDensity: 'normal', // 'compact' | 'normal' | 'spacious'
+      tabIndicatorStyle: 'top', // 'top' | 'bottom' | 'fill' | 'outline'
+      toolbarShowHome: true,
+      toolbarShowGameBooster: true,
+      toolbarShowPip: true,
+      toolbarShowDownloads: true,
+      toolbarShowExtensions: true,
+      toolbarShowIncognito: true,
+      toolbarShowSplitScreen: true,
+      toolbarShowBookmarks: true,
+      toolbarShowNewWindow: true,
       newTabBackgroundType: 'default', // 'default' | 'custom'
       newTabBackgroundImage: '',
       newTabBackgroundDim: 30, // 0 - 90 (%)
@@ -408,13 +420,39 @@ class StorageManager {
   }
 
   saveOpenTabs(tabs, tabGroups) {
-    this.data.lastOpenTabs = tabs.map(t => ({
+    const mapped = (tabs || []).map(t => ({
       url: t.url,
       title: t.title,
       favicon: t.favicon || '',
       isPinned: !!t.isPinned,
       groupId: t.groupId || null
     }));
+
+    const isOnlyBlankNewTab = mapped.length === 0 || (
+      mapped.length === 1 &&
+      (!mapped[0].url || /^(eclipse|blackhole|chrome):\/\/(newtab|incognito)/i.test(mapped[0].url))
+    );
+    const prev = Array.isArray(this.data.lastOpenTabs) ? this.data.lastOpenTabs : [];
+    const prevHasRealTabs = prev.length > 1 || (
+      prev.length === 1 &&
+      prev[0].url &&
+      !/^(eclipse|blackhole|chrome):\/\/(newtab|incognito)/i.test(prev[0].url)
+    );
+
+    // Prevent a second/empty window from overwriting a real saved session on close
+    if (isOnlyBlankNewTab && prevHasRealTabs) {
+      return;
+    }
+
+    // Keep one previous real session as backup
+    if (prevHasRealTabs && prev.length >= 2) {
+      this.data.lastOpenTabsBackup = prev;
+      if (Array.isArray(this.data.tabGroups)) {
+        this.data.tabGroupsBackup = this.data.tabGroups;
+      }
+    }
+
+    this.data.lastOpenTabs = mapped;
     if (Array.isArray(tabGroups)) {
       this.data.tabGroups = tabGroups;
     }

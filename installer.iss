@@ -1,6 +1,6 @@
 ﻿; Minimalist Silent Bootstrapper for Black hole Browser Setup
 #define MyAppName "Black hole Browser Setup"
-#define MyAppVersion "1.16.5.2"
+#define MyAppVersion "1.16.6"
 #define MyAppPublisher "Karasu x Gemini"
 #define MyAppExeName "Black hole Browser Setup.exe"
 
@@ -17,7 +17,7 @@ DisableFinishedPage=yes
 DisableWelcomePage=yes
 ShowLanguageDialog=no
 OutputDir=output_installer
-OutputBaseFilename=Black_Hole_Browser_Setup_v1.16.5.2
+OutputBaseFilename=Black_Hole_Browser_Setup_v1.16.6
 SetupIconFile=icon.ico
 Compression=lzma2/fast
 SolidCompression=yes
@@ -92,11 +92,31 @@ var
   PayloadDir: String;
   PendingFile: String;
   ReadyFile: String;
+  ExtraArgs: String;
+  CurParam: String;
+  I: Integer;
   WaitCount: Integer;
   SetupHwnd: HWND;
 begin
   // Hide Inno Setup taskbar button and windows immediately
   HideInnoTaskbarAndWindows();
+
+  // Forward supported CLI flags (e.g. --auto-update, --target-dir=..., --uninstall)
+  ExtraArgs := '';
+  for I := 1 to ParamCount do
+  begin
+    CurParam := ParamStr(I);
+    if (CompareText(CurParam, '--auto-update') = 0) or
+       (CompareText(CurParam, '--update') = 0) or
+       (CompareText(CurParam, '--uninstall') = 0) then
+    begin
+      ExtraArgs := ExtraArgs + ' ' + CurParam;
+    end
+    else if Pos('--target-dir=', Lowercase(CurParam)) = 1 then
+    begin
+      ExtraArgs := ExtraArgs + ' "' + CurParam + '"';
+    end;
+  end;
 
   PayloadDir := ExpandConstant('{tmp}\BlackHolePayload');
   PendingFile := PayloadDir + '\.pending';
@@ -111,7 +131,7 @@ begin
 
   Exec(
     ExpandConstant('{tmp}\BlackHoleSetup\Black hole Browser Setup.exe'),
-    '--payload-dir="' + PayloadDir + '" --staged-payload',
+    '--payload-dir="' + PayloadDir + '" --staged-payload' + ExtraArgs,
     '',
     SW_SHOW,
     ewNoWait,

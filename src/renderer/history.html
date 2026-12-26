@@ -26,6 +26,63 @@
       --success: #10b981;
     }
 
+    body.preset-oled {
+      --bg: #000000 !important;
+      --bg-gradient: none !important;
+      --sidebar-bg: #040406 !important;
+      --card-bg: #08080b !important;
+      --card-hover: #101015 !important;
+      --border: rgba(255, 255, 255, 0.14) !important;
+      background: #000000 !important;
+    }
+    body.preset-oled .nav-badge,
+    body.preset-oled .btn-clear-all:hover {
+      color: #09070f !important;
+    }
+    body.preset-oled .app-container,
+    body.preset-oled .main-content,
+    body.preset-oled .main {
+      background: #000000 !important;
+    }
+    body.preset-cyan,
+    body.preset-cyan .app-container,
+    body.preset-cyan .main-content,
+    body.preset-cyan .main {
+      background: radial-gradient(circle at 78% 6%, rgba(6, 182, 212, 0.14), transparent 42%), #030a0f !important;
+    }
+    body.preset-crimson,
+    body.preset-crimson .app-container,
+    body.preset-crimson .main-content,
+    body.preset-crimson .main {
+      background: radial-gradient(circle at 78% 6%, rgba(244, 63, 94, 0.14), transparent 42%), #0d0407 !important;
+    }
+    .nav-item.active {
+      background: linear-gradient(90deg, var(--card-selected), transparent) !important;
+      border: 1px solid var(--border) !important;
+      box-shadow: inset 3px 0 0 var(--accent) !important;
+      color: var(--text) !important;
+    }
+    .nav-item.active .nav-badge {
+      background: var(--accent) !important;
+      color: var(--accent-contrast, #ffffff) !important;
+    }
+
+    body.preset-cyan {
+      --bg: #030a0f;
+      --bg-gradient: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.12) 0%, rgba(3, 10, 15, 0.98) 60%, #030a0f 100%);
+      --sidebar-bg: #051017;
+      --card-bg: #081720;
+      --card-hover: #0d222e;
+    }
+
+    body.preset-crimson {
+      --bg: #0d0407;
+      --bg-gradient: radial-gradient(circle at 50% 0%, rgba(244, 63, 94, 0.12) 0%, rgba(13, 4, 7, 0.98) 60%, #0d0407 100%);
+      --sidebar-bg: #12060a;
+      --card-bg: #1a090e;
+      --card-hover: #240d14;
+    }
+
     body.theme-light {
       --bg: #f8fafc;
       --bg-gradient: radial-gradient(circle at 50% 0%, rgba(147, 51, 234, 0.06) 0%, rgba(241, 245, 249, 0.98) 60%, #f8fafc 100%);
@@ -712,8 +769,8 @@
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-icon">
-          <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        <div class="brand-icon" style="background: rgba(10, 8, 16, 0.35); border: 1.5px solid var(--accent); color: var(--accent); box-shadow: 0 0 14px var(--accent-glow);">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.75"/><path d="M12 7.5v4.8l3.2 2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
         <div>
           <div class="brand-title">История</div>
@@ -725,34 +782,34 @@
       <ul class="nav-list">
         <li class="nav-item active" data-filter="all">
           <div class="nav-item-left">
-            <span>🕒</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" style="flex-shrink:0;color:var(--accent);filter:drop-shadow(0 0 4px var(--accent-glow));"><circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.65"/><path d="M12 7.5v4.8l3.2 2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Вся история</span>
           </div>
           <span class="nav-badge" id="badge-all">0</span>
         </li>
         <li class="nav-item" data-filter="today">
           <div class="nav-item-left">
-            <span>📅</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" style="flex-shrink:0;opacity:0.85;"><rect x="4" y="5.5" width="16" height="14.5" rx="2.2" stroke="currentColor" stroke-width="1.65"/><path d="M8 3.5v4M16 3.5v4M4 10h16" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
             <span>Сегодня</span>
           </div>
           <span class="nav-badge" id="badge-today">0</span>
         </li>
         <li class="nav-item" data-filter="yesterday">
           <div class="nav-item-left">
-            <span>⏮️</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" style="flex-shrink:0;opacity:0.85;"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 4.5V9H9" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Вчера</span>
           </div>
           <span class="nav-badge" id="badge-yesterday">0</span>
         </li>
         <li class="nav-item" data-filter="week">
           <div class="nav-item-left">
-            <span>🗓️</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" style="flex-shrink:0;opacity:0.85;"><rect x="4" y="5.5" width="16" height="14.5" rx="2.2" stroke="currentColor" stroke-width="1.65"/><path d="M4 10h16M8 14h2.5M13.5 14H16M8 17h2.5" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
             <span>На этой неделе</span>
           </div>
         </li>
         <li class="nav-item" data-filter="older">
           <div class="nav-item-left">
-            <span>🗄️</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" style="flex-shrink:0;opacity:0.85;"><rect x="3.5" y="4.5" width="17" height="5" rx="1.4" stroke="currentColor" stroke-width="1.65"/><path d="M5 9.5v8.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9.5M10 13.5h4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/></svg>
             <span>Ранее</span>
           </div>
         </li>
@@ -1067,18 +1124,46 @@
       }
     }
 
+    function applyFullAppearance(s) {
+      if (!s) return;
+      if (s.theme) applyTheme(s.theme);
+      document.body.classList.remove('preset-oled', 'preset-obsidian', 'preset-cyan', 'preset-crimson');
+      if (s.themePreset) document.body.classList.add('preset-' + s.themePreset);
+      document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+      const neonOn = s.neonGlowEnabled !== false;
+      const hex = s.neonThemeColor || '#a855f7';
+      const m = String(hex).replace('#', '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+      if (m) {
+        const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+        const toLin = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+        const lum = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+        const root = document.documentElement;
+        root.style.setProperty('--accent', hex);
+        root.style.setProperty('--accent-contrast', lum > 0.45 ? '#09070f' : '#ffffff');
+        root.style.setProperty('--accent-light', hex);
+        root.style.setProperty('--border-focus', hex);
+        root.style.setProperty('--accent-glow', neonOn ? `rgba(${r},${g},${b},0.3)` : 'transparent');
+        root.style.setProperty('--card-selected', `rgba(${r},${g},${b},0.16)`);
+        root.style.setProperty('--border', `rgba(${r},${g},${b},0.2)`);
+        root.style.setProperty('--border-hover', `rgba(${r},${g},${b},0.38)`);
+      }
+    }
+
     async function init() {
       try {
         if (window.electronAPI && window.electronAPI.getSettings) {
           const s = await window.electronAPI.getSettings();
-          if (s && s.theme) applyTheme(s.theme);
-          if (s) document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+          applyFullAppearance(s);
         }
       } catch (e) {}
 
       if (window.electronAPI && window.electronAPI.onSettingsChanged) {
-        window.electronAPI.onSettingsChanged(s => {
-          if (s) document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+        window.electronAPI.onSettingsChanged(s => applyFullAppearance(s));
+      }
+
+      if (window.electronAPI && window.electronAPI.onNeonThemeChanged) {
+        window.electronAPI.onNeonThemeChanged(d => {
+          if (d && d.neonThemeColor) applyFullAppearance({ neonThemeColor: d.neonThemeColor, neonGlowEnabled: true });
         });
       }
 

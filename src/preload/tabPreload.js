@@ -8,6 +8,7 @@ const isInternalPage = (() => {
              window.location.pathname.includes('renderer') ||
              window.location.pathname.endsWith('history.html') ||
              window.location.pathname.endsWith('downloads.html') ||
+             window.location.pathname.endsWith('settings.html') ||
              window.location.pathname.endsWith('newtab.html') ||
              window.location.pathname.endsWith('incognito.html') ||
              window.location.pathname.endsWith('error.html')
@@ -56,6 +57,30 @@ try {
       closeTab: (id) => ipcRenderer.invoke('tabs-close', id),
       openExternal: (url) => ipcRenderer.invoke('open-external', url),
       openSettings: (section) => ipcRenderer.invoke('open-settings-modal', section),
+      setVerticalTabs: (opts) => ipcRenderer.invoke('vertical-tabs-set', opts),
+      checkIsDefaultBrowser: () => ipcRenderer.invoke('check-is-default-browser'),
+      setAsDefaultBrowser: () => ipcRenderer.invoke('set-as-default-browser'),
+      getDpiStatus: () => ipcRenderer.invoke('dpi-get-status'),
+      toggleDpi: (enable) => ipcRenderer.invoke('dpi-toggle', enable),
+      getDnsStatus: () => ipcRenderer.invoke('dns-get-status'),
+      getAdblockStatus: () => ipcRenderer.invoke('adblock-get-status'),
+      toggleAdblock: (enable) => ipcRenderer.invoke('adblock-toggle', enable),
+      resetAdblockStats: () => ipcRenderer.invoke('adblock-reset-stats'),
+      clearCache: () => ipcRenderer.invoke('settings-clear-cache'),
+      getShortcuts: () => ipcRenderer.invoke('shortcuts-get'),
+      updateShortcut: (id, accelerator) => ipcRenderer.invoke('shortcuts-update', id, accelerator),
+      toggleShortcut: (id, enabled) => ipcRenderer.invoke('shortcuts-toggle', id, enabled),
+      resetShortcuts: () => ipcRenderer.invoke('shortcuts-reset'),
+      checkForUpdates: (manual) => ipcRenderer.invoke('check-for-updates', { manual }),
+      downloadUpdate: (url) => ipcRenderer.invoke('download-update', url),
+      installUpdate: (installerPath) => ipcRenderer.invoke('install-update', installerPath),
+      getVersionInfo: () => ipcRenderer.invoke('get-version-info'),
+      saveUpdateSettings: (s) => ipcRenderer.invoke('save-update-settings', s),
+      getZapretInfo: () => ipcRenderer.invoke('zapret-get-info'),
+      checkZapretUpdates: (manual, autoInstall) => ipcRenderer.invoke('zapret-check-updates', { manual, autoInstall }),
+      installZapretUpdate: (url, version) => ipcRenderer.invoke('zapret-install-update', url, version),
+      onUpdateProgress: (cb) => ipcRenderer.on('update-download-progress', (_ev, d) => cb(d)),
+      onZapretProgress: (cb) => ipcRenderer.on('zapret-update-progress', (_ev, d) => cb(d)),
       checkVirusTotal: (filePathOrUrl) => ipcRenderer.invoke('check-virustotal', filePathOrUrl),
       resolveFavicon: (url, forceRefresh) => ipcRenderer.invoke('resolve-shortcut-favicon', url, forceRefresh)
     });

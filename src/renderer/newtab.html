@@ -2061,7 +2061,7 @@
           <span>История обновлений (Changelog)</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="changelog-badge-latest">v1.16.5.2 • Новейшая</span>
+          <span class="changelog-badge-latest">v1.16.6 • Новейшая</span>
           <button type="button" class="btn-hide-changelog" id="btn-hide-changelog-header" title="Скрыть блок истории обновлений">
             <span>Скрыть</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -2070,7 +2070,41 @@
       </div>
 
       <div class="changelog-card">
-        <!-- Version 1.16.5.2 (Current) -->
+        <!-- Version 1.16.6 (Current) -->
+        <div class="version-block">
+          <div class="version-header">
+            <div class="version-title-group">
+              <span class="version-pill">v1.16.6</span>
+              <span class="version-name">Новая вкладка настроек, темы, иконки и плавные вкладки</span>
+            </div>
+            <span class="version-date">26 Декабря 2026</span>
+          </div>
+          <ul class="version-items-list">
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-purple">Обновление</span>
+                <strong>Новая вкладка Настройки:</strong> боковое меню с поиском, превью часов, единый стиль иконок в Настройках, Истории и Загрузках.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-cyan">Кастомизация</span>
+                <strong>Темы и панель:</strong> 4 темы в 1 клик, плотность интерфейса, стиль активной вкладки, конструктор кнопок и автоконтраст текста.
+              </div>
+            </li>
+            <li class="version-item">
+              <span class="version-item-icon">•</span>
+              <div class="version-item-content">
+                <span class="version-tag tag-green">Стабильность</span>
+                <strong>Вкладки и обновления:</strong> плавное перетаскивание по оси X с переносом между окнами, автозапуск установщика при обновлении и защита сессии.
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Version 1.16.5.2 -->
         <div class="version-block">
           <div class="version-header">
             <div class="version-title-group">
@@ -4208,7 +4242,7 @@
       document.body.classList.toggle('changelog-collapsed', Boolean(hidden));
       if (hidden) {
         changelogWrapper.classList.add('changelog-hidden');
-        if (bottomLeftText) bottomLeftText.textContent = '📜 Ченджлог v1.16.5.2';
+        if (bottomLeftText) bottomLeftText.textContent = 'Ченджлог v1.16.6';
         if (btnBottomLeft) {
           btnBottomLeft.title = 'Показать историю обновлений (Changelog)';
         }

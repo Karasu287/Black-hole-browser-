@@ -2,6 +2,26 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.6] — 2026-12-26
+
+### 🇬🇧 English: Settings Tab, Themes, UI Icons & Smooth Tab Drag
+- New dedicated `eclipse://settings` tab with sidebar mini-tabs, global search, live clock style preview, and minimalist thin neon-contour icons (also applied across History & Downloads).
+- Added 1-click theme presets (`Void OLED`, `Obsidian Purple`, `Cyber Cyan`, `Crimson Dark`) with matching live backgrounds, UI density selector, active tab indicator styles, toolbar button customizer, and automatic WCAG accent text contrast.
+- Fixed shortcuts listing/editing and vertical tabs live toggles in the new Settings tab.
+- Replaced jittery HTML5 horizontal tab drag with smooth X-axis locked pointer dragging, plus seamless detach-to-new-window and cross-window drop transfer.
+- Added automatic installer update launch (`--auto-update`) and session protection against blank/secondary windows overwriting saved tabs.
+
+---
+
+### 🇷🇺 Русский: Обновление — новая вкладка настроек, темы и плавные вкладки
+- Новая вкладка **Настройки** с боковым меню, поиском, превью часов и новыми неоновыми иконками (также обновлены История и Загрузки).
+- **Кастомизация**: 4 темы в 1 клик (*Void OLED, Obsidian Purple, Cyber Cyan, Crimson Dark*), плотность интерфейса, стиль активной вкладки, конструктор кнопок панели и автоконтраст текста на ярких цветах.
+- Исправлены **Горячие клавиши** и переключение **Вертикальных вкладок** в настройках, синхронизированы фоны вкладок без перезагрузки.
+- Плавное перетаскивание вкладок строго по оси X, отцепление в новое окно и перенос в другое открытое окно.
+- Автозапуск обновления в установщике и защита сессии от перезаписи пустым окном.
+
+---
+
 ## [v1.16.5.2] — 2026-12-26
 
 ### 🇬🇧 English: Hotfix — Verification Check Cleanup

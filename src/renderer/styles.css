@@ -2547,7 +2547,7 @@ input:checked + .slider:before {
 }
 .btn-primary {
   background-color: var(--accent-primary);
-  color: #fff;
+  color: var(--accent-contrast, #fff);
 }
 .btn-primary:hover {
   background-color: var(--accent-hover);
@@ -4702,6 +4702,79 @@ body.no-neon .btn-glow,
 body.no-neon .btn-glow:hover,
 body.no-neon .btn-primary,
 body.no-neon .btn-primary:hover,
+body.no-neon .btn-primary {
+  box-shadow: none !important;
+}
+
+/* UI Density presets */
+body.density-compact #tab-strip-container {
+  height: 30px !important;
+  min-height: 30px !important;
+}
+body.density-compact .tab {
+  height: 24px !important;
+  padding: 0 8px !important;
+  font-size: 11.5px !important;
+}
+body.density-compact #nav-toolbar {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
+body.density-compact #omnibox-input,
+body.density-compact .omnibox-wrapper {
+  height: 26px !important;
+  min-height: 26px !important;
+}
+body.density-spacious #tab-strip-container {
+  height: 46px !important;
+  min-height: 46px !important;
+}
+body.density-spacious .tab {
+  height: 38px !important;
+  padding: 0 16px !important;
+}
+body.density-spacious #nav-toolbar {
+  height: 52px !important;
+  min-height: 52px !important;
+}
+body.density-spacious #omnibox-input,
+body.density-spacious .omnibox-wrapper {
+  height: 36px !important;
+  min-height: 36px !important;
+}
+
+/* Active tab indicator styles */
+body.tab-ind-bottom .tab.active {
+  border-top-color: transparent !important;
+  box-shadow: inset 0 -2.5px 0 var(--accent-primary) !important;
+}
+body.tab-ind-fill .tab.active {
+  border-top-color: transparent !important;
+  background: linear-gradient(180deg, rgba(var(--accent-rgb, 168, 85, 247), 0.34), rgba(var(--accent-rgb, 168, 85, 247), 0.12)) !important;
+}
+body.tab-ind-outline .tab.active {
+  border: 1.5px solid var(--accent-primary) !important;
+  box-shadow: 0 0 10px var(--accent-glow) !important;
+}
+
+/* Theme preset window backgrounds */
+body.preset-oled {
+  --bg-primary: #000000;
+  --bg-secondary: #040406;
+  --bg-tertiary: #08080b;
+}
+body.preset-cyan {
+  --bg-primary: #030a0f;
+  --bg-secondary: #051017;
+  --bg-tertiary: #081720;
+}
+body.preset-crimson {
+  --bg-primary: #0d0407;
+  --bg-secondary: #12060a;
+  --bg-tertiary: #1a090e;
+}
 body.no-neon .vt-toast-btn,
 body.no-neon .shortcut-key-btn.recording,
 body.no-neon .filter-pill.active,

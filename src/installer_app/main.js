@@ -6,6 +6,20 @@ let mainWindow = null;
 let installEngine = null;
 
 const isUninstallMode = process.argv.includes('--uninstall');
+const isAutoUpdateMode = process.argv.includes('--auto-update') || process.argv.includes('--update');
+
+function parseTargetDirArg(argv) {
+  for (const arg of argv) {
+    if (typeof arg !== 'string') continue;
+    const match = arg.match(/^--target-dir=(.+)$/i);
+    if (match && match[1]) {
+      return match[1].trim().replace(/^"+|"+$/g, '');
+    }
+  }
+  return '';
+}
+
+const targetDirArg = parseTargetDirArg(process.argv);
 
 // Single instance lock
 const gotTheLock = app.requestSingleInstanceLock();
@@ -48,6 +62,10 @@ if (!gotTheLock) {
       mainWindow.show();
       if (isUninstallMode) {
         mainWindow.webContents.send('trigger-uninstall-mode');
+      } else if (isAutoUpdateMode) {
+        mainWindow.webContents.send('trigger-auto-update', {
+          targetDir: targetDirArg
+        });
       }
     });
 
@@ -58,6 +76,15 @@ if (!gotTheLock) {
 
     ipcMain.on('window-close', () => {
       app.quit();
+    });
+
+    // Launch configuration flags (e.g. --auto-update from browser updater)
+    ipcMain.handle('get-launch-config', () => {
+      return {
+        isUninstallMode,
+        autoUpdate: isAutoUpdateMode,
+        targetDir: targetDirArg
+      };
     });
 
     // Get installer payload version

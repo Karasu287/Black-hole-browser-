@@ -560,6 +560,12 @@ if (!gotTheLock) {
       if (cleanUrl === 'history' || cleanUrl === 'history.html') {
         return callback({ path: path.join(__dirname, '../renderer/history.html') });
       }
+      if (cleanUrl === 'downloads' || cleanUrl === 'downloads.html') {
+        return callback({ path: path.join(__dirname, '../renderer/downloads.html') });
+      }
+      if (cleanUrl === 'settings' || cleanUrl === 'settings.html') {
+        return callback({ path: path.join(__dirname, '../renderer/settings.html') });
+      }
       return callback({ error: -6 }); // net::ERR_FILE_NOT_FOUND
     };
 

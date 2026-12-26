@@ -1,0 +1,2313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Настройки • Black hole</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #07070c;
+      --bg-glow: radial-gradient(circle at 78% 6%, rgba(147, 51, 234, 0.14), transparent 42%);
+      --sidebar-bg: #0a0912;
+      --card-bg: #110e1c;
+      --card-hover: #171326;
+      --input-bg: #0c0a14;
+      --border: rgba(168, 85, 247, 0.18);
+      --border-soft: rgba(255, 255, 255, 0.06);
+      --border-focus: #a855f7;
+      --accent: #a855f7;
+      --accent-contrast: #ffffff;
+      --accent-soft: rgba(168, 85, 247, 0.22);
+      --accent-glow: rgba(168, 85, 247, 0.38);
+      --text: #f5f3ff;
+      --text-muted: #a197bd;
+      --text-dim: #736a8f;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+      --success: #10b981;
+      --radius-card: 14px;
+      --radius-btn: 10px;
+      --radius-pill: 999px;
+    }
+
+    body.theme-light {
+      --bg: #f6f7fb;
+      --bg-glow: radial-gradient(circle at 78% 6%, rgba(147, 51, 234, 0.08), transparent 42%);
+      --sidebar-bg: #ffffff;
+      --card-bg: #ffffff;
+      --card-hover: #f3f1f8;
+      --input-bg: #f8fafc;
+      --border: rgba(124, 58, 237, 0.2);
+      --border-soft: #e5e7eb;
+      --border-focus: #7c3aed;
+      --accent: #7c3aed;
+      --accent-soft: rgba(124, 58, 237, 0.12);
+      --accent-glow: rgba(124, 58, 237, 0.22);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.1);
+      --success: #059669;
+    }
+
+    body.square-ui {
+      --radius-card: 0px;
+      --radius-btn: 0px;
+      --radius-pill: 0px;
+    }
+
+    body.neon-disabled {
+      --accent-glow: transparent;
+    }
+
+    body.preset-oled {
+      --bg: #000000;
+      --bg-glow: none;
+      --sidebar-bg: #040406;
+      --card-bg: #08080b;
+      --card-hover: #101015;
+      --input-bg: #050507;
+      --border: rgba(255, 255, 255, 0.14);
+    }
+
+    body.preset-cyan {
+      --bg: #030a0f;
+      --bg-glow: radial-gradient(circle at 78% 6%, rgba(6, 182, 212, 0.14), transparent 42%);
+      --sidebar-bg: #051017;
+      --card-bg: #081720;
+      --card-hover: #0d222e;
+      --input-bg: #040d13;
+    }
+
+    body.preset-crimson {
+      --bg: #0d0407;
+      --bg-glow: radial-gradient(circle at 78% 6%, rgba(244, 63, 94, 0.14), transparent 42%);
+      --sidebar-bg: #12060a;
+      --card-bg: #1a090e;
+      --card-hover: #240d14;
+      --input-bg: #0e0508;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app-shell {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      background: var(--bg-glow), var(--bg);
+    }
+
+    /* Sidebar (pure clean text, no icons/emojis) */
+    .sidebar {
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      padding: 24px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .brand {
+      padding: 0 12px 18px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-item {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      padding: 10px 14px;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-label {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .nav-ico {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: block;
+      color: var(--text-muted);
+      transition: filter 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-item:hover .nav-ico,
+    .nav-item.active .nav-ico {
+      color: var(--accent);
+      filter: drop-shadow(0 0 4px var(--accent-glow));
+    }
+
+    .nav-item:hover {
+      background: var(--card-hover);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: linear-gradient(90deg, var(--accent-soft), transparent);
+      color: var(--text);
+      font-weight: 600;
+      border-color: var(--border);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    .nav-sep {
+      height: 1px;
+      background: var(--border-soft);
+      margin: 10px 8px;
+    }
+
+    .nav-badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+      flex-shrink: 0;
+    }
+
+    .nav-badge-dot.hidden {
+      display: none;
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: var(--radius-btn);
+      background: var(--card-bg);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .sidebar-foot strong {
+      color: var(--text);
+    }
+
+    /* Main Content */
+    .main {
+      height: 100%;
+      overflow-y: auto;
+      padding: 26px 40px 60px;
+    }
+
+    .content-wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .search-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .search-input {
+      width: 100%;
+      max-width: 520px;
+      height: 40px;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-pill);
+      padding: 0 18px;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-dim);
+    }
+
+    .search-input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    .search-clear-btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border-soft);
+      background: var(--card-bg);
+      color: var(--text-muted);
+      font-size: 12px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .search-clear-btn.visible {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .section-header {
+      margin-top: 4px;
+    }
+
+    .section-title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .section-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .pane {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .pane.active {
+      display: flex;
+    }
+
+    .search-active .pane {
+      display: flex;
+    }
+
+    .search-active .section-header {
+      display: none;
+    }
+
+    .group-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      margin: 6px 0 -8px 4px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+    }
+
+    .row {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .row:last-child {
+      border-bottom: none;
+    }
+
+    .row.column {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .row.hidden-row {
+      display: none !important;
+    }
+
+    .card.empty-card {
+      display: none;
+    }
+
+    .row-info {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .row-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .row-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      line-height: 1.45;
+    }
+
+    .row-status {
+      font-size: 12px;
+      color: var(--accent);
+      margin-top: 5px;
+      line-height: 1.4;
+    }
+
+    /* Controls */
+    .toggle {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .toggle input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: rgba(148, 163, 184, 0.24);
+      border-radius: var(--radius-pill);
+      transition: background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      border-radius: var(--radius-pill);
+      background: #cbd5e1;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .toggle input:checked + .slider {
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .toggle input:checked + .slider::before {
+      transform: translateX(20px);
+      background: #ffffff;
+    }
+
+    .select, .text-input, .textarea {
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-btn);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .select {
+      height: 34px;
+      padding: 0 12px;
+      min-width: 210px;
+      cursor: pointer;
+    }
+
+    .text-input {
+      height: 34px;
+      padding: 0 12px;
+      width: 100%;
+    }
+
+    .textarea {
+      padding: 10px 12px;
+      width: 100%;
+      font-family: Consolas, monospace;
+      resize: vertical;
+      min-height: 54px;
+    }
+
+    .select:focus, .text-input:focus, .textarea:focus {
+      border-color: var(--border-focus);
+    }
+
+    .btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: var(--radius-btn);
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--card-hover);
+      border-color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-contrast, #ffffff);
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      background: var(--accent);
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: var(--danger);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      color: #ffffff;
+      border-color: var(--danger);
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Neon Color Dots */
+    .neon-presets {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .neon-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .neon-dot:hover {
+      transform: scale(1.1);
+    }
+
+    .neon-dot.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .color-picker {
+      width: 30px;
+      height: 26px;
+      border: 1px solid var(--border);
+      background: transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .range-wrap input[type="range"] {
+      width: 140px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .range-badge {
+      min-width: 44px;
+      text-align: right;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    /* Shortcuts */
+    .shortcuts-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-soft);
+      background: var(--card-bg);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    /* Browser-styled toolbar constructor chips with custom checkbox */
+    .tb-chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-soft);
+      background: var(--input-bg);
+      color: var(--text-dim);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tb-chip:hover {
+      border-color: var(--border);
+      color: var(--text-muted);
+    }
+
+    .tb-chip:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .tb-chip input[type="checkbox"] {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .tb-chip svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      opacity: 0.88;
+    }
+
+    /* Visual 2x2 Theme Preset Cards */
+    .theme-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .theme-preset-card {
+      width: 100%;
+      align-items: stretch;
+      border-radius: var(--radius-btn);
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      color: #f8fafc;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .theme-preset-card:hover {
+      transform: translateY(-1px);
+    }
+
+    .tp-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .tp-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .tp-strip {
+      width: 100%;
+      height: 30px;
+      border-radius: 7px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .tp-pill {
+      padding: 3px 9px;
+      border-radius: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+    }
+
+    .tp-addr {
+      flex: 1;
+      height: 16px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Live clock style preview strip */
+    .clock-preview-box {
+      width: 100%;
+      min-height: 82px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 18px;
+      color: var(--text);
+    }
+    .cp-default { font-size: 32px; font-weight: 800; letter-spacing: 0.04em; background: linear-gradient(90deg, var(--accent), #f8fafc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .cp-digital { font-family: Consolas, monospace; font-size: 30px; font-weight: 700; color: var(--accent); text-shadow: 0 0 12px var(--accent-glow); letter-spacing: 0.1em; }
+    .cp-flip { display: flex; gap: 6px; align-items: center; font-family: Consolas, monospace; font-size: 26px; font-weight: 800; }
+    .cp-flip-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px; box-shadow: inset 0 -1px 0 rgba(255,255,255,0.08); }
+    .cp-ring { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--accent); box-shadow: 0 0 14px var(--accent-glow); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+    .cp-minimal { font-size: 16px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.08em; }
+    .cp-none { font-size: 12.5px; color: var(--text-dim); }
+
+    .shortcut-key-btn {
+      min-width: 128px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: var(--radius-btn);
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .shortcut-key-btn.recording {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Progress Bar */
+    .progress-box {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px 20px 16px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .progress-box.visible {
+      display: flex;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .progress-track {
+      height: 7px;
+      border-radius: var(--radius-pill);
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+      transition: width 0.2s ease;
+    }
+
+    .update-avail {
+      display: none;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border-soft);
+      background: var(--accent-soft);
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .update-avail.visible {
+      display: flex;
+    }
+
+    .update-avail ul {
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .empty-search {
+      display: none;
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 14px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-card);
+    }
+
+    .empty-search.visible {
+      display: block;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      padding: 10px 16px;
+      border-radius: var(--radius-btn);
+      background: var(--card-bg);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 16px var(--accent-glow);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Sleek dark custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(168, 85, 247, 0.28);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(168, 85, 247, 0.52);
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    code {
+      background: var(--input-bg);
+      border: 1px solid var(--border-soft);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+      font-size: 11.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">Настройки</div>
+        <div class="brand-sub">Black hole Browser</div>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button type="button" class="nav-item active" data-pane="general"><span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><path d="M12 4.2 18.8 8.1v7.8L12 19.8l-6.8-3.9V8.1L12 4.2Z" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.65"/></svg><span>Основные</span></span></button>
+        <button type="button" class="nav-item" data-pane="appearance"><span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65"/><path d="M12 3.8v16.4M12 12l5.8-5.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>Внешний вид</span></span></button>
+        <button type="button" class="nav-item" data-pane="network"><span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65"/><ellipse cx="12" cy="12" rx="3.6" ry="8" stroke="currentColor" stroke-width="1.4"/><path d="M4.2 12h15.6" stroke="currentColor" stroke-width="1.4"/></svg><span>Сеть и DNS / Zapret</span></span></button>
+        <button type="button" class="nav-item" data-pane="shield"><span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><path d="M12 3.5 19 6.3v5.4c0 4.3-2.9 7.8-7 9.1-4.1-1.3-7-4.8-7-9.1V6.3L12 3.5Z" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="m9.2 12.2 2 2 3.8-4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Shield и приватность</span></span></button>
+        <button type="button" class="nav-item" data-pane="media"><span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65"/><rect x="11.5" y="11" width="6.5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.65"/></svg><span>Медиа и перевод</span></span></button>
+        <button type="button" class="nav-item" data-pane="performance"><span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><path d="M6.8 8.5h10.4a3.5 3.5 0 0 1 3.4 4.3l-.9 3.6a2.3 2.3 0 0 1-3.9 1l-1.9-1.9h-3.8l-1.9 1.9a2.3 2.3 0 0 1-3.9-1l-.9-3.6a3.5 3.5 0 0 1 3.4-4.3Z" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M8.5 11.2v3m-1.5-1.5h3" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="16.2" cy="12" r="1" fill="currentColor"/></svg><span>Производительность</span></span></button>
+        <div class="nav-sep"></div>
+        <button type="button" class="nav-item" data-pane="shortcuts"><span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="6" width="17" height="12" rx="2.4" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65"/><path d="M7.2 10h1.5M11.2 10h1.6M15.3 10h1.5M8 14h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Горячие клавиши</span></span></button>
+        <button type="button" class="nav-item" data-pane="updates">
+          <span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65"/><path d="M12 15.8V8.4m0 0-3 3m3-3 3 3" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Обновления</span></span>
+          <span id="nav-update-dot" class="nav-badge-dot hidden"></span>
+        </button>
+        <button type="button" class="nav-item" data-pane="about"><span class="nav-label"><svg class="nav-ico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.2" fill="rgba(10,8,16,0.22)" stroke="currentColor" stroke-width="1.65"/><path d="M12 11v5M12 8h.01" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg><span>О браузере</span></span></button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div>Версия: <strong id="sidebar-version">—</strong></div>
+        <div id="sidebar-update-hint">Проверка обновлений...</div>
+      </div>
+    </aside>
+
+    <main class="main" id="main-scroll">
+      <div class="content-wrap" id="content-wrap">
+        <div class="search-bar">
+          <input type="text" id="global-search" class="search-input" placeholder="Поиск по настройкам...">
+          <button type="button" id="search-clear" class="search-clear-btn">Сбросить</button>
+        </div>
+
+        <div id="empty-search" class="empty-search">По вашему запросу ничего не найдено.</div>
+
+        <!-- GENERAL -->
+        <section class="pane active" data-pane="general">
+          <div class="section-header">
+            <h1 class="section-title">Основные</h1>
+            <p class="section-desc">Браузер по умолчанию, поисковая система, запуск и поведение всплывающих панелей</p>
+          </div>
+
+          <div class="card">
+            <div class="row" data-search="браузер по умолчанию основной ссылки http https">
+              <div class="row-info">
+                <div class="row-title">Использовать Black hole Browser как основной браузер</div>
+                <div class="row-desc" id="default-browser-status">Открывать веб-страницы и ссылки (HTTP/HTTPS) в Black hole Browser</div>
+              </div>
+              <button type="button" id="btn-set-default" class="btn btn-primary">Сделать по умолчанию</button>
+            </div>
+            <div class="row" data-search="поисковая система поиск google yandex duckduckgo bing адресная строка">
+              <div class="row-info">
+                <div class="row-title">Поисковая система по умолчанию</div>
+                <div class="row-desc">Используется при поиске через адресную строку</div>
+              </div>
+              <select id="s-search-engine" class="select">
+                <option value="google">Google</option>
+                <option value="yandex">Яндекс</option>
+                <option value="duckduckgo">DuckDuckGo</option>
+                <option value="bing">Bing</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="group-label">Запуск и сессия</div>
+          <div class="card">
+            <div class="row" data-search="восстанавливать вкладки сессия запуск">
+              <div class="row-info">
+                <div class="row-title">Восстанавливать вкладки при запуске</div>
+                <div class="row-desc">Открывать предыдущую сессию с сохранёнными вкладками</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-restore-session"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="новая вкладка открытие старт">
+              <div class="row-info">
+                <div class="row-title">При открытии браузера открывать новую вкладку</div>
+                <div class="row-desc">Всегда открывать или активировать новую вкладку при старте</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-open-newtab"><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="group-label">Панели загрузок и истории</div>
+          <div class="card">
+            <div class="row" data-search="затенение панели загрузки история затемнение">
+              <div class="row-info">
+                <div class="row-title">Затенение экрана при открытии панелей</div>
+                <div class="row-desc">Плавное затемнение веб-страницы при вызове компактных панелей Загрузок и Истории</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-bubble-dimming"><span class="slider"></span></label>
+            </div>
+            <div class="row" id="row-dimming-opacity" data-search="сила затенения прозрачность фон">
+              <div class="row-info">
+                <div class="row-title">Сила затенения веб-страницы</div>
+                <div class="row-desc">Регулировка уровня затемнения фона под всплывающими окнами</div>
+              </div>
+              <div class="range-wrap">
+                <span id="badge-dimming-opacity" class="range-badge">35%</span>
+                <input type="range" id="s-dimming-opacity" min="0" max="100" step="1" value="35">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- APPEARANCE -->
+        <section class="pane" data-pane="appearance">
+          <div class="section-header">
+            <h1 class="section-title">Внешний вид</h1>
+            <p class="section-desc">Тема оформления, неоновый акцент, форма углов, вкладки и главная страница</p>
+          </div>
+
+          <div class="card">
+            <div class="row" data-search="тема оформление тёмная светлая системная">
+              <div class="row-info">
+                <div class="row-title">Тема оформления браузера</div>
+                <div class="row-desc">Выберите тёмную, светлую или системную тему интерфейса</div>
+              </div>
+              <select id="s-theme" class="select">
+                <option value="dark">Тёмная (по умолчанию)</option>
+                <option value="light">Светлая</option>
+                <option value="system">Системная (Windows)</option>
+              </select>
+            </div>
+            <div class="row" data-search="неоновая подсветка свечение акцент">
+              <div class="row-info">
+                <div class="row-title">Неоновая подсветка во всём браузере</div>
+                <div class="row-desc">Включает или полностью отключает цветное свечение, рамки и акценты</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-neon-glow"><span class="slider"></span></label>
+            </div>
+            <div class="row" id="row-neon-color" data-search="цвет неон фиолетовый циан палитра">
+              <div class="row-info">
+                <div class="row-title">Цвет неоновой подсветки</div>
+                <div class="row-desc">Глобальный цвет акцента для активных вкладок, кнопок и PiP-плеера</div>
+              </div>
+              <div class="btn-group">
+                <div class="neon-presets" id="neon-presets">
+                  <button type="button" class="neon-dot" data-color="#a855f7" style="background:#a855f7" title="Фиолетовый"></button>
+                  <button type="button" class="neon-dot" data-color="#00f0ff" style="background:#00f0ff" title="Циан"></button>
+                  <button type="button" class="neon-dot" data-color="#00ff66" style="background:#00ff66" title="Изумруд"></button>
+                  <button type="button" class="neon-dot" data-color="#ff003c" style="background:#ff003c" title="Рубин"></button>
+                  <button type="button" class="neon-dot" data-color="#ff007f" style="background:#ff007f" title="Розовый"></button>
+                  <button type="button" class="neon-dot" data-color="#ff8800" style="background:#ff8800" title="Янтарь"></button>
+                  <button type="button" class="neon-dot" data-color="#00a8ff" style="background:#00a8ff" title="Синий"></button>
+                  <button type="button" class="neon-dot" data-color="#ffe600" style="background:#ffe600" title="Золото"></button>
+                </div>
+                <input type="color" id="s-neon-color" class="color-picker" value="#a855f7" title="Произвольный цвет">
+              </div>
+            </div>
+            <div class="row" data-search="адаптивная тёмная тема сайты prefers-color-scheme dark reader">
+              <div class="row-info">
+                <div class="row-title">Адаптивная тёмная тема для сайтов</div>
+                <div class="row-desc">Передавать сайтам запрос на тёмное оформление (отключите, если используете Dark Reader)</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-web-dark"><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="group-label">Вкладки и геометрия</div>
+          <div class="card">
+            <div class="row" data-search="плотность интерфейса компактный обычный просторный">
+              <div class="row-info">
+                <div class="row-title">Плотность интерфейса</div>
+                <div class="row-desc">Высота верхней панели, вкладок и адресной строки</div>
+              </div>
+              <select id="s-ui-density" class="select">
+                <option value="compact">Компактный (30px)</option>
+                <option value="normal">Обычный (40px)</option>
+                <option value="spacious">Просторный (52px)</option>
+              </select>
+            </div>
+            <div class="row column" data-search="готовые темы пресеты в 1 клик oled obsidian cyan crimson">
+              <div class="row-info">
+                <div class="row-title">Готовые темы в 1 клик</div>
+                <div class="row-desc">Один клик меняет фон, цвет неона, границы и акценты сразу</div>
+              </div>
+              <div class="theme-preset-grid">
+                <button type="button" class="theme-preset-card theme-preset-btn" data-preset="oled" style="background:#030305;border-color:rgba(255,255,255,0.16);">
+                  <div class="tp-top"><span>Void OLED</span><span class="tp-dot" style="background:#e2e8f0;"></span></div>
+                  <div class="tp-strip" style="background:#09090d;"><span class="tp-pill" style="background:#1c1c24;">Вкладка</span><span class="tp-addr"></span></div>
+                </button>
+                <button type="button" class="theme-preset-card theme-preset-btn" data-preset="obsidian" style="background:#0a0714;border-color:rgba(168,85,247,0.48);">
+                  <div class="tp-top"><span>Obsidian Purple</span><span class="tp-dot" style="background:#a855f7;box-shadow:0 0 8px #a855f7;"></span></div>
+                  <div class="tp-strip" style="background:#130d24;"><span class="tp-pill" style="background:#7c3aed;">Вкладка</span><span class="tp-addr"></span></div>
+                </button>
+                <button type="button" class="theme-preset-card theme-preset-btn" data-preset="cyan" style="background:#040d14;border-color:rgba(6,182,212,0.48);">
+                  <div class="tp-top"><span>Cyber Cyan</span><span class="tp-dot" style="background:#06b6d4;box-shadow:0 0 8px #06b6d4;"></span></div>
+                  <div class="tp-strip" style="background:#091a24;"><span class="tp-pill" style="background:#0891b2;">Вкладка</span><span class="tp-addr"></span></div>
+                </button>
+                <button type="button" class="theme-preset-card theme-preset-btn" data-preset="crimson" style="background:#12060a;border-color:rgba(244,63,94,0.48);">
+                  <div class="tp-top"><span>Crimson Dark</span><span class="tp-dot" style="background:#f43f5e;box-shadow:0 0 8px #f43f5e;"></span></div>
+                  <div class="tp-strip" style="background:#1e0b12;"><span class="tp-pill" style="background:#be123c;">Вкладка</span><span class="tp-addr"></span></div>
+                </button>
+              </div>
+            </div>
+            <div class="row" data-search="стиль индикатора активной вкладки линия заливка контур">
+              <div class="row-info">
+                <div class="row-title">Индикатор активной вкладки</div>
+                <div class="row-desc">Стиль выделения текущей вкладки в верхней панели</div>
+              </div>
+              <select id="s-tab-indicator" class="select">
+                <option value="top">Неоновая линия сверху</option>
+                <option value="bottom">Неоновая линия снизу</option>
+                <option value="fill">Мягкая заливка</option>
+                <option value="outline">Неоновый контур</option>
+              </select>
+            </div>
+            <div class="row column" data-search="конструктор панели инструментов скрыть кнопки домой загрузки расширения инкогнито">
+              <div class="row-info">
+                <div class="row-title">Кнопки в верхней панели инструментов</div>
+                <div class="row-desc">Включайте или скрывайте отдельные кнопки для минималистичного вида</div>
+              </div>
+              <div class="btn-group">
+                <label class="tb-chip"><input type="checkbox" id="s-tb-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/></svg><span>Домой</span></label>
+                <label class="tb-chip"><input type="checkbox" id="s-tb-game"><svg viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg><span>Game Booster</span></label>
+                <label class="tb-chip"><input type="checkbox" id="s-tb-pip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="6" height="5" rx="1"/></svg><span>PiP</span></label>
+                <label class="tb-chip"><input type="checkbox" id="s-tb-downloads"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Загрузки</span></label>
+                <label class="tb-chip"><input type="checkbox" id="s-tb-extensions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4c-1.1 0-1.99.9-1.99 2v3.8H3.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7 1.49 0 2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg><span>Расширения</span></label>
+                <label class="tb-chip"><input type="checkbox" id="s-tb-incognito"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Инкогнито</span></label>
+                <label class="tb-chip"><input type="checkbox" id="s-tb-split"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg><span>Разделение экрана</span></label>
+                <label class="tb-chip"><input type="checkbox" id="s-tb-bookmarks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Закладки</span></label>
+                <label class="tb-chip"><input type="checkbox" id="s-tb-newwin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg><span>Новое окно</span></label>
+              </div>
+            </div>
+            <div class="row" data-search="прямые углы вкладок квадратные скругление">
+              <div class="row-info">
+                <div class="row-title">Прямые углы вкладок</div>
+                <div class="row-desc">Отключает закругление у горизонтальных и вертикальных вкладок и папок</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-tab-square"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="прямые углы кнопок квадратные элементы">
+              <div class="row-info">
+                <div class="row-title">Прямые углы кнопок и элементов</div>
+                <div class="row-desc">Делает прямоугольными кнопки, адресную строку, карточки и панели</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-btn-square"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="панель закладок закладки">
+              <div class="row-info">
+                <div class="row-title">Панель закладок</div>
+                <div class="row-desc">Отображать строку быстрого доступа к закладкам под адресной строкой</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-bookmarks-bar"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="вертикальные вкладки боковая панель">
+              <div class="row-info">
+                <div class="row-title">Вертикальные вкладки</div>
+                <div class="row-desc">Отображать панель вкладок вертикально с левой стороны (Ctrl+Shift+V)</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-vertical-tabs"><span class="slider"></span></label>
+            </div>
+            <div class="row" id="row-vertical-collapsed" data-search="компактный вид вертикальные вкладки">
+              <div class="row-info">
+                <div class="row-title">Компактный вид вертикальных вкладок</div>
+                <div class="row-desc">Сворачивать боковую панель до узкого столбца</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-vertical-collapsed"><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="group-label">Главная страница (New Tab)</div>
+          <div class="card">
+            <div class="row" data-search="фон главной страницы обои изображение">
+              <div class="row-info">
+                <div class="row-title">Фон главной страницы</div>
+                <div class="row-desc" id="bg-summary">Выбор пользовательского изображения для новой вкладки</div>
+              </div>
+              <div class="btn-group">
+                <button type="button" id="btn-select-bg" class="btn">Выбрать фото</button>
+                <button type="button" id="btn-reset-bg" class="btn">Сбросить</button>
+              </div>
+            </div>
+            <div class="row column" data-search="стиль часов главная страница">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
+                <div class="row-info">
+                  <div class="row-title">Стиль часов на главной странице</div>
+                  <div class="row-desc">Оформление часов на новой вкладке или их полное скрытие</div>
+                </div>
+                <select id="s-clock-style" class="select">
+                  <option value="default">Стандартные (Градиент)</option>
+                  <option value="digital">Электронные LED</option>
+                  <option value="analog">Круглый циферблат</option>
+                  <option value="flip">Перекидные (Flip)</option>
+                  <option value="ring">Орбита (Кольцо)</option>
+                  <option value="minimal">Компактная строка</option>
+                  <option value="none">Отключить (Скрыть)</option>
+                </select>
+              </div>
+              <div id="clock-preview-box" class="clock-preview-box"></div>
+            </div>
+            <div class="row" id="row-clock-scale" data-search="размер часов масштаб">
+              <div class="row-info">
+                <div class="row-title">Размер часов</div>
+                <div class="row-desc">Масштаб виджета часов от 50% до 180%</div>
+              </div>
+              <div class="range-wrap">
+                <span id="badge-clock-scale" class="range-badge">100%</span>
+                <input type="range" id="s-clock-scale" min="50" max="180" step="5" value="100">
+              </div>
+            </div>
+            <div class="row" id="row-clock-pos" data-search="положение часов позиция">
+              <div class="row-info">
+                <div class="row-title">Положение часов</div>
+                <div class="row-desc">Фиксированное расположение или свободное перетаскивание мышью</div>
+              </div>
+              <select id="s-clock-pos" class="select">
+                <option value="default">Над поиском (по центру)</option>
+                <option value="top-left">Вверху слева</option>
+                <option value="top-center">Вверху по центру</option>
+                <option value="top-right">Вверху справа</option>
+                <option value="bottom-left">Внизу слева</option>
+                <option value="bottom-right">Внизу справа</option>
+                <option value="custom">Свободно (X / Y)</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- NETWORK -->
+        <section class="pane" data-pane="network">
+          <div class="section-header">
+            <h1 class="section-title">Сеть и DNS / Zapret</h1>
+            <p class="section-desc">Встроенное ускорение YouTube (Flowseal Zapret) и безопасный DNS-over-HTTPS</p>
+          </div>
+
+          <div class="card">
+            <div class="row" data-search="zapret dpi bypass youtube winws обход">
+              <div class="row-info">
+                <div class="row-title">Встроенный Zapret (Flowseal / WinWS)</div>
+                <div class="row-desc">Автоматически уступает управление, если на ПК уже запущен Zapret или активен VPN</div>
+                <div class="row-status" id="dpi-status">Определение состояния обхода...</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-dpi-enabled"><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="group-label">Безопасный DNS (DoH)</div>
+          <div class="card" id="dns-card">
+            <div class="row" data-search="dns doh cloudflare google quad9 adguard err_name_not_resolved">
+              <div class="row-info">
+                <div class="row-title">DNS-сервер (DoH)</div>
+                <div class="row-desc">Помогает при ошибках ERR_NAME_NOT_RESOLVED, если DNS провайдера не находит сайты</div>
+                <div class="row-status" id="dns-status">Определение состояния DNS...</div>
+              </div>
+              <select id="s-dns-mode" class="select">
+                <option value="auto">Авто (Google + Cloudflare DoH)</option>
+                <option value="google">Google DNS (dns.google)</option>
+                <option value="cloudflare">Cloudflare DNS (1.1.1.1)</option>
+                <option value="quad9">Quad9 DNS (9.9.9.9)</option>
+                <option value="adguard">AdGuard DNS</option>
+                <option value="custom">Свои DNS-серверы (DoH / IP)</option>
+                <option value="off">Отключён (системный DNS Windows)</option>
+              </select>
+            </div>
+            <div class="row column hidden" id="row-dns-custom" data-search="свои dns серверы пользовательские ip url">
+              <div class="row-info">
+                <div class="row-title">Свои DNS-серверы</div>
+                <div class="row-desc">Укажите DoH URL (например, <code>https://dns.google/dns-query</code>) или IP (<code>1.1.1.1</code>, <code>8.8.8.8</code>, <code>9.9.9.9</code>) через запятую или с новой строки</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:flex-start;">
+                <textarea id="s-dns-custom" class="textarea" placeholder="https://dns.google/dns-query&#10;1.1.1.1"></textarea>
+                <button type="button" id="btn-apply-dns" class="btn btn-primary">Применить</button>
+              </div>
+            </div>
+            <div class="row" id="row-dns-strict" data-search="только защищённый dns secure откат">
+              <div class="row-info">
+                <div class="row-title">Только защищённый DNS (без отката на DNS провайдера)</div>
+                <div class="row-desc">Принудительно отправляет все запросы только по DoH (режим secure)</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-dns-strict"><span class="slider"></span></label>
+            </div>
+          </div>
+        </section>
+
+        <!-- SHIELD & PRIVACY -->
+        <section class="pane" data-pane="shield">
+          <div class="section-header">
+            <h1 class="section-title">Shield и приватность</h1>
+            <p class="section-desc">Встроенный блокировщик рекламы, статистика и очистка данных браузера</p>
+          </div>
+
+          <div class="card">
+            <div class="row" data-search="adblock блокировщик рекламы shield трекеры">
+              <div class="row-info">
+                <div class="row-title">Встроенный блокировщик рекламы (Black hole Shield)</div>
+                <div class="row-desc">Блокирует баннеры, всплывающие окна, тизеры, рекламные сети и трекеры</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-adblock"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="видеореклама youtube kodik deep ad destroyer">
+              <div class="row-info">
+                <div class="row-title">Вырезание видеорекламы (Deep Ad-Destroyer)</div>
+                <div class="row-desc">Блокирует и пропускает рекламу на YouTube, Kodik, Alloha, Sibnet и других плеерах</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-yt-adblock"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="статистика блокировки счетчик">
+              <div class="row-info">
+                <div class="row-title">Статистика блокировки</div>
+                <div class="row-desc" id="adblock-stats-text">Всего заблокировано элементов: 0</div>
+              </div>
+              <button type="button" id="btn-reset-adblock" class="btn">Сбросить счётчик</button>
+            </div>
+          </div>
+
+          <div class="group-label">Данные браузера</div>
+          <div class="card">
+            <div class="row" data-search="очистить кэш временные файлы хранилище">
+              <div class="row-info">
+                <div class="row-title">Очистить кэш и временные файлы</div>
+                <div class="row-desc">Удалить кэш браузера, сервисные воркеры и данные хранилища</div>
+              </div>
+              <button type="button" id="btn-clear-cache" class="btn btn-danger">Очистить кэш</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- MEDIA & TRANSLATE -->
+        <section class="pane" data-pane="media">
+          <div class="section-header">
+            <h1 class="section-title">Медиа и перевод</h1>
+            <p class="section-desc">Плавающий мини-плеер Picture-in-Picture, переводчик текста и озвучка видео</p>
+          </div>
+
+          <div class="group-label">Picture-in-Picture Pro</div>
+          <div class="card">
+            <div class="row" data-search="pip автоматический смена вкладки мини плеер">
+              <div class="row-info">
+                <div class="row-title">Автоматический PiP при смене вкладки</div>
+                <div class="row-desc">Автоматически открывать активное видео в плавающем окне при уходе на другую вкладку</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-pip-auto"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="кнопка pip видео наведение">
+              <div class="row-info">
+                <div class="row-title">Плавающая кнопка PiP на видео</div>
+                <div class="row-desc">Показывать кнопку выноса в мини-плеер при наведении курсора</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-pip-btn"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="шаг перемотки pip секунды">
+              <div class="row-info">
+                <div class="row-title">Шаг перемотки в окне PiP</div>
+                <div class="row-desc">Интервал перемотки кнопками ±сек на панели мини-плеера</div>
+              </div>
+              <select id="s-pip-step" class="select">
+                <option value="5">5 секунд</option>
+                <option value="10">10 секунд</option>
+                <option value="15">15 секунд</option>
+                <option value="30">30 секунд</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="group-label">Переводчик и озвучка видео</div>
+          <div class="card">
+            <div class="row" data-search="язык перевода переводчик">
+              <div class="row-info">
+                <div class="row-title">Язык перевода</div>
+                <div class="row-desc">Целевой язык для перевода текста, страниц и видео</div>
+              </div>
+              <select id="s-translate-lang" class="select">
+                <option value="ru">Русский</option>
+                <option value="en">English</option>
+                <option value="uk">Українська</option>
+                <option value="de">Deutsch</option>
+                <option value="fr">Français</option>
+                <option value="es">Español</option>
+                <option value="it">Italiano</option>
+                <option value="zh-CN">中文</option>
+                <option value="ja">日本語</option>
+                <option value="ko">한국어</option>
+                <option value="tr">Türkçe</option>
+              </select>
+            </div>
+            <div class="row" data-search="голос озвучки видео адаптивный pavel elena irina">
+              <div class="row-info">
+                <div class="row-title">Голос озвучки видео</div>
+                <div class="row-desc">Адаптивный режим чередует мужской и женский голос в диалогах</div>
+              </div>
+              <select id="s-video-voice" class="select">
+                <option value="adaptive">Адаптивный (диалоги)</option>
+                <option value="male">Мужской (Pavel)</option>
+                <option value="female">Женский (Elena)</option>
+                <option value="female_system">Женский (Irina)</option>
+              </select>
+            </div>
+            <div class="row" data-search="скорость темп озвучки">
+              <div class="row-info">
+                <div class="row-title">Подстройка темпа озвучки</div>
+                <div class="row-desc">Фиксированная скорость исключает искажение тембра</div>
+              </div>
+              <select id="s-video-speed" class="select">
+                <option value="fixed">Фиксированная 1.0x</option>
+                <option value="gentle">Плавная (до 1.14x)</option>
+                <option value="fast">Быстрая (до 1.25x)</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- PERFORMANCE -->
+        <section class="pane" data-pane="performance">
+          <div class="section-header">
+            <h1 class="section-title">Производительность</h1>
+            <p class="section-desc">Экономия оперативной памяти, аппаратное ускорение и игровой режим</p>
+          </div>
+
+          <div class="card">
+            <div class="row" data-search="экономия памяти ram tab hibernation усыпление">
+              <div class="row-info">
+                <div class="row-title">Экономия оперативной памяти</div>
+                <div class="row-desc">Выгружать неактивные фоновые вкладки из RAM</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-tab-sleep"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="время усыпления вкладки минуты">
+              <div class="row-info">
+                <div class="row-title">Время до усыпления неактивной вкладки</div>
+                <div class="row-desc">Через сколько минут неактивности переводить вкладку в сон</div>
+              </div>
+              <select id="s-tab-sleep-min" class="select">
+                <option value="5">5 минут</option>
+                <option value="10">10 минут</option>
+                <option value="20">20 минут</option>
+                <option value="30">30 минут</option>
+                <option value="60">1 час</option>
+              </select>
+            </div>
+            <div class="row" data-search="аппаратное ускорение gpu графика">
+              <div class="row-info">
+                <div class="row-title">Аппаратное ускорение GPU</div>
+                <div class="row-desc">Ускорение графики для плавной работы видео и анимаций (требует перезапуска)</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-gpu"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="игровой режим game booster cpu приоритет">
+              <div class="row-info">
+                <div class="row-title">Игровой режим (Game Booster)</div>
+                <div class="row-desc">Автоматически снижает нагрузку на CPU/GPU при работе браузера в фоне</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-game-mode"><span class="slider"></span></label>
+            </div>
+          </div>
+        </section>
+
+        <!-- SHORTCUTS -->
+        <section class="pane" data-pane="shortcuts">
+          <div class="section-header">
+            <h1 class="section-title">Горячие клавиши</h1>
+            <p class="section-desc">Нажмите на клавишу, чтобы задать новую комбинацию, или отключите её справа</p>
+          </div>
+
+          <div class="shortcuts-bar">
+            <div class="filter-pills" id="shortcut-filters">
+              <button type="button" class="pill active" data-filter="all">Все</button>
+              <button type="button" class="pill" data-filter="tabs">Вкладки</button>
+              <button type="button" class="pill" data-filter="nav">Навигация</button>
+              <button type="button" class="pill" data-filter="tools">Инструменты</button>
+            </div>
+            <button type="button" id="btn-reset-shortcuts" class="btn">Сбросить все</button>
+          </div>
+
+          <div class="card" id="shortcuts-list"></div>
+        </section>
+
+        <!-- UPDATES -->
+        <section class="pane" data-pane="updates">
+          <div class="section-header">
+            <h1 class="section-title">Обновления</h1>
+            <p class="section-desc">Обновление Black hole Browser и встроенного модуля Flowseal Zapret</p>
+          </div>
+
+          <div class="card">
+            <div class="row" data-search="обновление браузера проверить версию">
+              <div class="row-info">
+                <div class="row-title">Black hole Browser <span id="upd-current-ver" style="color:var(--accent)"></span></div>
+                <div class="row-status" id="upd-status-text">Проверка наличия обновлений...</div>
+              </div>
+              <button type="button" id="btn-check-updates" class="btn btn-primary">Проверить сейчас</button>
+            </div>
+            <div class="update-avail" id="upd-avail-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+                <strong id="upd-avail-title">Доступна новая версия</strong>
+                <div class="btn-group">
+                  <button type="button" id="btn-download-update" class="btn btn-primary">Скачать и обновить</button>
+                  <button type="button" id="btn-open-release" class="btn hidden">Открыть релиз</button>
+                </div>
+              </div>
+              <ul id="upd-avail-list"></ul>
+            </div>
+            <div class="progress-box" id="upd-progress-box">
+              <div class="progress-meta">
+                <span id="upd-progress-text">Загрузка...</span>
+                <span id="upd-progress-pct">0%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" id="upd-progress-fill"></div></div>
+            </div>
+            <div class="row" data-search="автоматически проверять обновления фон">
+              <div class="row-info">
+                <div class="row-title">Автоматически проверять обновления</div>
+                <div class="row-desc">Проверять новые версии при запуске браузера и в фоне</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-auto-check-updates"><span class="slider"></span></label>
+            </div>
+            <div class="row column" data-search="url источник обновлений манифест version.json">
+              <div class="row-info">
+                <div class="row-title">URL источника обновлений (version.json)</div>
+                <div class="row-desc">Адрес манифеста версий</div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <input type="text" id="s-update-feed" class="text-input" spellcheck="false" style="font-family:Consolas,monospace;font-size:12px;">
+                <button type="button" id="btn-feed-default" class="btn">По умолчанию</button>
+                <button type="button" id="btn-feed-save" class="btn btn-primary">Сохранить</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="group-label">Модуль Flowseal Zapret</div>
+          <div class="card">
+            <div class="row" data-search="обновить zapret github flowseal">
+              <div class="row-info">
+                <div class="row-title">Flowseal zapret-discord-youtube <span id="zap-ver" style="color:var(--accent)"></span></div>
+                <div class="row-status" id="zap-status-text">Нажмите «Проверить» для проверки версии на GitHub</div>
+              </div>
+              <div class="btn-group">
+                <button type="button" id="btn-check-zapret" class="btn">Проверить</button>
+                <button type="button" id="btn-install-zapret" class="btn btn-primary hidden">Обновить Zapret</button>
+              </div>
+            </div>
+            <div class="progress-box" id="zap-progress-box">
+              <div class="progress-meta">
+                <span id="zap-progress-text">Загрузка...</span>
+                <span id="zap-progress-pct">0%</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" id="zap-progress-fill"></div></div>
+            </div>
+            <div class="row" data-search="автообновление zapret github">
+              <div class="row-info">
+                <div class="row-title">Автоматически обновлять Zapret с GitHub</div>
+                <div class="row-desc">Фоновая проверка и обновление модуля без перезапуска браузера</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-auto-update-zapret"><span class="slider"></span></label>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABOUT -->
+        <section class="pane" data-pane="about">
+          <div class="section-header">
+            <h1 class="section-title">О браузере</h1>
+            <p class="section-desc">Информация о сборке и ссылки проекта</p>
+          </div>
+
+          <div class="card">
+            <div class="row" data-search="версия black hole browser о программе">
+              <div class="row-info">
+                <div class="row-title">Black hole Browser</div>
+                <div class="row-desc">Установленная версия: <strong id="about-version">—</strong> (Windows x64)</div>
+              </div>
+              <button type="button" id="btn-goto-updates" class="btn btn-primary">К обновлениям</button>
+            </div>
+            <div class="row" data-search="github репозиторий исходный код">
+              <div class="row-info">
+                <div class="row-title">Репозиторий на GitHub</div>
+                <div class="row-desc">Релизы, история изменений и исходный код проекта</div>
+              </div>
+              <button type="button" id="btn-open-github" class="btn">Открыть GitHub</button>
+            </div>
+            <div class="row" data-search="telegram канал новости">
+              <div class="row-info">
+                <div class="row-title">Telegram-канал проекта</div>
+                <div class="row-desc">Анонсы обновлений и быстрые фиксы</div>
+              </div>
+              <button type="button" id="btn-open-telegram" class="btn">Открыть канал</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const api = window.electronAPI || {};
+    const $ = (id) => document.getElementById(id);
+
+    let currentSettings = {};
+    let currentPane = 'general';
+    let shortcutFilter = 'all';
+    let allShortcuts = {};
+    let latestUpdateInfo = null;
+    let latestZapretInfo = null;
+    let defaultFeedUrl = '';
+
+    const PANE_ALIASES = {
+      dns: 'network',
+      zapret: 'network',
+      dpi: 'network',
+      privacy: 'shield',
+      adblock: 'shield',
+      pip: 'media',
+      translate: 'media'
+    };
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function applyTheme(s) {
+      const theme = (s && s.theme) || 'dark';
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isLight = theme === 'light' || (theme === 'system' && !prefersDark);
+      document.body.classList.toggle('theme-light', isLight);
+
+      const neonEnabled = !s || s.neonGlowEnabled !== false;
+      document.body.classList.toggle('neon-disabled', !neonEnabled);
+      if (s && s.neonThemeColor) {
+        const hex = s.neonThemeColor;
+        document.documentElement.style.setProperty('--accent', hex);
+        const m = hex.replace('#', '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+        if (m) {
+          const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+          const toLin = (c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+          const lum = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+          document.documentElement.style.setProperty('--accent-contrast', lum > 0.45 ? '#09070f' : '#ffffff');
+          document.documentElement.style.setProperty('--accent-soft', `rgba(${r},${g},${b},0.2)`);
+          document.documentElement.style.setProperty('--accent-glow', neonEnabled ? `rgba(${r},${g},${b},0.38)` : 'transparent');
+          document.documentElement.style.setProperty('--border', `rgba(${r},${g},${b},0.24)`);
+          document.documentElement.style.setProperty('--border-focus', hex);
+        }
+        document.querySelectorAll('.neon-dot').forEach(dot => {
+          dot.classList.toggle('active', dot.dataset.color.toLowerCase() === hex.toLowerCase());
+        });
+        $('s-neon-color').value = hex;
+      }
+
+      document.body.classList.toggle('square-ui', Boolean(s && (s.buttonSquareCorners || s.tabSquareCorners)));
+      document.body.classList.remove('preset-oled', 'preset-obsidian', 'preset-cyan', 'preset-crimson');
+      if (s && s.themePreset) document.body.classList.add(`preset-${s.themePreset}`);
+      $('row-neon-color').classList.toggle('hidden', !neonEnabled);
+    }
+
+    function setPane(name, scrollTargetId = null) {
+      const resolved = PANE_ALIASES[name] || name;
+      const targetBtn = document.querySelector(`.nav-item[data-pane="${resolved}"]`);
+      if (!targetBtn) return;
+      currentPane = resolved;
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === targetBtn));
+      document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === resolved));
+      if (scrollTargetId) {
+        setTimeout(() => {
+          const el = $(scrollTargetId);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+      } else {
+        $('main-scroll').scrollTop = 0;
+      }
+    }
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if ($('global-search').value.trim()) {
+          $('global-search').value = '';
+          applySearch('');
+        }
+        setPane(btn.dataset.pane);
+      });
+    });
+
+    function applySearch(rawQuery) {
+      const q = (rawQuery || '').trim().toLowerCase();
+      const wrap = $('content-wrap');
+      $('search-clear').classList.toggle('visible', q.length > 0);
+      wrap.classList.toggle('search-active', q.length > 0);
+
+      let visibleCount = 0;
+      document.querySelectorAll('.pane').forEach(pane => {
+        let paneHasMatch = false;
+        pane.querySelectorAll('.card').forEach(card => {
+          let cardHasMatch = false;
+          card.querySelectorAll('.row').forEach(row => {
+            if (!q) {
+              row.classList.remove('hidden-row');
+              cardHasMatch = true;
+              return;
+            }
+            const hay = ((row.dataset.search || '') + ' ' + row.textContent).toLowerCase();
+            const match = hay.includes(q);
+            row.classList.toggle('hidden-row', !match);
+            if (match) {
+              cardHasMatch = true;
+              paneHasMatch = true;
+              visibleCount++;
+            }
+          });
+          card.classList.toggle('empty-card', q.length > 0 && !cardHasMatch);
+        });
+        pane.querySelectorAll('.group-label').forEach(gl => {
+          gl.style.display = q ? 'none' : '';
+        });
+        if (q) pane.classList.toggle('active', paneHasMatch);
+      });
+
+      if (!q) {
+        document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.dataset.pane === currentPane));
+        $('empty-search').classList.remove('visible');
+      } else {
+        $('empty-search').classList.toggle('visible', visibleCount === 0);
+      }
+    }
+
+    $('global-search').addEventListener('input', (e) => applySearch(e.target.value));
+    $('search-clear').addEventListener('click', () => {
+      $('global-search').value = '';
+      applySearch('');
+    });
+
+    async function save(patch, toastMsg = '') {
+      currentSettings = { ...currentSettings, ...patch };
+      if (api.updateSettings) {
+        const res = await api.updateSettings(patch).catch(() => null);
+        if (res && typeof res === 'object') currentSettings = res;
+      }
+      applyTheme(currentSettings);
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    function syncDnsRows() {
+      const mode = $('s-dns-mode').value;
+      $('row-dns-custom').classList.toggle('hidden', mode !== 'custom');
+      $('row-dns-strict').classList.toggle('hidden', mode === 'off');
+    }
+
+    function renderClockPreview(style) {
+      const box = $('clock-preview-box');
+      if (!box) return;
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const t = `${hh}:${mm}`;
+      if (style === 'digital') box.innerHTML = `<div class="cp-digital">${t}</div>`;
+      else if (style === 'flip') box.innerHTML = `<div class="cp-flip"><span class="cp-flip-card">${hh}</span><span>:</span><span class="cp-flip-card">${mm}</span></div>`;
+      else if (style === 'ring') box.innerHTML = `<div class="cp-ring">${t}</div>`;
+      else if (style === 'analog') {
+        const hDeg = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
+        const mDeg = now.getMinutes() * 6;
+        box.innerHTML = `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="var(--accent)" stroke-width="2.5"/><line x1="32" y1="32" x2="32" y2="18" stroke="var(--text)" stroke-width="2.5" stroke-linecap="round" transform="rotate(${hDeg} 32 32)"/><line x1="32" y1="32" x2="32" y2="12" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" transform="rotate(${mDeg} 32 32)"/><circle cx="32" cy="32" r="2.5" fill="var(--accent)"/></svg>`;
+      } else if (style === 'minimal') box.innerHTML = `<div class="cp-minimal">${t} • Сегодня</div>`;
+      else if (style === 'none') box.innerHTML = `<div class="cp-none">Часы скрыты на главной странице</div>`;
+      else box.innerHTML = `<div class="cp-default">${t}</div>`;
+    }
+
+    function syncClockRows() {
+      const val = $('s-clock-style').value;
+      const hidden = val === 'none';
+      $('row-clock-scale').classList.toggle('hidden', hidden);
+      $('row-clock-pos').classList.toggle('hidden', hidden);
+      renderClockPreview(val);
+    }
+
+    function populateSettings(s) {
+      currentSettings = s || {};
+      applyTheme(currentSettings);
+
+      $('s-search-engine').value = s.searchEngine || 'google';
+      $('s-restore-session').checked = s.restoreSession !== false;
+      $('s-open-newtab').checked = s.openNewTabOnStart !== false;
+      $('s-bubble-dimming').checked = s.bubbleDimmingEnabled !== false;
+      const dimVal = Number.isFinite(Number(s.bubbleDimmingOpacity)) ? Number(s.bubbleDimmingOpacity) : 35;
+      $('s-dimming-opacity').value = dimVal;
+      $('badge-dimming-opacity').textContent = `${dimVal}%`;
+      $('row-dimming-opacity').classList.toggle('hidden', s.bubbleDimmingEnabled === false);
+
+      $('s-theme').value = s.theme || 'dark';
+      $('s-ui-density').value = s.uiDensity || 'normal';
+      $('s-tab-indicator').value = s.tabIndicatorStyle || 'top';
+      $('s-tb-home').checked = s.toolbarShowHome !== false;
+      $('s-tb-game').checked = s.toolbarShowGameBooster !== false;
+      $('s-tb-pip').checked = s.toolbarShowPip !== false;
+      $('s-tb-downloads').checked = s.toolbarShowDownloads !== false;
+      $('s-tb-extensions').checked = s.toolbarShowExtensions !== false;
+      $('s-tb-incognito').checked = s.toolbarShowIncognito !== false;
+      $('s-tb-split').checked = s.toolbarShowSplitScreen !== false;
+      $('s-tb-bookmarks').checked = s.toolbarShowBookmarks !== false;
+      $('s-tb-newwin').checked = s.toolbarShowNewWindow !== false;
+      $('s-neon-glow').checked = s.neonGlowEnabled !== false;
+      $('s-web-dark').checked = s.webDarkTheme !== false;
+      $('s-tab-square').checked = Boolean(s.tabSquareCorners);
+      $('s-btn-square').checked = Boolean(s.buttonSquareCorners);
+      $('s-bookmarks-bar').checked = s.showBookmarksBar !== false;
+      $('s-vertical-tabs').checked = Boolean(s.verticalTabsEnabled);
+      $('s-vertical-collapsed').checked = Boolean(s.verticalTabsCollapsed);
+      $('row-vertical-collapsed').classList.toggle('hidden', !s.verticalTabsEnabled);
+
+      $('s-clock-style').value = s.newTabClockStyle || 'default';
+      const cScale = Number(s.newTabClockScale) || 100;
+      $('s-clock-scale').value = cScale;
+      $('badge-clock-scale').textContent = `${cScale}%`;
+      $('s-clock-pos').value = s.newTabClockPosition || 'default';
+      syncClockRows();
+
+      $('s-dpi-enabled').checked = s.dpiBypassEnabled !== false;
+      $('s-dns-mode').value = s.dnsMode || 'auto';
+      $('s-dns-custom').value = s.dnsCustomServers || '';
+      $('s-dns-strict').checked = Boolean(s.dnsStrictMode);
+      syncDnsRows();
+
+      $('s-adblock').checked = s.adBlockerEnabled !== false;
+      $('s-yt-adblock').checked = s.ytAdBlockEnabled !== false;
+
+      $('s-pip-auto').checked = s.autoPipOnTabSwitch !== false;
+      $('s-pip-btn').checked = s.pipButtonEnabled !== false;
+      $('s-pip-step').value = String(s.pipSeekStep || 10);
+      $('s-translate-lang').value = s.translateTargetLang || 'ru';
+      $('s-video-voice').value = s.videoTranslateVoice || 'adaptive';
+      $('s-video-speed').value = s.videoTranslateSpeedMode || 'fixed';
+
+      $('s-tab-sleep').checked = s.tabHibernationEnabled !== false;
+      $('s-tab-sleep-min').value = String(s.tabHibernationMinutes || 10);
+      $('s-gpu').checked = s.hardwareAcceleration !== false;
+      $('s-game-mode').checked = s.gameOptimizationEnabled !== false;
+    }
+
+    // Bind controls
+    const bindCheck = (id, key, onChange) => {
+      $(id).addEventListener('change', (e) => {
+        save({ [key]: e.target.checked });
+        if (onChange) onChange(e.target.checked);
+      });
+    };
+    const bindSelect = (id, key, cast = (v) => v, onChange) => {
+      $(id).addEventListener('change', (e) => {
+        save({ [key]: cast(e.target.value) });
+        if (onChange) onChange(e.target.value);
+      });
+    };
+
+    bindSelect('s-search-engine', 'searchEngine');
+    bindCheck('s-restore-session', 'restoreSession');
+    bindCheck('s-open-newtab', 'openNewTabOnStart');
+    bindCheck('s-bubble-dimming', 'bubbleDimmingEnabled', (v) => $('row-dimming-opacity').classList.toggle('hidden', !v));
+    $('s-dimming-opacity').addEventListener('input', (e) => $('badge-dimming-opacity').textContent = `${e.target.value}%`);
+    $('s-dimming-opacity').addEventListener('change', (e) => save({ bubbleDimmingOpacity: Number(e.target.value) }));
+
+    bindSelect('s-theme', 'theme');
+    bindSelect('s-ui-density', 'uiDensity');
+    bindSelect('s-tab-indicator', 'tabIndicatorStyle');
+    bindCheck('s-tb-home', 'toolbarShowHome');
+    bindCheck('s-tb-game', 'toolbarShowGameBooster');
+    bindCheck('s-tb-pip', 'toolbarShowPip');
+    bindCheck('s-tb-downloads', 'toolbarShowDownloads');
+    bindCheck('s-tb-extensions', 'toolbarShowExtensions');
+    bindCheck('s-tb-incognito', 'toolbarShowIncognito');
+    bindCheck('s-tb-split', 'toolbarShowSplitScreen');
+    bindCheck('s-tb-bookmarks', 'toolbarShowBookmarks');
+    bindCheck('s-tb-newwin', 'toolbarShowNewWindow');
+
+    const THEME_PRESETS = {
+      oled: { theme: 'dark', themePreset: 'oled', neonGlowEnabled: false, neonThemeColor: '#e2e8f0' },
+      obsidian: { theme: 'dark', themePreset: 'obsidian', neonGlowEnabled: true, neonThemeColor: '#a855f7' },
+      cyan: { theme: 'dark', themePreset: 'cyan', neonGlowEnabled: true, neonThemeColor: '#00f0ff' },
+      crimson: { theme: 'dark', themePreset: 'crimson', neonGlowEnabled: true, neonThemeColor: '#ff003c' }
+    };
+    document.querySelectorAll('.theme-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const preset = THEME_PRESETS[btn.dataset.preset];
+        if (preset) save(preset, `Тема «${btn.textContent}» применена`);
+      });
+    });
+
+    bindCheck('s-neon-glow', 'neonGlowEnabled');
+    bindCheck('s-web-dark', 'webDarkTheme');
+    bindCheck('s-tab-square', 'tabSquareCorners');
+    bindCheck('s-btn-square', 'buttonSquareCorners');
+    bindCheck('s-bookmarks-bar', 'showBookmarksBar');
+    bindCheck('s-vertical-tabs', 'verticalTabsEnabled', (v) => {
+      $('row-vertical-collapsed').classList.toggle('hidden', !v);
+      if (api.setVerticalTabs) api.setVerticalTabs({ enabled: v }).catch(() => {});
+    });
+    bindCheck('s-vertical-collapsed', 'verticalTabsCollapsed', (v) => {
+      if (api.setVerticalTabs) api.setVerticalTabs({ collapsed: v }).catch(() => {});
+    });
+
+    document.querySelectorAll('.neon-dot').forEach(dot => {
+      dot.addEventListener('click', () => save({ neonThemeColor: dot.dataset.color }));
+    });
+    $('s-neon-color').addEventListener('change', (e) => save({ neonThemeColor: e.target.value }));
+
+    bindSelect('s-clock-style', 'newTabClockStyle', v => v, syncClockRows);
+    $('s-clock-scale').addEventListener('input', (e) => $('badge-clock-scale').textContent = `${e.target.value}%`);
+    $('s-clock-scale').addEventListener('change', (e) => save({ newTabClockScale: Number(e.target.value) }));
+    bindSelect('s-clock-pos', 'newTabClockPosition');
+
+    $('btn-select-bg').addEventListener('click', async () => {
+      if (!api.selectBackgroundImage) return;
+      const res = await api.selectBackgroundImage().catch(() => null);
+      if (res && res.success) {
+        $('bg-summary').textContent = 'Фон обновлён';
+        showToast('Фон главной страницы обновлён');
+      }
+    });
+    $('btn-reset-bg').addEventListener('click', async () => {
+      await save({ newTabBackground: '' }, 'Фон сброшен');
+      $('bg-summary').textContent = 'Используется фон по умолчанию';
+    });
+
+    $('btn-set-default').addEventListener('click', async () => {
+      if (!api.setAsDefaultBrowser) return;
+      await api.setAsDefaultBrowser().catch(() => {});
+      refreshDefaultBrowser();
+    });
+
+    $('s-dpi-enabled').addEventListener('change', async (e) => {
+      const enabled = e.target.checked;
+      await save({ dpiBypassEnabled: enabled });
+      if (api.toggleDpi) await api.toggleDpi(enabled).catch(() => {});
+      refreshNetworkStatuses();
+    });
+
+    $('s-dns-mode').addEventListener('change', async (e) => {
+      syncDnsRows();
+      await save({ dnsMode: e.target.value }, 'Настройка DNS применена');
+      refreshNetworkStatuses();
+    });
+    $('btn-apply-dns').addEventListener('click', async () => {
+      await save({ dnsMode: 'custom', dnsCustomServers: $('s-dns-custom').value.trim() }, 'Свои DNS сохранены');
+      refreshNetworkStatuses();
+    });
+    bindCheck('s-dns-strict', 'dnsStrictMode', () => refreshNetworkStatuses());
+
+    $('s-adblock').addEventListener('change', async (e) => {
+      if (api.toggleAdblock) await api.toggleAdblock(e.target.checked).catch(() => {});
+      else await save({ adBlockerEnabled: e.target.checked });
+      refreshAdblockStats();
+    });
+    bindCheck('s-yt-adblock', 'ytAdBlockEnabled');
+    $('btn-reset-adblock').addEventListener('click', async () => {
+      if (api.resetAdblockStats) await api.resetAdblockStats().catch(() => {});
+      refreshAdblockStats();
+      showToast('Счётчик сброшен');
+    });
+    $('btn-clear-cache').addEventListener('click', async () => {
+      if (!api.clearCache) return;
+      const ok = confirm('Очистить кэш и временные файлы браузера?');
+      if (!ok) return;
+      await api.clearCache().catch(() => {});
+      showToast('Кэш очищен');
+    });
+
+    bindCheck('s-pip-auto', 'autoPipOnTabSwitch');
+    bindCheck('s-pip-btn', 'pipButtonEnabled');
+    bindSelect('s-pip-step', 'pipSeekStep', v => Number(v));
+    bindSelect('s-translate-lang', 'translateTargetLang');
+    bindSelect('s-video-voice', 'videoTranslateVoice');
+    bindSelect('s-video-speed', 'videoTranslateSpeedMode');
+
+    bindCheck('s-tab-sleep', 'tabHibernationEnabled');
+    bindSelect('s-tab-sleep-min', 'tabHibernationMinutes', v => Number(v));
+    bindCheck('s-gpu', 'hardwareAcceleration', () => showToast('Перезапустите браузер для применения'));
+    bindCheck('s-game-mode', 'gameOptimizationEnabled');
+
+    // Shortcuts
+    function normalizeShortcutsList(raw) {
+      if (Array.isArray(raw)) return raw;
+      if (raw && Array.isArray(raw.shortcuts)) return raw.shortcuts;
+      if (raw && typeof raw === 'object') {
+        return Object.entries(raw).map(([id, item]) => ({ id, ...(item || {}) }));
+      }
+      return [];
+    }
+
+    function renderShortcuts() {
+      const container = $('shortcuts-list');
+      container.innerHTML = '';
+      const list = normalizeShortcutsList(allShortcuts).filter((item) => {
+        if (!item) return false;
+        if (shortcutFilter === 'all') return true;
+        return item.category === shortcutFilter;
+      });
+      if (!list.length) {
+        container.innerHTML = '<div class="row"><div class="row-desc">Нет горячих клавиш в этой категории</div></div>';
+        return;
+      }
+      for (const item of list) {
+        const scId = item.id;
+        const scName = item.name || item.label || scId;
+        const scDesc = item.description || item.desc || '';
+        const scKey = item.key || item.accelerator || item.defaultKey || 'Не задано';
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.dataset.search = `${scName} ${scDesc} ${scKey}`;
+        row.innerHTML = `
+          <div class="row-info">
+            <div class="row-title">${scName}</div>
+            <div class="row-desc">${scDesc}</div>
+          </div>
+          <div class="btn-group">
+            <button type="button" class="shortcut-key-btn">${scKey}</button>
+            <label class="toggle"><input type="checkbox" ${item.enabled !== false ? 'checked' : ''}><span class="slider"></span></label>
+          </div>
+        `;
+        const keyBtn = row.querySelector('.shortcut-key-btn');
+        const toggle = row.querySelector('input[type="checkbox"]');
+        toggle.addEventListener('change', async () => {
+          if (api.toggleShortcut) {
+            await api.toggleShortcut(scId, toggle.checked).catch(() => {});
+            item.enabled = toggle.checked;
+          }
+        });
+        keyBtn.addEventListener('click', () => {
+          keyBtn.classList.add('recording');
+          keyBtn.textContent = 'Нажмите клавиши...';
+          const onKey = async (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (ev.key === 'Escape') {
+              keyBtn.classList.remove('recording');
+              keyBtn.textContent = item.key || item.defaultKey || 'Не задано';
+              window.removeEventListener('keydown', onKey, true);
+              return;
+            }
+            if (['Control', 'Shift', 'Alt', 'Meta'].includes(ev.key)) return;
+            const parts = [];
+            if (ev.ctrlKey) parts.push('Ctrl');
+            if (ev.altKey) parts.push('Alt');
+            if (ev.shiftKey) parts.push('Shift');
+            const k = ev.key.length === 1 ? ev.key.toUpperCase() : ev.key;
+            parts.push(k);
+            const combo = parts.join('+');
+            keyBtn.classList.remove('recording');
+            keyBtn.textContent = combo;
+            window.removeEventListener('keydown', onKey, true);
+            if (api.updateShortcut) {
+              await api.updateShortcut(scId, { key: combo }).catch(() => {});
+              item.key = combo;
+            }
+          };
+          window.addEventListener('keydown', onKey, true);
+        });
+        container.appendChild(row);
+      }
+    }
+
+    document.querySelectorAll('#shortcut-filters .pill').forEach(p => {
+      p.addEventListener('click', () => {
+        document.querySelectorAll('#shortcut-filters .pill').forEach(x => x.classList.remove('active'));
+        p.classList.add('active');
+        shortcutFilter = p.dataset.filter;
+        renderShortcuts();
+      });
+    });
+
+    $('btn-reset-shortcuts').addEventListener('click', async () => {
+      if (!api.resetShortcuts) return;
+      const res = await api.resetShortcuts().catch(() => null);
+      if (res) allShortcuts = normalizeShortcutsList(res);
+      else if (api.getShortcuts) allShortcuts = normalizeShortcutsList(await api.getShortcuts().catch(() => []));
+      renderShortcuts();
+      showToast('Горячие клавиши сброшены');
+    });
+
+    // Updates
+    function renderUpdateInfo(info) {
+      if (!info) return;
+      const v = info.currentVersion || '—';
+      $('sidebar-version').textContent = `v${v}`;
+      $('upd-current-ver').textContent = `v${v}`;
+      $('about-version').textContent = `v${v}`;
+      $('s-auto-check-updates').checked = info.autoCheckUpdates !== false;
+      defaultFeedUrl = info.defaultFeedUrl || '';
+      $('s-update-feed').value = info.updateFeedUrl || defaultFeedUrl;
+
+      if (info.latestUpdateInfo) {
+        showAvailableUpdate(info.latestUpdateInfo);
+      } else {
+        $('sidebar-update-hint').textContent = 'Обновлений не найдено';
+        $('upd-status-text').textContent = 'Установлена актуальная версия';
+      }
+    }
+
+    function showAvailableUpdate(u) {
+      latestUpdateInfo = u;
+      $('nav-update-dot').classList.remove('hidden');
+      $('sidebar-update-hint').textContent = `Доступно v${u.newVersion}`;
+      $('upd-status-text').textContent = `Доступно обновление: v${u.newVersion}`;
+      $('upd-avail-title').textContent = `Доступна версия v${u.newVersion}`;
+      const list = $('upd-avail-list');
+      list.innerHTML = '';
+      (u.changelog || []).forEach(line => {
+        const li = document.createElement('li');
+        li.textContent = line;
+        list.appendChild(li);
+      });
+      $('upd-avail-box').classList.add('visible');
+      $('btn-open-release').classList.toggle('hidden', !u.pageUrl);
+    }
+
+    $('btn-check-updates').addEventListener('click', async () => {
+      if (!api.checkForUpdates) return;
+      $('upd-status-text').textContent = 'Проверка обновлений...';
+      const res = await api.checkForUpdates(true).catch(() => null);
+      if (res && res.updateAvailable) {
+        showAvailableUpdate(res);
+      } else if (res && res.error) {
+        $('upd-status-text').textContent = `Ошибка проверки: ${res.error}`;
+      } else {
+        $('upd-avail-box').classList.remove('visible');
+        $('nav-update-dot').classList.add('hidden');
+        $('upd-status-text').textContent = 'Установлена последняя версия';
+      }
+    });
+
+    $('btn-download-update').addEventListener('click', async () => {
+      if (!api.downloadUpdate || !latestUpdateInfo) return;
+      $('upd-progress-box').classList.add('visible');
+      $('upd-progress-text').textContent = 'Загрузка установщика...';
+      const res = await api.downloadUpdate(latestUpdateInfo.downloadUrl).catch((e) => ({ error: e.message }));
+      if (res && res.installerPath && api.installUpdate) {
+        $('upd-progress-text').textContent = 'Запуск автоматического обновления...';
+        await api.installUpdate(res.installerPath).catch(() => {});
+      } else if (res && res.error) {
+        $('upd-progress-text').textContent = `Ошибка: ${res.error}`;
+      }
+    });
+
+    $('btn-open-release').addEventListener('click', () => {
+      if (latestUpdateInfo && latestUpdateInfo.pageUrl && api.openExternal) {
+        api.openExternal(latestUpdateInfo.pageUrl);
+      }
+    });
+
+    $('s-auto-check-updates').addEventListener('change', (e) => {
+      if (api.saveUpdateSettings) api.saveUpdateSettings({ autoCheckUpdates: e.target.checked }).catch(() => {});
+    });
+    $('btn-feed-default').addEventListener('click', () => {
+      $('s-update-feed').value = defaultFeedUrl;
+    });
+    $('btn-feed-save').addEventListener('click', async () => {
+      if (api.saveUpdateSettings) {
+        await api.saveUpdateSettings({ updateFeedUrl: $('s-update-feed').value.trim() }).catch(() => {});
+        showToast('URL манифеста сохранён');
+      }
+    });
+
+    // Zapret
+    function renderZapretInfo(info) {
+      if (!info) return;
+      $('zap-ver').textContent = info.currentVersion ? `v${info.currentVersion}` : '';
+      $('s-auto-update-zapret').checked = info.autoUpdateZapret !== false;
+      if (info.latestInfo && info.latestInfo.updateAvailable) {
+        latestZapretInfo = info.latestInfo;
+        $('zap-status-text').textContent = `Доступна новая версия Zapret: v${info.latestInfo.latestVersion}`;
+        $('btn-install-zapret').classList.remove('hidden');
+      }
+    }
+
+    $('btn-check-zapret').addEventListener('click', async () => {
+      if (!api.checkZapretUpdates) return;
+      $('zap-status-text').textContent = 'Проверка Zapret на GitHub...';
+      const res = await api.checkZapretUpdates(true, false).catch(() => null);
+      if (res && res.updateAvailable) {
+        latestZapretInfo = res;
+        $('zap-status-text').textContent = `Доступна версия v${res.latestVersion}`;
+        $('btn-install-zapret').classList.remove('hidden');
+      } else if (res && res.error) {
+        $('zap-status-text').textContent = `Ошибка: ${res.error}`;
+      } else {
+        $('zap-status-text').textContent = 'Установлена актуальная версия Zapret';
+      }
+    });
+
+    $('btn-install-zapret').addEventListener('click', async () => {
+      if (!api.installZapretUpdate || !latestZapretInfo) return;
+      $('zap-progress-box').classList.add('visible');
+      const res = await api.installZapretUpdate(latestZapretInfo.downloadUrl, latestZapretInfo.latestVersion).catch((e) => ({ error: e.message }));
+      if (res && res.success) {
+        $('zap-status-text').textContent = `Zapret обновлён до v${res.version}`;
+        $('btn-install-zapret').classList.add('hidden');
+        $('zap-progress-box').classList.remove('visible');
+      } else if (res && res.error) {
+        $('zap-progress-text').textContent = `Ошибка: ${res.error}`;
+      }
+    });
+
+    $('s-auto-update-zapret').addEventListener('change', (e) => {
+      if (api.saveUpdateSettings) api.saveUpdateSettings({ autoUpdateZapret: e.target.checked }).catch(() => {});
+    });
+
+    // About actions
+    $('btn-goto-updates').addEventListener('click', () => setPane('updates'));
+    $('btn-open-github').addEventListener('click', () => api.openExternal && api.openExternal('https://github.com/Karasu287/Black-hole-browser-'));
+    $('btn-open-telegram').addEventListener('click', () => api.openExternal && api.openExternal('https://t.me/chernayadirkaenigma'));
+
+    // Async status refreshers
+    async function refreshDefaultBrowser() {
+      if (!api.checkIsDefaultBrowser) return;
+      const isDef = await api.checkIsDefaultBrowser().catch(() => false);
+      if (isDef) {
+        $('default-browser-status').textContent = 'Black hole Browser уже выбран основным браузером';
+        $('btn-set-default').textContent = 'По умолчанию';
+        $('btn-set-default').disabled = true;
+      } else {
+        $('default-browser-status').textContent = 'Открывать веб-страницы и ссылки (HTTP/HTTPS) в Black hole Browser';
+        $('btn-set-default').textContent = 'Сделать по умолчанию';
+        $('btn-set-default').disabled = false;
+      }
+    }
+
+    async function refreshNetworkStatuses() {
+      if (api.getDpiStatus) {
+        const dpi = await api.getDpiStatus().catch(() => null);
+        if (dpi) {
+          $('dpi-status').textContent = dpi.active
+            ? `Активен (${dpi.mode || 'встроенный Zapret'})`
+            : (dpi.reason || 'Отключён');
+        }
+      }
+      if (api.getDnsStatus) {
+        const dns = await api.getDnsStatus().catch(() => null);
+        if (dns) {
+          $('dns-status').textContent = dns.summary || (dns.enabled ? `Активен: ${dns.mode}` : 'Используется системный DNS');
+        }
+      }
+    }
+
+    async function refreshAdblockStats() {
+      if (api.getAdblockStatus) {
+        const st = await api.getAdblockStatus().catch(() => null);
+        if (st) {
+          const total = st.totalBlocked ?? st.blockedCount ?? 0;
+          $('adblock-stats-text').textContent = `Всего заблокировано элементов: ${total}`;
+        }
+      }
+    }
+
+    // Live updates from main process
+    if (api.onSettingsChanged) {
+      api.onSettingsChanged((s) => populateSettings(s));
+    }
+    if (api.onThemeChanged) {
+      api.onThemeChanged(() => api.getSettings && api.getSettings().then(populateSettings).catch(() => {}));
+    }
+    if (api.onNeonThemeChanged) {
+      api.onNeonThemeChanged((d) => d && applyTheme({ ...currentSettings, neonThemeColor: d.neonThemeColor }));
+    }
+    if (api.onUpdateProgress) {
+      api.onUpdateProgress((p) => {
+        $('upd-progress-box').classList.add('visible');
+        $('upd-progress-fill').style.width = `${p.percent || 0}%`;
+        $('upd-progress-pct').textContent = `${p.percent || 0}%`;
+      });
+    }
+    if (api.onZapretProgress) {
+      api.onZapretProgress((p) => {
+        $('zap-progress-box').classList.add('visible');
+        $('zap-progress-fill').style.width = `${p.percent || 0}%`;
+        $('zap-progress-pct').textContent = `${p.percent || 0}%`;
+        if (p.status) $('zap-progress-text').textContent = p.status;
+      });
+    }
+
+    // Init
+    (async () => {
+      if (api.getSettings) {
+        const s = await api.getSettings().catch(() => ({}));
+        populateSettings(s || {});
+      }
+      refreshDefaultBrowser();
+      refreshNetworkStatuses();
+      refreshAdblockStats();
+
+      if (api.getShortcuts) {
+        const sc = await api.getShortcuts().catch(() => ({}));
+        allShortcuts = (sc && sc.shortcuts) ? sc.shortcuts : (sc || {});
+        renderShortcuts();
+      }
+      if (api.getVersionInfo) {
+        renderUpdateInfo(await api.getVersionInfo().catch(() => null));
+      }
+      if (api.getZapretInfo) {
+        renderZapretInfo(await api.getZapretInfo().catch(() => null));
+      }
+
+      function applyHashRoute() {
+        const hash = (window.location.hash || '').replace('#', '').trim().toLowerCase();
+        if (!hash) return;
+        if (hash === 'dns') setPane('network', 'dns-card');
+        else setPane(hash);
+      }
+
+      window.addEventListener('hashchange', applyHashRoute);
+      applyHashRoute();
+    })();
+  </script>
+</body>
+</html>

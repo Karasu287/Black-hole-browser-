@@ -166,6 +166,10 @@ class ViewManager {
       if (clean.endsWith('/renderer/incognito.html')) return 'eclipse://incognito';
       if (clean.endsWith('/renderer/history.html')) return 'eclipse://history';
       if (clean.endsWith('/renderer/downloads.html')) return 'eclipse://downloads';
+      if (clean.endsWith('/renderer/settings.html')) {
+        const hashIdx = url.indexOf('#');
+        return hashIdx >= 0 ? `eclipse://settings${url.slice(hashIdx)}` : 'eclipse://settings';
+      }
     }
     return url;
   }
@@ -635,6 +639,9 @@ class ViewManager {
       this.loadInternalPage(tab.view, 'history');
     } else if (tab.url.startsWith('eclipse://downloads') || tab.url.startsWith('blackhole://downloads')) {
       this.loadInternalPage(tab.view, 'downloads');
+    } else if (tab.url.startsWith('eclipse://settings') || tab.url.startsWith('blackhole://settings')) {
+      const hashIdx = tab.url.indexOf('#');
+      this.loadInternalPage(tab.view, 'settings', hashIdx >= 0 ? tab.url.slice(hashIdx + 1) : '');
     } else if (tab.url.startsWith('eclipse://incognito') || tab.url.startsWith('blackhole://incognito')) {
       this.loadInternalPage(tab.view, 'incognito');
     }
@@ -2177,7 +2184,7 @@ class ViewManager {
     });
   }
 
-  loadInternalPage(view, page) {
+  loadInternalPage(view, page, hash = '') {
     try { view.setBackgroundColor('#0b0d14'); } catch(e) {}
     if (page === 'newtab') {
       const newtabPath = path.join(__dirname, '../renderer/newtab.html');
@@ -2191,6 +2198,10 @@ class ViewManager {
     } else if (page === 'downloads') {
       const downloadsPath = path.join(__dirname, '../renderer/downloads.html');
       view.webContents.loadFile(downloadsPath);
+    } else if (page === 'settings') {
+      const settingsPath = path.join(__dirname, '../renderer/settings.html');
+      const cleanHash = String(hash || '').replace(/^#/, '').trim();
+      view.webContents.loadFile(settingsPath, cleanHash ? { hash: cleanHash } : undefined);
     }
   }
 
@@ -2229,6 +2240,8 @@ class ViewManager {
       defaultTitle = 'История';
     } else if (url.startsWith('eclipse://downloads') || url.startsWith('blackhole://downloads') || url.startsWith('chrome://downloads') || url.startsWith('about:downloads')) {
       defaultTitle = 'Загрузки';
+    } else if (url.startsWith('eclipse://settings') || url.startsWith('blackhole://settings') || url.startsWith('chrome://settings') || url.startsWith('about:settings')) {
+      defaultTitle = 'Настройки';
     }
 
     const tab = {
@@ -2276,6 +2289,9 @@ class ViewManager {
         this.loadInternalPage(view, 'history');
       } else if (url.startsWith('eclipse://downloads') || url.startsWith('blackhole://downloads') || url.startsWith('chrome://downloads') || url.startsWith('about:downloads')) {
         this.loadInternalPage(view, 'downloads');
+      } else if (url.startsWith('eclipse://settings') || url.startsWith('blackhole://settings') || url.startsWith('chrome://settings') || url.startsWith('about:settings')) {
+        const hashIdx = url.indexOf('#');
+        this.loadInternalPage(view, 'settings', hashIdx >= 0 ? url.slice(hashIdx + 1) : '');
       } else if (url && url !== 'about:blank') {
         this.loadUrlWithErrorFallback(id, url);
       }
@@ -2664,6 +2680,16 @@ class ViewManager {
       this.loadInternalPage(tab.view, 'downloads');
       tab.url = 'eclipse://downloads';
       tab.title = 'Загрузки';
+      this.notifyTabState(tab.id);
+      return;
+    }
+
+    if (finalUrl.startsWith('eclipse://settings') || finalUrl.startsWith('blackhole://settings') || finalUrl.startsWith('chrome://settings') || finalUrl.startsWith('about:settings')) {
+      const hashIdx = finalUrl.indexOf('#');
+      const cleanHash = hashIdx >= 0 ? finalUrl.slice(hashIdx + 1) : '';
+      this.loadInternalPage(tab.view, 'settings', cleanHash);
+      tab.url = cleanHash ? `eclipse://settings#${cleanHash}` : 'eclipse://settings';
+      tab.title = 'Настройки';
       this.notifyTabState(tab.id);
       return;
     }
