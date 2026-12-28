@@ -2,6 +2,18 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.6.2] — 2026-12-28
+
+### 🇬🇧 English: Small Fix — Settings Keys Sync & Clock Style
+- Fixed 16 mismatched setting keys in `settings.html` so changes immediately apply across the browser (`clockStyle`, `clockScale`, `clockPosition`, `newTabBackgroundType`/`newTabBackgroundImage`, `restoreSessionOnStartup`, `openNewTabOnStartup`, `bubbleDimmingOpacity` 0..1 scale, `websiteDarkTheme`, `youtubeDpiBypassEnabled`, `customDnsServers`, `adBlockYouTubeAutoSkip`, `pipAutoTabSwitch`, `pipFloatingButtonEnabled`, `pipSeekStepSeconds`, `tabSleepEnabled`, `tabSleepMinutes`).
+
+---
+
+### 🇷🇺 Русский: Мелкий фикс — стиль часов и синхронизация настроек
+- Исправлены 16 несовпадающих ключей в новой вкладке **Настройки** ([settings.html](file:///c:/ai%20barmalei/src/renderer/settings.html)): теперь сразу применяются стиль, размер и положение часов, фон главной страницы, восстановление сессии, затемнение панелей, тёмная тема сайтов, DPI/DNS, YouTube AdBlock, PiP и сон вкладок.
+
+---
+
 ## [v1.16.6.1] — 2026-12-28
 
 ### 🇬🇧 English: Small Fix — Optimization, YouTube Resume, Live Lock Icon & UI Polish

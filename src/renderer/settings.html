@@ -1802,10 +1802,11 @@
       applyTheme(currentSettings);
 
       $('s-search-engine').value = s.searchEngine || 'google';
-      $('s-restore-session').checked = s.restoreSession !== false;
-      $('s-open-newtab').checked = s.openNewTabOnStart !== false;
+      $('s-restore-session').checked = s.restoreSessionOnStartup !== false;
+      $('s-open-newtab').checked = s.openNewTabOnStartup !== false;
       $('s-bubble-dimming').checked = s.bubbleDimmingEnabled !== false;
-      const dimVal = Number.isFinite(Number(s.bubbleDimmingOpacity)) ? Number(s.bubbleDimmingOpacity) : 35;
+      const rawDim = Number(s.bubbleDimmingOpacity);
+      const dimVal = Number.isFinite(rawDim) ? (rawDim <= 1 ? Math.round(rawDim * 100) : Math.round(rawDim)) : 35;
       $('s-dimming-opacity').value = dimVal;
       $('badge-dimming-opacity').textContent = `${dimVal}%`;
       $('row-dimming-opacity').classList.toggle('hidden', s.bubbleDimmingEnabled === false);
@@ -1823,7 +1824,7 @@
       $('s-tb-bookmarks').checked = s.toolbarShowBookmarks !== false;
       $('s-tb-newwin').checked = s.toolbarShowNewWindow !== false;
       $('s-neon-glow').checked = s.neonGlowEnabled !== false;
-      $('s-web-dark').checked = s.webDarkTheme !== false;
+      $('s-web-dark').checked = s.websiteDarkTheme !== false;
       $('s-tab-square').checked = Boolean(s.tabSquareCorners);
       $('s-btn-square').checked = Boolean(s.buttonSquareCorners);
       $('s-bookmarks-bar').checked = s.showBookmarksBar !== false;
@@ -1831,31 +1832,31 @@
       $('s-vertical-collapsed').checked = Boolean(s.verticalTabsCollapsed);
       $('row-vertical-collapsed').classList.toggle('hidden', !s.verticalTabsEnabled);
 
-      $('s-clock-style').value = s.newTabClockStyle || 'default';
-      const cScale = Number(s.newTabClockScale) || 100;
+      $('s-clock-style').value = s.clockStyle || 'default';
+      const cScale = Number(s.clockScale) || 100;
       $('s-clock-scale').value = cScale;
       $('badge-clock-scale').textContent = `${cScale}%`;
-      $('s-clock-pos').value = s.newTabClockPosition || 'default';
+      $('s-clock-pos').value = s.clockPosition || 'default';
       syncClockRows();
 
-      $('s-dpi-enabled').checked = s.dpiBypassEnabled !== false;
+      $('s-dpi-enabled').checked = s.youtubeDpiBypassEnabled !== false;
       $('s-dns-mode').value = s.dnsMode || 'auto';
-      $('s-dns-custom').value = s.dnsCustomServers || '';
+      $('s-dns-custom').value = s.customDnsServers || '';
       $('s-dns-strict').checked = Boolean(s.dnsStrictMode);
       syncDnsRows();
 
       $('s-adblock').checked = s.adBlockerEnabled !== false;
-      $('s-yt-adblock').checked = s.ytAdBlockEnabled !== false;
+      $('s-yt-adblock').checked = s.adBlockYouTubeAutoSkip !== false;
 
-      $('s-pip-auto').checked = s.autoPipOnTabSwitch !== false;
-      $('s-pip-btn').checked = s.pipButtonEnabled !== false;
-      $('s-pip-step').value = String(s.pipSeekStep || 10);
+      $('s-pip-auto').checked = s.pipAutoTabSwitch !== false;
+      $('s-pip-btn').checked = s.pipFloatingButtonEnabled !== false;
+      $('s-pip-step').value = String(s.pipSeekStepSeconds || 10);
       $('s-translate-lang').value = s.translateTargetLang || 'ru';
       $('s-video-voice').value = s.videoTranslateVoice || 'adaptive';
       $('s-video-speed').value = s.videoTranslateSpeedMode || 'fixed';
 
-      $('s-tab-sleep').checked = s.tabHibernationEnabled !== false;
-      $('s-tab-sleep-min').value = String(s.tabHibernationMinutes || 10);
+      $('s-tab-sleep').checked = s.tabSleepEnabled !== false;
+      $('s-tab-sleep-min').value = String(s.tabSleepMinutes || 10);
       $('s-gpu').checked = s.hardwareAcceleration !== false;
       $('s-game-mode').checked = s.gameOptimizationEnabled !== false;
     }
@@ -1875,11 +1876,11 @@
     };
 
     bindSelect('s-search-engine', 'searchEngine');
-    bindCheck('s-restore-session', 'restoreSession');
-    bindCheck('s-open-newtab', 'openNewTabOnStart');
+    bindCheck('s-restore-session', 'restoreSessionOnStartup');
+    bindCheck('s-open-newtab', 'openNewTabOnStartup');
     bindCheck('s-bubble-dimming', 'bubbleDimmingEnabled', (v) => $('row-dimming-opacity').classList.toggle('hidden', !v));
     $('s-dimming-opacity').addEventListener('input', (e) => $('badge-dimming-opacity').textContent = `${e.target.value}%`);
-    $('s-dimming-opacity').addEventListener('change', (e) => save({ bubbleDimmingOpacity: Number(e.target.value) }));
+    $('s-dimming-opacity').addEventListener('change', (e) => save({ bubbleDimmingOpacity: Number(e.target.value) / 100 }));
 
     bindSelect('s-theme', 'theme');
     bindSelect('s-ui-density', 'uiDensity');
@@ -1908,7 +1909,7 @@
     });
 
     bindCheck('s-neon-glow', 'neonGlowEnabled');
-    bindCheck('s-web-dark', 'webDarkTheme');
+    bindCheck('s-web-dark', 'websiteDarkTheme');
     bindCheck('s-tab-square', 'tabSquareCorners');
     bindCheck('s-btn-square', 'buttonSquareCorners');
     bindCheck('s-bookmarks-bar', 'showBookmarksBar');
@@ -1925,10 +1926,10 @@
     });
     $('s-neon-color').addEventListener('change', (e) => save({ neonThemeColor: e.target.value }));
 
-    bindSelect('s-clock-style', 'newTabClockStyle', v => v, syncClockRows);
+    bindSelect('s-clock-style', 'clockStyle', v => v, syncClockRows);
     $('s-clock-scale').addEventListener('input', (e) => $('badge-clock-scale').textContent = `${e.target.value}%`);
-    $('s-clock-scale').addEventListener('change', (e) => save({ newTabClockScale: Number(e.target.value) }));
-    bindSelect('s-clock-pos', 'newTabClockPosition');
+    $('s-clock-scale').addEventListener('change', (e) => save({ clockScale: Number(e.target.value) }));
+    bindSelect('s-clock-pos', 'clockPosition');
 
     $('btn-select-bg').addEventListener('click', async () => {
       if (!api.selectBackgroundImage) return;
@@ -1939,7 +1940,7 @@
       }
     });
     $('btn-reset-bg').addEventListener('click', async () => {
-      await save({ newTabBackground: '' }, 'Фон сброшен');
+      await save({ newTabBackgroundType: 'default', newTabBackgroundImage: '' }, 'Фон сброшен');
       $('bg-summary').textContent = 'Используется фон по умолчанию';
     });
 
@@ -1951,7 +1952,7 @@
 
     $('s-dpi-enabled').addEventListener('change', async (e) => {
       const enabled = e.target.checked;
-      await save({ dpiBypassEnabled: enabled });
+      await save({ youtubeDpiBypassEnabled: enabled });
       if (api.toggleDpi) await api.toggleDpi(enabled).catch(() => {});
       refreshNetworkStatuses();
     });
@@ -1962,7 +1963,7 @@
       refreshNetworkStatuses();
     });
     $('btn-apply-dns').addEventListener('click', async () => {
-      await save({ dnsMode: 'custom', dnsCustomServers: $('s-dns-custom').value.trim() }, 'Свои DNS сохранены');
+      await save({ dnsMode: 'custom', customDnsServers: $('s-dns-custom').value.trim() }, 'Свои DNS сохранены');
       refreshNetworkStatuses();
     });
     bindCheck('s-dns-strict', 'dnsStrictMode', () => refreshNetworkStatuses());
@@ -1972,7 +1973,7 @@
       else await save({ adBlockerEnabled: e.target.checked });
       refreshAdblockStats();
     });
-    bindCheck('s-yt-adblock', 'ytAdBlockEnabled');
+    bindCheck('s-yt-adblock', 'adBlockYouTubeAutoSkip');
     $('btn-reset-adblock').addEventListener('click', async () => {
       if (api.resetAdblockStats) await api.resetAdblockStats().catch(() => {});
       refreshAdblockStats();
@@ -1986,15 +1987,15 @@
       showToast('Кэш очищен');
     });
 
-    bindCheck('s-pip-auto', 'autoPipOnTabSwitch');
-    bindCheck('s-pip-btn', 'pipButtonEnabled');
-    bindSelect('s-pip-step', 'pipSeekStep', v => Number(v));
+    bindCheck('s-pip-auto', 'pipAutoTabSwitch');
+    bindCheck('s-pip-btn', 'pipFloatingButtonEnabled');
+    bindSelect('s-pip-step', 'pipSeekStepSeconds', v => Number(v));
     bindSelect('s-translate-lang', 'translateTargetLang');
     bindSelect('s-video-voice', 'videoTranslateVoice');
     bindSelect('s-video-speed', 'videoTranslateSpeedMode');
 
-    bindCheck('s-tab-sleep', 'tabHibernationEnabled');
-    bindSelect('s-tab-sleep-min', 'tabHibernationMinutes', v => Number(v));
+    bindCheck('s-tab-sleep', 'tabSleepEnabled');
+    bindSelect('s-tab-sleep-min', 'tabSleepMinutes', v => Number(v));
     bindCheck('s-gpu', 'hardwareAcceleration', () => showToast('Перезапустите браузер для применения'));
     bindCheck('s-game-mode', 'gameOptimizationEnabled');
 

@@ -1,14 +1,12 @@
 {
-  "version": "1.16.6.1",
+  "version": "1.16.6.2",
   "releaseDate": "2026-12-28",
-  "title": "Black Hole Browser v1.16.6.1 (Small Fix & Optimization)",
+  "title": "Black Hole Browser v1.16.6.2 (Small Fix — Settings Keys Sync)",
   "changelog": [
-    "Оптимизация памяти и CPU: отключены лишние фоновые сервисы Chromium (disable-component-update, disable-domain-reliability), скрытая новая вкладка не греется при свёрнутом окне, добавлен вызов GC после выгрузки вкладки",
-    "Сохранение тайминга YouTube-видео (?t=<sec>s) при выгрузке (гибернации) вкладки",
-    "Живой замочек безопасности в адресной строке: HTTPS (зелёный), HTTP (янтарный), локальные страницы и лупа при вводе, клик копирует ссылку",
-    "Унифицированы цвета, шрифты и размер заголовка в Настройках, Истории и Загрузках; добавлена неоновая иконка-шестерёнка в шапку Настроек"
+    "Исправлено сохранение и применение стиля, размера и положения часов на главной странице (clockStyle, clockScale, clockPosition)",
+    "Проверены и синхронизированы все ключи в новой вкладке Настроек: восстановление сессии, затемнение панелей, тёмная тема сайтов, фон новой вкладки, DPI/DNS, YouTube AdBlock, PiP и сон вкладок"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.6.1/Black_Hole_Browser_Setup_v1.16.6.1.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.6.1",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.6.2/Black_Hole_Browser_Setup_v1.16.6.2.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.6.2",
   "mandatory": false
 }
