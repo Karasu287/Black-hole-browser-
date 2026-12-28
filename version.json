@@ -1,15 +1,14 @@
 {
-  "version": "1.16.6",
-  "releaseDate": "2026-12-26",
-  "title": "Black Hole Browser v1.16.6 (Settings Tab, Themes & Smooth Drag)",
+  "version": "1.16.6.1",
+  "releaseDate": "2026-12-28",
+  "title": "Black Hole Browser v1.16.6.1 (Small Fix & Optimization)",
   "changelog": [
-    "Новая отдельная вкладка настроек (eclipse://settings) с боковым меню, поиском, превью часов и новыми иконками в стиле «тонкий неоновый контур»",
-    "Добавлены 4 готовые темы в 1 клик (Void OLED, Obsidian Purple, Cyber Cyan, Crimson Dark), плотность интерфейса, стиль индикатора активной вкладки, конструктор кнопок верхней панели и автоподбор контрастного цвета текста",
-    "Синхронизированы стили и живые фоны между Настройками, Историей и Загрузками",
-    "Плавное перетаскивание вкладок строго по оси X с отцеплением в новое окно и переносом в другое открытое окно",
-    "Автозапуск обновления в установщике и защита сессии от перезаписи пустым окном"
+    "Оптимизация памяти и CPU: отключены лишние фоновые сервисы Chromium (disable-component-update, disable-domain-reliability), скрытая новая вкладка не греется при свёрнутом окне, добавлен вызов GC после выгрузки вкладки",
+    "Сохранение тайминга YouTube-видео (?t=<sec>s) при выгрузке (гибернации) вкладки",
+    "Живой замочек безопасности в адресной строке: HTTPS (зелёный), HTTP (янтарный), локальные страницы и лупа при вводе, клик копирует ссылку",
+    "Унифицированы цвета, шрифты и размер заголовка в Настройках, Истории и Загрузках; добавлена неоновая иконка-шестерёнка в шапку Настроек"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.6/Black_Hole_Browser_Setup_v1.16.6.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.6",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.6.1/Black_Hole_Browser_Setup_v1.16.6.1.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.6.1",
   "mandatory": false
 }

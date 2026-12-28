@@ -652,6 +652,32 @@ body.is-tab-dragging .browser-tab {
   color: var(--success);
   display: flex;
   align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 6px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+#security-badge:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+#security-badge.secure {
+  color: var(--success);
+}
+
+#security-badge.insecure {
+  color: #f59e0b;
+}
+
+#security-badge.local,
+#security-badge.search {
+  color: var(--text-muted, #94a3b8);
+}
+
+#security-badge .hidden {
+  display: none !important;
 }
 
 #omnibox-input {

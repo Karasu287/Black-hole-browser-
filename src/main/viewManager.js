@@ -203,6 +203,7 @@ class ViewManager {
 
   warmUpSpareNewTab() {
     if (this._isCleanedUp || !this.mainWindow || this.mainWindow.isDestroyed()) return;
+    if (this.mainWindow.isMinimized()) return;
     if (this._spareNewTab && this._spareNewTab.view && this._spareNewTab.view.webContents && !this._spareNewTab.view.webContents.isDestroyed()) {
       return;
     }
@@ -603,23 +604,61 @@ class ViewManager {
 
   hibernateTab(tabId) {
     const tab = this.tabs.get(tabId);
-    if (!tab || tab.isSleeping || !tab.view) return;
+    if (!tab || tab.isSleeping || !tab.view || tab._isHibernating) return;
 
-    try {
-      if (this.mainWindow && !this.mainWindow.isDestroyed() && this.mainWindow.contentView && this.mainWindow.contentView.children.includes(tab.view)) {
-        this.mainWindow.contentView.removeChildView(tab.view);
+    const finalizeHibernate = () => {
+      if (!tab || tab.isSleeping) return;
+      tab._isHibernating = false;
+      try {
+        if (this.mainWindow && !this.mainWindow.isDestroyed() && this.mainWindow.contentView && tab.view && this.mainWindow.contentView.children.includes(tab.view)) {
+          this.mainWindow.contentView.removeChildView(tab.view);
+        }
+        // Destroy webContents to release 100% RAM
+        if (tab.view && tab.view.webContents && !tab.view.webContents.isDestroyed()) {
+          tab.view.webContents.close();
+        }
+        tab.view = null;
+        tab.isSleeping = true;
+        this.notifyTabsUpdate();
+        if (typeof global.gc === 'function') {
+          setImmediate(() => { try { global.gc(); } catch (_) {} });
+        }
+      } catch (e) {
+        console.error(`Failed to hibernate tab ${tabId}:`, e);
       }
-      // Destroy webContents to release 100% RAM
-      if (tab.view.webContents && !tab.view.webContents.isDestroyed()) {
-        tab.view.webContents.close();
-      }
-      tab.view = null;
-      tab.isSleeping = true;
+    };
 
-      this.notifyTabsUpdate();
-    } catch (e) {
-      console.error(`Failed to hibernate tab ${tabId}:`, e);
+    const isYouTubeVideo = tab.url && /(?:youtube\.com\/watch|youtu\.be\/)/i.test(tab.url);
+    const wc = tab.view.webContents;
+    if (isYouTubeVideo && wc && !wc.isDestroyed()) {
+      tab._isHibernating = true;
+      let done = false;
+      const finishOnce = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        finalizeHibernate();
+      };
+      const timer = setTimeout(finishOnce, 600);
+
+      wc.executeJavaScript(`(() => {
+        const v = document.querySelector('video');
+        if (!v || !Number.isFinite(v.currentTime)) return 0;
+        return Math.floor(v.currentTime);
+      })()`, true).then((sec) => {
+        if (Number.isFinite(sec) && sec > 2) {
+          try {
+            const u = new URL(tab.url);
+            u.searchParams.set('t', `${sec}s`);
+            tab.url = u.toString();
+            tab._savedVideoTime = sec;
+          } catch (e) {}
+        }
+      }).catch(() => {}).finally(finishOnce);
+      return;
     }
+
+    finalizeHibernate();
   }
 
   wakeTab(tabId) {

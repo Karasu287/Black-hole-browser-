@@ -162,6 +162,8 @@ app.commandLine.appendSwitch('enable-features', 'OverlayScrollbar,ParallelDownlo
 // breaks TLS desynchronization and gets blocked by TSPU. Disabling forces clean standard TLS 1.3 over TCP.
 app.commandLine.appendSwitch('disable-quic');
 app.commandLine.appendSwitch('disable-features', 'MediaRouter,DialMediaRouteProvider,PostQuantumKyber,PostQuantumKeyAgreement,X25519Kyber768,X25519Kyber768Draft00,FedCm');
+app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('disable-domain-reliability');
 app.commandLine.appendSwitch('disable-blink-features', 'AutomationControlled');
 // Chromium native background timer throttling is preserved: drastically cuts CPU/RAM when Alt-Tabbed
 app.commandLine.appendSwitch('enable-background-thread-pool');

@@ -127,6 +127,23 @@
       padding: 0 12px 18px;
       margin-bottom: 10px;
       border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-btn);
+      background: rgba(10, 8, 16, 0.35);
+      border: 1.5px solid var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 14px var(--accent-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
     }
 
     .brand-title {
@@ -908,8 +925,13 @@
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-title">Настройки</div>
-        <div class="brand-sub">Black hole Browser</div>
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M12 4.2 18.8 8.1v7.8L12 19.8l-6.8-3.9V8.1L12 4.2Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.8" stroke="currentColor" stroke-width="1.75"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">Настройки</div>
+          <div class="brand-sub">Black hole Browser</div>
+        </div>
       </div>
 
       <nav class="nav-list" id="nav-list">

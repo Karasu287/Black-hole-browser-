@@ -2,6 +2,24 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.6.1] — 2026-12-28
+
+### 🇬🇧 English: Small Fix — Optimization, YouTube Resume, Live Lock Icon & UI Polish
+- **RAM & CPU Optimization (`main.js`, `viewManager.js`)**: disabled `component-update` and `domain-reliability`, skipped spare new-tab warmup while minimized, and triggered `global.gc()` after tab hibernation.
+- **YouTube Timestamp Restore (`viewManager.js`)**: saves `video.currentTime` (`?t=<sec>s`) before hibernating YouTube tabs so waking them resumes playback.
+- **Live Address Bar Lock Icon (`app.js`, `styles.css`)**: shows HTTPS (green), HTTP (amber), local (neutral), and search icon while typing/on internal pages; clicking copies the URL.
+- **UI Consistency (`settings.html`, `history.html`, `downloads.html`)**: unified palette, typography, and `18px` brand title across internal pages and added the matching neon gear badge in Settings.
+
+---
+
+### 🇷🇺 Русский: Мелкий фикс — оптимизация, тайминги YouTube и живой замочек
+- **Оптимизация памяти и CPU**: отключены лишние фоновые сервисы Chromium (`component-update`, `domain-reliability`), скрытая новая вкладка не греется при свёрнутом окне, добавлен вызов GC после выгрузки вкладки.
+- **YouTube**: при выгрузке (гибернации) вкладки сохраняется тайминг видео (`?t=<sec>s`).
+- **Замочек в адресной строке**: стал живым — зелёный для HTTPS, янтарный для HTTP, серый для локальных страниц, лупа при вводе; клик копирует ссылку.
+- **Интерфейс**: выровнены цвета, шрифты и размер заголовка между Настройками, Историей и Загрузками; в шапку Настроек добавлена неоновая иконка-шестерёнка.
+
+---
+
 ## [v1.16.6] — 2026-12-26
 
 ### 🇬🇧 English: Settings Tab, Themes, UI Icons & Smooth Tab Drag

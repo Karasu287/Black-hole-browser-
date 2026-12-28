@@ -1382,11 +1382,90 @@ function updateNavControls(tab) {
     }
   }
 
+  updateSecurityBadge(tab.url);
   updateBookmarkStar(tab.url);
   if (window.refreshShieldStatus) {
     window.refreshShieldStatus();
   }
 }
+
+function updateSecurityBadge(url) {
+  const badge = document.getElementById('security-badge');
+  const iconLock = document.getElementById('icon-lock');
+  const iconSearch = document.getElementById('icon-search');
+  if (!badge || !iconLock || !iconSearch) return;
+
+  const isTyping = document.activeElement === omniboxInput;
+  const u = (url || '').trim();
+  const isInternal = !u ||
+    u.startsWith('eclipse://') ||
+    u.startsWith('blackhole://') ||
+    u.startsWith('about:') ||
+    (u.startsWith('file://') && /\/renderer\/(newtab|incognito|history|downloads|settings)\.html(?:$|[?#])/i.test(u));
+
+  badge.classList.remove('secure', 'insecure', 'local', 'search');
+
+  if (isTyping || isInternal) {
+    iconLock.classList.add('hidden');
+    iconSearch.classList.remove('hidden');
+    badge.classList.add('search');
+    badge.title = 'Поиск или адрес сайта';
+    badge.dataset.status = 'search';
+    return;
+  }
+
+  iconSearch.classList.add('hidden');
+  iconLock.classList.remove('hidden');
+
+  if (u.startsWith('https://')) {
+    badge.classList.add('secure');
+    badge.title = 'Защищённое соединение (HTTPS)';
+    badge.dataset.status = 'secure';
+  } else if (/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(u) || u.startsWith('file://')) {
+    badge.classList.add('local');
+    badge.title = 'Локальная страница';
+    badge.dataset.status = 'local';
+  } else if (u.startsWith('http://')) {
+    badge.classList.add('insecure');
+    badge.title = 'Незащищённое соединение (HTTP)';
+    badge.dataset.status = 'insecure';
+  } else {
+    badge.classList.add('local');
+    badge.title = 'Информация о сайте';
+    badge.dataset.status = 'local';
+  }
+}
+
+(() => {
+  const badge = document.getElementById('security-badge');
+  if (typeof omniboxInput !== 'undefined' && omniboxInput) {
+    omniboxInput.addEventListener('focus', () => {
+      const activeTab = currentTabs.find(t => t.id === activeTabId);
+      updateSecurityBadge(activeTab ? activeTab.url : '');
+    });
+    omniboxInput.addEventListener('blur', () => {
+      const activeTab = currentTabs.find(t => t.id === activeTabId);
+      updateSecurityBadge(activeTab ? activeTab.url : '');
+    });
+  }
+  if (badge) {
+    badge.addEventListener('click', () => {
+      const activeTab = currentTabs.find(t => t.id === activeTabId);
+      const u = (activeTab && activeTab.url) ? activeTab.url : '';
+      const status = badge.dataset.status || 'search';
+      if (status === 'search') {
+        if (omniboxInput) omniboxInput.focus();
+        return;
+      }
+      if (navigator.clipboard && u) {
+        navigator.clipboard.writeText(u).catch(() => {});
+      }
+      const prevTitle = badge.title;
+      badge.title = `${prevTitle} — ссылка скопирована`;
+      setTimeout(() => { badge.title = prevTitle; }, 1600);
+    });
+  }
+})();
 
 function updateOmniboxForActiveTab() {
   const activeTab = currentTabs.find(t => t.id === activeTabId);
