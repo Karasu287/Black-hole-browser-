@@ -12,6 +12,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   endTabDrag: () => ipcRenderer.invoke('tabs-end-drag'),
   transferTabBetweenWindows: (options) => ipcRenderer.invoke('tabs-transfer-between-windows', options),
   releaseTabOutside: (options) => ipcRenderer.invoke('tabs-release-outside', options),
+  updateCrossWindowDragPreview: (options) => ipcRenderer.send('tabs-drag-preview-update', options),
+  endCrossWindowDragPreview: () => ipcRenderer.send('tabs-drag-preview-end'),
+  onCrossWindowDragHover: (callback) => {
+    ipcRenderer.on('cross-window-drag-hover', (_event, data) => callback(data));
+  },
 
   // Window controls
   focusWindow: () => ipcRenderer.invoke('window-focus'),

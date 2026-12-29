@@ -1,3 +1,4 @@
+const http = require('http');
 const https = require('https');
 const { URL } = require('url');
 const { spawn } = require('child_process');
@@ -111,6 +112,54 @@ function httpsGetBuffer(targetUrl, timeoutMs = 12000, redirectCount = 0) {
       reject(new Error('Request timeout'));
     });
     req.on('error', reject);
+  });
+}
+
+function postJsonForAudio(targetUrl, payload, timeoutMs = 6000) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try {
+      parsed = new URL(targetUrl);
+    } catch (e) {
+      return reject(new Error('Invalid URL'));
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return reject(new Error('Unsupported protocol'));
+    }
+
+    const client = parsed.protocol === 'https:' ? https : http;
+    const body = Buffer.from(JSON.stringify(payload), 'utf8');
+    const req = client.request({
+      hostname: parsed.hostname,
+      port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+      path: `${parsed.pathname}${parsed.search}`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': body.length,
+        'Accept': 'audio/wav, audio/mpeg, application/octet-stream, */*'
+      },
+      timeout: timeoutMs
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        const buf = Buffer.concat(chunks);
+        if (res.statusCode !== 200 || buf.length === 0) {
+          return reject(new Error(`HTTP ${res.statusCode}`));
+        }
+        resolve({ buffer: buf, contentType: String(res.headers['content-type'] || '').toLowerCase() });
+      });
+      res.on('error', reject);
+    });
+
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('Request timeout'));
+    });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
   });
 }
 
@@ -580,6 +629,69 @@ class TranslatorService {
     const speakerGender = (options && options.speakerGender) || null;
     const desiredRate = Math.min(1.25, Math.max(0.95, Number(options && options.rate) || 1.0));
 
+    let settings = null;
+    try {
+      const storage = require('./storage');
+      if (storage && typeof storage.getSettings === 'function') {
+        settings = storage.getSettings();
+      }
+    } catch (e) {}
+
+    const engine = settings && settings.videoTranslateEngine;
+    const rawEndpoint = settings && typeof settings.localTtsEndpoint === 'string' ? settings.localTtsEndpoint.trim() : '';
+    const nowMs = Date.now();
+    const downKey = `${engine}|${rawEndpoint}`;
+    if (
+      (engine === 'xtts' || engine === 'fish_speech') &&
+      /^https?:\/\//i.test(rawEndpoint) &&
+      (!this._localTtsDown || this._localTtsDown.key !== downKey || nowMs > this._localTtsDown.until)
+    ) {
+      try {
+        const endpoint = rawEndpoint.replace(/\/+$/, '');
+        const xttsLang = String(lang || 'ru').toLowerCase().startsWith('zh')
+          ? 'zh-cn'
+          : String(lang || 'ru').split('-')[0].toLowerCase();
+        const targetUrl = engine === 'xtts' ? `${endpoint}/tts_to_audio/` : `${endpoint}/v1/tts`;
+        let cloneRef = null;
+        try {
+          cloneRef = require('./voiceCloneRef').getReference();
+        } catch (_) {}
+        const devicePref = (settings && settings.videoTranslateDevice) || 'auto';
+        const payload = engine === 'xtts'
+          ? {
+              text: clean,
+              language: xttsLang,
+              speaker_wav: (cloneRef && cloneRef.wavPath) ? cloneRef.wavPath : 'default',
+              ...(devicePref !== 'auto' ? { device: devicePref } : {})
+            }
+          : {
+              text: clean,
+              format: 'wav',
+              ...(devicePref !== 'auto' ? { device: devicePref } : {}),
+              ...(cloneRef && cloneRef.base64 ? { references: [{ audio: cloneRef.base64, text: '' }] } : {})
+            };
+
+        const { buffer, contentType } = await postJsonForAudio(targetUrl, payload, 1500);
+        const isTextError = contentType.includes('application/json') || contentType.includes('text/html');
+        if (buffer && buffer.length > 0 && !isTextError) {
+          this._localTtsDown = null;
+          const mime = contentType.includes('mpeg') ? 'audio/mpeg' : 'audio/wav';
+          return {
+            success: true,
+            dataUrl: `data:${mime};base64,${buffer.toString('base64')}`,
+            engine,
+            voice: engine,
+            gender: speakerGender || 'Neutral',
+            pitchScale: 1.0
+          };
+        }
+        this._localTtsDown = { key: downKey, until: nowMs + 30000 };
+      } catch (e) {
+        // Local neural TTS server unavailable — trip 30s circuit breaker so fallback to WinRT/Google is instant
+        this._localTtsDown = { key: downKey, until: nowMs + 30000 };
+      }
+    }
+
     let preferWinRtGender = null;
     if (voiceProfile === 'male') {
       preferWinRtGender = 'Male';
@@ -655,7 +767,23 @@ class TranslatorService {
       throw new Error('Invalid YouTube videoId');
     }
 
-    const doFetch = getRuntimeFetch();
+    const fetchCandidates = [];
+    if (typeof global.fetch === 'function') fetchCandidates.push(global.fetch.bind(global));
+    const runtimeFetch = getRuntimeFetch();
+    if (runtimeFetch && runtimeFetch !== global.fetch) fetchCandidates.push(runtimeFetch);
+    const doFetch = async (url, opts) => {
+      let lastErr = null;
+      for (const fn of fetchCandidates) {
+        try {
+          const r = await fn(url, opts);
+          if (r && r.ok) return r;
+          lastErr = new Error(`HTTP ${r ? r.status : 0}`);
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr || new Error('All fetch candidates failed');
+    };
     let apiKey = initialKey || '';
     let visitorData = initialVisitor || '';
 
@@ -687,6 +815,13 @@ class TranslatorService {
         clientVersion: '2.20250312.04.00',
         ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36',
         extraClient: {}
+      },
+      {
+        clientId: '5',
+        clientName: 'IOS',
+        clientVersion: '20.10.4',
+        ua: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+        extraClient: { deviceModel: 'iPhone16,2', osName: 'iOS', osVersion: '18.3.2' }
       }
     ];
 

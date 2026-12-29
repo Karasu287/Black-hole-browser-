@@ -94,10 +94,11 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: inherit;
     }
 
     html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -1010,6 +1011,20 @@
               </div>
               <label class="toggle"><input type="checkbox" id="s-open-newtab"><span class="slider"></span></label>
             </div>
+            <div class="row" data-search="история размер лимит максимум сайты">
+              <div class="row-info">
+                <div class="row-title">Максимальный размер истории сайтов</div>
+                <div class="row-desc">Сколько последних посещённых страниц хранить в истории браузера</div>
+              </div>
+              <select id="s-max-history" class="select">
+                <option value="500">500</option>
+                <option value="1000">1000</option>
+                <option value="1500" selected>1500</option>
+                <option value="3000">3000</option>
+                <option value="5000">5000</option>
+                <option value="10000">10000</option>
+              </select>
+            </div>
           </div>
 
           <div class="group-label">Панели загрузок и истории</div>
@@ -1160,6 +1175,53 @@
                 <div class="row-desc">Отключает закругление у горизонтальных и вертикальных вкладок и папок</div>
               </div>
               <label class="toggle"><input type="checkbox" id="s-tab-square"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="мерцающие звёзды звезды панель вкладок космос">
+              <div class="row-info">
+                <div class="row-title">Мерцающие звёзды на панели вкладок</div>
+                <div class="row-desc">Отображать анимированные звёзды на фоне панели вкладок</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-tab-stars"><span class="slider"></span></label>
+            </div>
+            <div class="row" id="row-tab-stars-color" data-search="цвет звёзд звезд панель вкладок">
+              <div class="row-info">
+                <div class="row-title">Цвет звёзд на панели вкладок</div>
+                <div class="row-desc">Выберите оттенок мерцающих звёзд на фоне вкладок</div>
+              </div>
+              <input type="color" id="s-tab-stars-color" class="color-picker" value="#ffffff">
+            </div>
+            <div class="row" id="row-tab-stars-style" data-search="стиль звёзд звезд анимация статичные мерцание">
+              <div class="row-info">
+                <div class="row-title">Стиль звёздного неба</div>
+                <div class="row-desc">Плавное мерцание, статичный режим (экономит GPU) или активный космос</div>
+              </div>
+              <select id="s-tab-stars-style" class="select">
+                <option value="twinkle">Мерцающие (4.5 с)</option>
+                <option value="static">Статичные (без анимации)</option>
+                <option value="fast">Активный космос (2 с)</option>
+              </select>
+            </div>
+            <div class="row" id="row-tab-stars-opacity" data-search="прозрачность яркость звёзд звезд">
+              <div class="row-info">
+                <div class="row-title">Яркость звёздного неба</div>
+                <div class="row-desc">Регулирует прозрачность звёзд на панели вкладок</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="s-tab-stars-opacity" class="range" min="10" max="100" step="5" value="60">
+                <span id="badge-tab-stars-opacity" class="range-badge">60%</span>
+              </div>
+            </div>
+            <div class="row" data-search="шрифт интерфейса font family segoe inter consolas verdana">
+              <div class="row-info">
+                <div class="row-title">Шрифт интерфейса</div>
+                <div class="row-desc">Применяется к вкладкам, панели и внутренним страницам</div>
+              </div>
+              <select id="s-ui-font" class="select">
+                <option value="Segoe UI">Segoe UI (по умолчанию)</option>
+                <option value="Trebuchet MS">Trebuchet MS (компактный)</option>
+                <option value="Consolas">Consolas (моноширинный)</option>
+                <option value="Verdana">Verdana (широкий)</option>
+              </select>
             </div>
             <div class="row" data-search="прямые углы кнопок квадратные элементы">
               <div class="row-info">
@@ -1406,6 +1468,72 @@
                 <option value="tr">Türkçe</option>
               </select>
             </div>
+            <div class="row" data-search="движок перевод видео локальный tts xtts fish speech нейроозвучка">
+              <div class="row-info">
+                <div class="row-title">Движок озвучки видео</div>
+                <div class="row-desc">Встроенный WinRT / Google TTS или локальный нейросетевой сервер XTTS v2 / Fish Speech</div>
+              </div>
+              <select id="s-video-engine" class="select">
+                <option value="local_tts">Встроенный TTS (WinRT / Google)</option>
+                <option value="xtts">Локальный XTTS v2 (CPU/GPU сервер)</option>
+                <option value="fish_speech">Локальный Fish Speech (CPU/GPU сервер)</option>
+              </select>
+            </div>
+            <div class="row hidden" id="row-local-tts-endpoint" data-search="адрес локального tts сервера endpoint xtts fish speech url порт">
+              <div class="row-info">
+                <div class="row-title">Адрес локального TTS-сервера</div>
+                <div class="row-desc">Локальный (http://127.0.0.1:8020) или удалённый CUDA-сервер друга (http://IP:PORT); при недоступности сработает встроенный TTS</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;min-width:290px;">
+                <input type="text" id="s-local-tts-endpoint" class="text-input" placeholder="http://127.0.0.1:8020" spellcheck="false">
+                <button type="button" id="btn-save-tts-endpoint" class="btn btn-primary">Сохранить</button>
+              </div>
+            </div>
+            <div class="row hidden" id="row-tts-device" data-search="устройство cuda cpu nvidia gpu ускорение tts">
+              <div class="row-info">
+                <div class="row-title">Устройство вычислений (CUDA / CPU)</div>
+                <div class="row-desc">Передаётся на сервер XTTS / Fish Speech (CUDA — для видеокарт NVIDIA)</div>
+              </div>
+              <select id="s-tts-device" class="select">
+                <option value="auto">Авто</option>
+                <option value="cuda">CUDA (NVIDIA GPU)</option>
+                <option value="cpu">CPU (процессор)</option>
+              </select>
+            </div>
+            <div class="row" data-search="громкость оригинала ducking приглушение">
+              <div class="row-info">
+                <div class="row-title">Громкость оригинала (ducking)</div>
+                <div class="row-desc">Насколько приглушать оригинальное видео во время перевода</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="s-video-orig-vol" class="range" min="0" max="100" step="5" value="20">
+                <span id="badge-video-orig-vol" class="range-badge">20%</span>
+              </div>
+            </div>
+            <div class="row" data-search="громкость перевода озвучки">
+              <div class="row-info">
+                <div class="row-title">Громкость перевода</div>
+                <div class="row-desc">Уровень громкости переведённой дорожки</div>
+              </div>
+              <div class="range-wrap">
+                <input type="range" id="s-video-vol" class="range" min="0" max="200" step="5" value="100">
+                <span id="badge-video-vol" class="range-badge">100%</span>
+              </div>
+            </div>
+            <div class="row" data-search="автоперевод автоматический перевод видео">
+              <div class="row-info">
+                <div class="row-title">Автоперевод иностранных видео</div>
+                <div class="row-desc">Автоматически запускать перевод на поддерживаемых плеерах</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-video-auto"><span class="slider"></span></label>
+            </div>
+            <div class="row" data-search="субтитры перевода показывать">
+              <div class="row-info">
+                <div class="row-title">Показывать субтитры перевода</div>
+                <div class="row-desc">Отображать переведённые субтитры поверх видео</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-video-subs"><span class="slider"></span></label>
+            </div>
             <div class="row" data-search="голос озвучки видео адаптивный pavel elena irina">
               <div class="row-info">
                 <div class="row-title">Голос озвучки видео</div>
@@ -1428,6 +1556,37 @@
                 <option value="gentle">Плавная (до 1.14x)</option>
                 <option value="fast">Быстрая (до 1.25x)</option>
               </select>
+            </div>
+          </div>
+
+          <div class="section-subhead" style="margin-top:18px;">Генерация субтитров (если их нет в видео)</div>
+          <div class="card">
+            <div class="row" data-search="генерация субтитров распознавание речи stt whisper">
+              <div class="row-info">
+                <div class="row-title">Движок распознавания речи (STT)</div>
+                <div class="row-desc" id="stt-status-desc">Используется автоматически, когда у видео нет своих субтитров</div>
+              </div>
+              <select id="s-stt-engine" class="select">
+                <option value="whisper_local">Локальный whisper.cpp (офлайн, CPU)</option>
+                <option value="off">Выключено</option>
+              </select>
+            </div>
+            <div class="row" id="row-whisper-bin" data-search="whisper cpp exe путь бинарник">
+              <div class="row-info">
+                <div class="row-title">Путь к whisper-cli.exe</div>
+                <div class="row-desc">Если оставить пустым, ищется в %APPDATA%\Black hole Browser\whisper\</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input type="text" id="s-whisper-bin" class="text-input" placeholder="C:\...\whisper-cli.exe" style="width:210px;">
+                <button id="btn-save-whisper" class="btn">Сохранить</button>
+              </div>
+            </div>
+            <div class="row" id="row-whisper-model" data-search="whisper модель ggml bin">
+              <div class="row-info">
+                <div class="row-title">Путь к модели ggml (*.bin)</div>
+                <div class="row-desc">Например ggml-tiny.bin (~75 МБ) или ggml-base.bin (~140 МБ)</div>
+              </div>
+              <input type="text" id="s-whisper-model" class="text-input" placeholder="C:\...\ggml-base.bin" style="width:290px;">
             </div>
           </div>
         </section>
@@ -1676,6 +1835,11 @@
       document.body.classList.toggle('square-ui', Boolean(s && (s.buttonSquareCorners || s.tabSquareCorners)));
       document.body.classList.remove('preset-oled', 'preset-obsidian', 'preset-cyan', 'preset-crimson');
       if (s && s.themePreset) document.body.classList.add(`preset-${s.themePreset}`);
+      if (s && s.uiFontFamily) {
+        document.body.style.fontFamily = `"${s.uiFontFamily}", "Segoe UI", system-ui, sans-serif`;
+      } else {
+        document.body.style.fontFamily = `"Segoe UI", system-ui, sans-serif`;
+      }
       $('row-neon-color').classList.toggle('hidden', !neonEnabled);
     }
 
@@ -1789,6 +1953,16 @@
       else box.innerHTML = `<div class="cp-default">${t}</div>`;
     }
 
+    function syncLocalTtsRow() {
+      const engine = $('s-video-engine').value;
+      const isNeural = engine === 'xtts' || engine === 'fish_speech';
+      $('row-local-tts-endpoint').classList.toggle('hidden', !isNeural);
+      if ($('row-tts-device')) $('row-tts-device').classList.toggle('hidden', !isNeural);
+      $('s-local-tts-endpoint').placeholder = engine === 'fish_speech'
+        ? 'http://127.0.0.1:8080'
+        : 'http://127.0.0.1:8020';
+    }
+
     function syncClockRows() {
       const val = $('s-clock-style').value;
       const hidden = val === 'none';
@@ -1804,6 +1978,7 @@
       $('s-search-engine').value = s.searchEngine || 'google';
       $('s-restore-session').checked = s.restoreSessionOnStartup !== false;
       $('s-open-newtab').checked = s.openNewTabOnStartup !== false;
+      $('s-max-history').value = String(s.maxHistoryItems || 1500);
       $('s-bubble-dimming').checked = s.bubbleDimmingEnabled !== false;
       const rawDim = Number(s.bubbleDimmingOpacity);
       const dimVal = Number.isFinite(rawDim) ? (rawDim <= 1 ? Math.round(rawDim * 100) : Math.round(rawDim)) : 35;
@@ -1826,6 +2001,16 @@
       $('s-neon-glow').checked = s.neonGlowEnabled !== false;
       $('s-web-dark').checked = s.websiteDarkTheme !== false;
       $('s-tab-square').checked = Boolean(s.tabSquareCorners);
+      $('s-tab-stars').checked = s.tabBarStarsEnabled !== false;
+      $('s-tab-stars-color').value = s.tabBarStarsColor || '#ffffff';
+      $('row-tab-stars-color').classList.toggle('hidden', s.tabBarStarsEnabled === false);
+      if ($('s-tab-stars-style')) $('s-tab-stars-style').value = s.tabBarStarsStyle || 'twinkle';
+      if ($('row-tab-stars-style')) $('row-tab-stars-style').classList.toggle('hidden', s.tabBarStarsEnabled === false);
+      const starsOp = Number.isFinite(Number(s.tabBarStarsOpacity)) ? Number(s.tabBarStarsOpacity) : 60;
+      if ($('s-tab-stars-opacity')) $('s-tab-stars-opacity').value = starsOp;
+      if ($('badge-tab-stars-opacity')) $('badge-tab-stars-opacity').textContent = `${starsOp}%`;
+      if ($('row-tab-stars-opacity')) $('row-tab-stars-opacity').classList.toggle('hidden', s.tabBarStarsEnabled === false);
+      if ($('s-ui-font')) $('s-ui-font').value = s.uiFontFamily || 'Segoe UI';
       $('s-btn-square').checked = Boolean(s.buttonSquareCorners);
       $('s-bookmarks-bar').checked = s.showBookmarksBar !== false;
       $('s-vertical-tabs').checked = Boolean(s.verticalTabsEnabled);
@@ -1852,8 +2037,26 @@
       $('s-pip-btn').checked = s.pipFloatingButtonEnabled !== false;
       $('s-pip-step').value = String(s.pipSeekStepSeconds || 10);
       $('s-translate-lang').value = s.translateTargetLang || 'ru';
+      const validEngines = ['local_tts', 'xtts', 'fish_speech'];
+      $('s-video-engine').value = validEngines.includes(s.videoTranslateEngine) ? s.videoTranslateEngine : 'local_tts';
+      $('s-local-tts-endpoint').value = s.localTtsEndpoint || 'http://127.0.0.1:8020';
+      if ($('s-tts-device')) $('s-tts-device').value = s.videoTranslateDevice || 'auto';
+      syncLocalTtsRow();
+      const origVol = Number.isFinite(Number(s.videoTranslateOriginalVolume)) ? Number(s.videoTranslateOriginalVolume) : 20;
+      $('s-video-orig-vol').value = origVol;
+      $('badge-video-orig-vol').textContent = `${origVol}%`;
+      const trVol = Number.isFinite(Number(s.videoTranslateVolume)) ? Number(s.videoTranslateVolume) : 100;
+      $('s-video-vol').value = trVol;
+      $('badge-video-vol').textContent = `${trVol}%`;
+      $('s-video-auto').checked = Boolean(s.videoTranslateAutoEnable);
+      $('s-video-subs').checked = s.videoTranslateSubtitles !== false;
       $('s-video-voice').value = s.videoTranslateVoice || 'adaptive';
       $('s-video-speed').value = s.videoTranslateSpeedMode || 'fixed';
+      $('s-stt-engine').value = (s.sttEngine === 'off') ? 'off' : 'whisper_local';
+      $('s-whisper-bin').value = s.whisperBinaryPath || '';
+      $('s-whisper-model').value = s.whisperModelPath || '';
+      syncSttRows();
+      refreshSttStatus();
 
       $('s-tab-sleep').checked = s.tabSleepEnabled !== false;
       $('s-tab-sleep-min').value = String(s.tabSleepMinutes || 10);
@@ -1878,6 +2081,7 @@
     bindSelect('s-search-engine', 'searchEngine');
     bindCheck('s-restore-session', 'restoreSessionOnStartup');
     bindCheck('s-open-newtab', 'openNewTabOnStartup');
+    bindSelect('s-max-history', 'maxHistoryItems', (v) => Number(v) || 1500);
     bindCheck('s-bubble-dimming', 'bubbleDimmingEnabled', (v) => $('row-dimming-opacity').classList.toggle('hidden', !v));
     $('s-dimming-opacity').addEventListener('input', (e) => $('badge-dimming-opacity').textContent = `${e.target.value}%`);
     $('s-dimming-opacity').addEventListener('change', (e) => save({ bubbleDimmingOpacity: Number(e.target.value) / 100 }));
@@ -1911,6 +2115,22 @@
     bindCheck('s-neon-glow', 'neonGlowEnabled');
     bindCheck('s-web-dark', 'websiteDarkTheme');
     bindCheck('s-tab-square', 'tabSquareCorners');
+    bindCheck('s-tab-stars', 'tabBarStarsEnabled', (v) => {
+      $('row-tab-stars-color').classList.toggle('hidden', !v);
+      if ($('row-tab-stars-style')) $('row-tab-stars-style').classList.toggle('hidden', !v);
+      if ($('row-tab-stars-opacity')) $('row-tab-stars-opacity').classList.toggle('hidden', !v);
+    });
+    if ($('s-tab-stars-style')) bindSelect('s-tab-stars-style', 'tabBarStarsStyle');
+    if ($('s-tab-stars-opacity')) {
+      $('s-tab-stars-opacity').addEventListener('input', (e) => {
+        if ($('badge-tab-stars-opacity')) $('badge-tab-stars-opacity').textContent = `${e.target.value}%`;
+      });
+      $('s-tab-stars-opacity').addEventListener('change', (e) => save({ tabBarStarsOpacity: Number(e.target.value) }));
+    }
+    if ($('s-ui-font')) bindSelect('s-ui-font', 'uiFontFamily');
+    $('s-tab-stars-color').addEventListener('change', (e) => {
+      save({ tabBarStarsColor: e.target.value || '#ffffff' });
+    });
     bindCheck('s-btn-square', 'buttonSquareCorners');
     bindCheck('s-bookmarks-bar', 'showBookmarksBar');
     bindCheck('s-vertical-tabs', 'verticalTabsEnabled', (v) => {
@@ -1991,8 +2211,57 @@
     bindCheck('s-pip-btn', 'pipFloatingButtonEnabled');
     bindSelect('s-pip-step', 'pipSeekStepSeconds', v => Number(v));
     bindSelect('s-translate-lang', 'translateTargetLang');
+    bindSelect('s-video-engine', 'videoTranslateEngine', v => v, syncLocalTtsRow);
+    if ($('s-tts-device')) bindSelect('s-tts-device', 'videoTranslateDevice');
+    const saveLocalTtsEndpoint = async () => {
+      const raw = $('s-local-tts-endpoint').value.trim();
+      const val = raw || ($('s-video-engine').value === 'fish_speech' ? 'http://127.0.0.1:8080' : 'http://127.0.0.1:8020');
+      if (!/^https?:\/\//i.test(val)) {
+        showToast('Укажите URL с http:// или https://');
+        return;
+      }
+      $('s-local-tts-endpoint').value = val;
+      await save({ localTtsEndpoint: val }, 'Адрес TTS-сервера сохранён');
+    };
+    $('btn-save-tts-endpoint').addEventListener('click', saveLocalTtsEndpoint);
+    $('s-local-tts-endpoint').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveLocalTtsEndpoint();
+    });
+    $('s-video-orig-vol').addEventListener('input', (e) => $('badge-video-orig-vol').textContent = `${e.target.value}%`);
+    $('s-video-orig-vol').addEventListener('change', (e) => save({ videoTranslateOriginalVolume: Number(e.target.value) }));
+    $('s-video-vol').addEventListener('input', (e) => $('badge-video-vol').textContent = `${e.target.value}%`);
+    $('s-video-vol').addEventListener('change', (e) => save({ videoTranslateVolume: Number(e.target.value) }));
+    bindCheck('s-video-auto', 'videoTranslateAutoEnable');
+    bindCheck('s-video-subs', 'videoTranslateSubtitles');
     bindSelect('s-video-voice', 'videoTranslateVoice');
+    async function refreshSttStatus() {
+      const desc = $('stt-status-desc');
+      if (!desc || !api.getSttStatus) return;
+      try {
+        const st = await api.getSttStatus();
+        const parts = [
+          `ffmpeg: ${st.hasFfmpeg ? 'да' : 'нет'}`,
+          `whisper.cpp: ${st.localReady ? 'готов' : 'не найден'}`
+        ];
+        desc.textContent = `Статус — ${parts.join(' • ')}`;
+      } catch (_) {}
+    }
+
+    function syncSttRows() {
+      const eng = $('s-stt-engine').value;
+      $('row-whisper-bin').classList.toggle('hidden', eng === 'off');
+      $('row-whisper-model').classList.toggle('hidden', eng === 'off');
+    }
+
     bindSelect('s-video-speed', 'videoTranslateSpeedMode');
+    bindSelect('s-stt-engine', 'sttEngine', v => v, () => { syncSttRows(); refreshSttStatus(); });
+    $('btn-save-whisper').addEventListener('click', async () => {
+      await save({
+        whisperBinaryPath: $('s-whisper-bin').value.trim(),
+        whisperModelPath: $('s-whisper-model').value.trim()
+      }, 'Пути whisper.cpp сохранены');
+      refreshSttStatus();
+    });
 
     bindCheck('s-tab-sleep', 'tabSleepEnabled');
     bindSelect('s-tab-sleep-min', 'tabSleepMinutes', v => Number(v));

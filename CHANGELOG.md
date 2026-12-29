@@ -2,6 +2,28 @@
 
 All notable changes, optimizations, and features across Black hole Browser releases.
 
+## [v1.16.7] — 2026-12-29
+
+### 🇬🇧 English: UI Fonts, Starfield Controls, Stylized Tab Icons & Drag Polish
+- **Custom UI Font (`settings.html`, `app.js`, internal pages)**: added `Segoe UI`, `Trebuchet MS`, `Consolas`, and `Verdana` selector in Settings → Appearance with live inheritance across all internal pages (`settings`, `history`, `downloads`, `newtab`, bubbles, error page). Fixed `* { font-family }` overrides that blocked live font switching.
+- **Tab-Bar Starfield Customization (`settings.html`, `styles.css`, `app.js`, `storage.js`)**: added toggle, color picker, style (`twinkle` / `static` / `fast`), and opacity slider (`10%–100%`).
+- **Stylized SVG Tab Icons (`app.js`, `styles.css`)**: replaced emoji badges with neon crescent moon (Sleep, variant A) and rounded neon micro-badge speaker (Audio/Mute, variant C) for both horizontal and vertical tabs.
+- **Tab Alignment & Pinned Sleep Layout (`styles.css`)**: aligned titles and SVG badges on a single midline, kept pinned tab favicons centered and dimmed with the sleep crescent centered on top, and pushed the sleep crescent right on unpinned non-hovered tabs.
+- **Tab Dragging & Density (`app.js`, `styles.css`, `viewManager.js`)**: fixed dragging an unpinned tab to the very start immediately after pinned tabs; fixed compact/spacious density sizing and active tab indicator styles; added cross-window floating drag preview.
+- **Video Translation, Favicon Cache & History Cap**: removed Groq/VOT leftovers, kept local `whisper.cpp` + XTTS/Fish Speech + CUDA/CPU selector, added optimized 32×32 favicon disk cache and configurable `maxHistoryItems`.
+
+---
+
+### 🇷🇺 Русский: Шрифт интерфейса, звёзды, стилизованные иконки и полировка вкладок
+- **Выбор шрифта интерфейса**: `Segoe UI`, `Trebuchet MS`, `Consolas` и `Verdana` в **Настройки → Внешний вид** с мгновенным применением во всех внутренних страницах и панелях (исправлено перекрытие `* { font-family }`).
+- **Настройка звёздного неба**: отключение, выбор цвета, стиля (`twinkle` / `static` / `fast`) и яркости (`10%–100%`) на панели вкладок.
+- **Новые неоновые SVG-иконки вкладок**: полумесяц сна (вариант A) и микро-бейдж звука/мута (вариант C) в верхней и вертикальной панелях.
+- **Выравнивание вкладок**: ровная центральная линия текста и иконок; на закреплённых спящих вкладках иконка затемнена и остаётся по центру под полумесяцем, на обычных полумесяц прижат к правому краю.
+- **Перетаскивание вкладок**: исправлено перетягивание обычной вкладки в самое начало сразу после закреплённых, поправлена плотность интерфейса (`compact`/`spacious`) и индикатор активной вкладки.
+- **Прочее**: убраны остатки Groq/VOT, оставлены локальный `whisper.cpp` и XTTS/Fish Speech (CUDA/CPU), добавлены кэш фавиконок и лимит истории.
+
+---
+
 ## [v1.16.6.2] — 2026-12-28
 
 ### 🇬🇧 English: Small Fix — Settings Keys Sync & Clock Style

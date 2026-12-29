@@ -35,10 +35,11 @@
       margin: 0;
       padding: 0;
       user-select: none;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-family: inherit;
     }
 
     html, body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -335,12 +336,18 @@
       try {
         const settings = await window.electronAPI.getSettings();
         if (settings && settings.theme) applyTheme(settings.theme);
-        if (settings) document.body.classList.toggle('square-buttons', Boolean(settings.buttonSquareCorners));
+        if (settings) {
+          document.body.classList.toggle('square-buttons', Boolean(settings.buttonSquareCorners));
+          document.body.style.fontFamily = settings.uiFontFamily ? `"${settings.uiFontFamily}", "Segoe UI", system-ui, sans-serif` : `"Segoe UI", system-ui, sans-serif`;
+        }
       } catch (e) {}
 
       if (window.electronAPI.onSettingsChanged) {
         window.electronAPI.onSettingsChanged((s) => {
-          if (s) document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+          if (s) {
+            document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+            document.body.style.fontFamily = s.uiFontFamily ? `"${s.uiFontFamily}", "Segoe UI", system-ui, sans-serif` : `"Segoe UI", system-ui, sans-serif`;
+          }
         });
       }
 

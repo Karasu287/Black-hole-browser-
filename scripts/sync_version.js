@@ -112,7 +112,7 @@ if (fs.existsSync(path.dirname(installerDistApp))) {
 
 // 8. Sync src to all runtime targets
 const targets = [
-  path.join(rootDir, 'dist/Eclipse-win32-x64/resources/app/src'),
+  path.join(rootDir, 'dist/Black hole Browser-win32-x64/resources/app/src'),
   path.join(rootDir, 'dist_installer/Black hole Browser Setup-win32-x64/resources/app_payload/resources/app/src'),
   path.join(rootDir, 'dist_installer/win-unpacked/resources/app/src'),
   path.join(rootDir, 'dist_installer/resources/app/src')
@@ -128,7 +128,7 @@ for (const t of targets) {
 // 9. Sync root metadata files to app targets
 const metaFiles = ['version.json', 'package.json', 'README.md', 'CHANGELOG.md'];
 const roots = [
-  path.join(rootDir, 'dist/Eclipse-win32-x64/resources/app'),
+  path.join(rootDir, 'dist/Black hole Browser-win32-x64/resources/app'),
   path.join(rootDir, 'dist_installer/Black hole Browser Setup-win32-x64/resources/app_payload/resources/app'),
   path.join(rootDir, 'dist_installer/win-unpacked/resources/app'),
   path.join(rootDir, 'dist_installer/resources/app')

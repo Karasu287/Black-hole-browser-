@@ -1,12 +1,15 @@
 {
-  "version": "1.16.6.2",
-  "releaseDate": "2026-12-28",
-  "title": "Black Hole Browser v1.16.6.2 (Small Fix — Settings Keys Sync)",
+  "version": "1.16.7",
+  "releaseDate": "2026-12-29",
+  "title": "Black Hole Browser v1.16.7",
   "changelog": [
-    "Исправлено сохранение и применение стиля, размера и положения часов на главной странице (clockStyle, clockScale, clockPosition)",
-    "Проверены и синхронизированы все ключи в новой вкладке Настроек: восстановление сессии, затемнение панелей, тёмная тема сайтов, фон новой вкладки, DPI/DNS, YouTube AdBlock, PiP и сон вкладок"
+    "Выбор шрифта интерфейса (Segoe UI, Trebuchet MS, Consolas, Verdana) в Настройках → Внешний вид с живым применением во всех внутренних страницах и панелях",
+    "Настройка стиля и яркости звёздного неба на панели вкладок (twinkle / static / fast, 10–100%)",
+    "Новые стилизованные SVG-иконки вкладок: неоновый полумесяц для спящих вкладок и микро-бейдж для звука/мута",
+    "Исправлено выравнивание текста и иконок на вкладках, затемнение и центровка значка сна на закреплённых вкладках, а также позиция полумесяца на обычных спящих вкладках",
+    "Исправлено перетягивание обычной вкладки в самое начало сразу после закреплённых"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.6.2/Black_Hole_Browser_Setup_v1.16.6.2.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.6.2",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.7/Black_Hole_Browser_Setup_v1.16.7.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.7",
   "mandatory": false
 }

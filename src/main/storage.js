@@ -44,8 +44,18 @@ class StorageManager {
       clockPosY: 18,
       neonGlowEnabled: true,
       translateTargetLang: 'ru',
+      videoTranslateEngine: 'local_tts', // 'local_tts' | 'xtts' | 'fish_speech'
+      localTtsEndpoint: 'http://127.0.0.1:8020',
+      videoTranslateDevice: 'auto', // 'auto' | 'cuda' | 'cpu'
       videoTranslateVoice: 'adaptive',
       videoTranslateSpeedMode: 'fixed',
+      videoTranslateOriginalVolume: 20, // 0 - 100 (%)
+      videoTranslateVolume: 100, // 0 - 200 (%)
+      videoTranslateAutoEnable: false,
+      videoTranslateSubtitles: true,
+      sttEngine: 'whisper_local', // 'whisper_local' | 'off'
+      whisperBinaryPath: '',
+      whisperModelPath: '',
       pipProEnabled: true,
       pipAutoTabSwitch: true,
       pipFloatingButtonEnabled: true,
@@ -79,7 +89,20 @@ class StorageManager {
       updateFeedUrl: 'https://raw.githubusercontent.com/Karasu287/Black-hole-browser-/main/version.json',
       dismissedUpdateVersion: null,
       lastUpdateCheckTime: null,
-      lastZapretUpdateCheckTime: null
+      lastZapretUpdateCheckTime: null,
+      maxHistoryItems: 1500,
+      tabBarStarsEnabled: true,
+      tabBarStarsColor: '#ffffff',
+      tabBarStarsStyle: 'twinkle', // 'twinkle' | 'static' | 'fast'
+      tabBarStarsOpacity: 60, // 10 - 100 (%)
+      uiFontFamily: 'Segoe UI', // 'Segoe UI' | 'Inter' | 'Consolas' | 'Verdana'
+      webrtcIpLeakBlock: false,
+      tabSleepRamLimitMb: 0, // 0 = off, else MB threshold
+      tabSleepWhitelist: [],
+      backgroundFpsLimit: 0, // 0 = default, else FPS limit (e.g. 15, 30)
+      newTabPosition: 'end', // 'end' | 'after_active'
+      closeLastTabAction: 'new_tab', // 'new_tab' | 'close_window'
+      defaultZoomLevel: 100 // 50 - 200 (%)
     };
     this.migrateLegacyData();
     this.ensureDirectories();
@@ -152,6 +175,9 @@ class StorageManager {
         const mergedSettings = { ...this.defaultSettings, ...(parsed.settings || {}) };
         if (mergedSettings.videoTranslateVoice === 'male_baritone') {
           mergedSettings.videoTranslateVoice = 'male';
+        }
+        if (!['local_tts', 'xtts', 'fish_speech'].includes(mergedSettings.videoTranslateEngine)) {
+          mergedSettings.videoTranslateEngine = 'local_tts';
         }
         return {
           settings: mergedSettings,
@@ -380,9 +406,10 @@ class StorageManager {
       visitTime: Date.now()
     });
 
-    // Cap history at 1500 items for performance
-    if (this.data.history.length > 1500) {
-      this.data.history = this.data.history.slice(0, 1500);
+    // Cap history at user-configured limit for performance
+    const maxHist = Math.max(100, Math.min(20000, Number((this.data.settings && this.data.settings.maxHistoryItems) || 1500)));
+    if (this.data.history.length > maxHist) {
+      this.data.history = this.data.history.slice(0, maxHist);
     }
     this.save();
   }

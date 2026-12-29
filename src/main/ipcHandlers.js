@@ -1,4 +1,4 @@
-const { ipcMain, dialog, shell, app, session, BrowserWindow, Menu, nativeTheme, nativeImage, net } = require('electron');
+const { ipcMain, dialog, shell, app, session, BrowserWindow, Menu, nativeTheme, nativeImage, net, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -13,6 +13,8 @@ const storage = require('./storage');
 const downloadManager = require('./downloadManager');
 const defaultBrowser = require('./defaultBrowser');
 const translator = require('./translator');
+const sttService = require('./sttService');
+const voiceCloneRef = require('./voiceCloneRef');
 
 let isIpcInitialized = false;
 
@@ -99,26 +101,130 @@ function setupIpcHandlers(mainWindow) {
     });
   });
 
-  ipcMain.handle('tabs-release-outside', async (event, options) => {
-    const { tabId, screenX, screenY } = options || {};
-    const sourceWin = getWindow(event, mainWindow);
-    if (!sourceWin || sourceWin.isDestroyed() || !sourceWin._viewManager) return { success: false };
+  let dragPreviewWin = null;
+  let lastHoveredWinId = null;
 
-    const targetWin = BrowserWindow.getAllWindows().find(w => {
+  function destroyDragPreview() {
+    if (lastHoveredWinId) {
+      const prevWin = BrowserWindow.fromId(lastHoveredWinId);
+      if (prevWin && !prevWin.isDestroyed() && prevWin.webContents) {
+        try { prevWin.webContents.send('cross-window-drag-hover', { active: false }); } catch (_) {}
+      }
+      lastHoveredWinId = null;
+    }
+    if (dragPreviewWin && !dragPreviewWin.isDestroyed()) {
+      try { dragPreviewWin.close(); } catch (_) {}
+    }
+    dragPreviewWin = null;
+  }
+
+  function findTargetBrowserWindow(sourceWin, pt) {
+    return BrowserWindow.getAllWindows().find(w => {
       if (!w || w.isDestroyed() || w.id === sourceWin.id || !w._viewManager) return false;
+      if (dragPreviewWin && w.id === dragPreviewWin.id) return false;
       if (w.isMinimized() || !w.isVisible()) return false;
       const b = w.getBounds();
-      return screenX >= b.x && screenX <= b.x + b.width && screenY >= b.y && screenY <= b.y + b.height;
+      return pt.x >= b.x && pt.x <= b.x + b.width && pt.y >= b.y && pt.y <= b.y + b.height;
+    }) || null;
+  }
+
+  function ensureDragPreviewWindow(title, favicon) {
+    if (dragPreviewWin && !dragPreviewWin.isDestroyed()) return dragPreviewWin;
+    dragPreviewWin = new BrowserWindow({
+      width: 220,
+      height: 40,
+      frame: false,
+      transparent: true,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      focusable: false,
+      resizable: false,
+      hasShadow: true,
+      show: false,
+      webPreferences: { contextIsolation: true, nodeIntegration: false }
     });
+    dragPreviewWin.setIgnoreMouseEvents(true, { forward: true });
+    dragPreviewWin.setAlwaysOnTop(true, 'floating');
+    const safeTitle = String(title || 'Вкладка').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
+    const safeFav = (typeof favicon === 'string' && /^https?:\/\//i.test(favicon)) ? favicon.replace(/"/g, '&quot;') : '';
+    const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+      html,body{margin:0;padding:0;background:transparent;overflow:hidden;font-family:Segoe UI,system-ui,sans-serif;}
+      .pill{display:flex;align-items:center;gap:8px;height:34px;margin:3px;padding:0 12px;border-radius:10px;
+        background:rgba(17,14,28,0.94);border:1px solid rgba(168,85,247,0.85);
+        box-shadow:0 4px 14px rgba(0,0,0,0.55),0 0 12px rgba(168,85,247,0.45);color:#f5f3ff;font-size:12px;font-weight:500;}
+      .pill img{width:14px;height:14px;border-radius:3px;flex-shrink:0;}
+      .pill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;}
+    </style></head><body><div class="pill">${safeFav ? `<img src="${safeFav}" onerror="this.remove()">` : ''}<span>${safeTitle}</span></div></body></html>`;
+    dragPreviewWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`).catch(() => {});
+    dragPreviewWin.once('ready-to-show', () => {
+      if (dragPreviewWin && !dragPreviewWin.isDestroyed()) dragPreviewWin.showInactive();
+    });
+    return dragPreviewWin;
+  }
+
+  ipcMain.on('tabs-drag-preview-update', (event, options) => {
+    const sourceWin = getWindow(event, mainWindow);
+    if (!sourceWin || sourceWin.isDestroyed()) return;
+    const pt = screen.getCursorScreenPoint();
+    const preview = ensureDragPreviewWindow(options && options.title, options && options.favicon);
+    try {
+      preview.setPosition(Math.round(pt.x - 24), Math.round(pt.y - 18), false);
+      if (!preview.isVisible()) preview.showInactive();
+    } catch (_) {}
+
+    const targetWin = findTargetBrowserWindow(sourceWin, pt);
+    if (lastHoveredWinId && (!targetWin || targetWin.id !== lastHoveredWinId)) {
+      const prevWin = BrowserWindow.fromId(lastHoveredWinId);
+      if (prevWin && !prevWin.isDestroyed()) {
+        try { prevWin.webContents.send('cross-window-drag-hover', { active: false }); } catch (_) {}
+      }
+      lastHoveredWinId = null;
+    }
+    if (targetWin) {
+      lastHoveredWinId = targetWin.id;
+      const b = targetWin.getBounds();
+      try {
+        targetWin.webContents.send('cross-window-drag-hover', {
+          active: true,
+          clientX: pt.x - b.x,
+          clientY: pt.y - b.y,
+          isPinned: Boolean(options && options.isPinned)
+        });
+      } catch (_) {}
+    }
+  });
+
+  ipcMain.on('tabs-drag-preview-end', () => {
+    destroyDragPreview();
+  });
+
+  ipcMain.handle('tabs-release-outside', async (event, options) => {
+    const { tabId, targetIndex } = options || {};
+    const sourceWin = getWindow(event, mainWindow);
+    destroyDragPreview();
+    if (!sourceWin || sourceWin.isDestroyed() || !sourceWin._viewManager) return { success: false };
+
+    const pt = screen.getCursorScreenPoint();
+    const targetWin = findTargetBrowserWindow(sourceWin, pt);
 
     if (targetWin) {
+      const b = targetWin.getBounds();
+      const adoptOpts = {};
+      if (typeof targetIndex === 'number' && targetIndex >= 0) {
+        adoptOpts.targetIndex = targetIndex;
+      } else {
+        // Compute target slot from cursor X proportionally if renderer didn't send an exact index
+        const tabCount = targetWin._viewManager.tabs ? targetWin._viewManager.tabs.size : 0;
+        const relX = Math.max(0, Math.min(b.width, pt.x - b.x));
+        adoptOpts.targetIndex = tabCount > 0 ? Math.min(tabCount, Math.round((relX / Math.max(200, b.width - 180)) * tabCount)) : 0;
+      }
       targetWin.focus();
-      await targetWin._viewManager.adoptTabFromViewManager(sourceWin._viewManager, tabId, {});
+      await targetWin._viewManager.adoptTabFromViewManager(sourceWin._viewManager, tabId, adoptOpts);
       return { success: true, mode: 'transferred' };
     }
 
     if (sourceWin._viewManager.tabs && sourceWin._viewManager.tabs.size > 1) {
-      sourceWin._viewManager.moveTabToNewWindow(tabId, { screenX, screenY, closeIfSingle: false });
+      sourceWin._viewManager.moveTabToNewWindow(tabId, { screenX: pt.x, screenY: pt.y, closeIfSingle: false });
       return { success: true, mode: 'new-window' };
     }
     return { success: false };
@@ -746,6 +852,33 @@ function setupIpcHandlers(mainWindow) {
       apiKey: payload.apiKey,
       visitorData: payload.visitorData
     });
+  });
+
+  // --- Speech-to-Text Subtitle Generation (whisper.cpp local / Groq Whisper API) ---
+  ipcMain.handle('stt-get-status', async () => {
+    const settings = storage.getSettings();
+    return await sttService.getStatus(settings);
+  });
+
+  ipcMain.handle('stt-transcribe-chunk', async (_event, payload = {}) => {
+    const settings = storage.getSettings();
+    return await sttService.transcribeChunk(payload.audioBytes, {
+      mimeType: payload.mimeType || 'audio/webm',
+      language: payload.language || 'auto'
+    }, settings);
+  });
+
+  // --- Zero-Shot Voice Cloning Reference Sample ---
+  ipcMain.handle('voice-clone-set-reference', async (_event, payload = {}) => {
+    return await voiceCloneRef.setReferenceFromChunk(payload.audioBytes, {
+      videoId: payload.videoId || 'default',
+      mimeType: payload.mimeType || 'audio/webm'
+    });
+  });
+
+  ipcMain.handle('voice-clone-clear-reference', () => {
+    voiceCloneRef.clearReference();
+    return { success: true };
   });
 
   ipcMain.handle('translate-active-page', async (event, payload = {}) => {

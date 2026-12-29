@@ -21,9 +21,10 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: inherit;
     }
     body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background-color: #000000;
       color: var(--text);
       position: relative;
@@ -2061,7 +2062,7 @@
           <span>История обновлений (Changelog)</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="changelog-badge-latest">v1.16.6.2 • Новейшая</span>
+          <span class="changelog-badge-latest">v1.16.7 • Новейшая</span>
           <button type="button" class="btn-hide-changelog" id="btn-hide-changelog-header" title="Скрыть блок истории обновлений">
             <span>Скрыть</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -4242,7 +4243,7 @@
       document.body.classList.toggle('changelog-collapsed', Boolean(hidden));
       if (hidden) {
         changelogWrapper.classList.add('changelog-hidden');
-        if (bottomLeftText) bottomLeftText.textContent = 'Ченджлог v1.16.6.2';
+        if (bottomLeftText) bottomLeftText.textContent = 'Ченджлог v1.16.7';
         if (btnBottomLeft) {
           btnBottomLeft.title = 'Показать историю обновлений (Changelog)';
         }
@@ -4838,6 +4839,11 @@
             if (newtabTabSquareToggle) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
             if (newtabBtnSquareToggle) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
             document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+            if (s.uiFontFamily) {
+              document.body.style.fontFamily = `"${s.uiFontFamily}", "Segoe UI", system-ui, sans-serif`;
+            } else {
+              document.body.style.fontFamily = `"Segoe UI", system-ui, sans-serif`;
+            }
             applyBackground({
               bgType: s.newTabBackgroundType || currentConfig.bgType,
               bgImage: s.newTabBackgroundImage !== undefined ? s.newTabBackgroundImage : currentConfig.bgImage,
@@ -4883,6 +4889,9 @@
         }
         if (newtabTabSquareToggle && s.tabSquareCorners !== undefined) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
         if (newtabBtnSquareToggle && s.buttonSquareCorners !== undefined) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
+        if (s.uiFontFamily !== undefined) {
+          document.body.style.fontFamily = s.uiFontFamily ? `"${s.uiFontFamily}", "Segoe UI", system-ui, sans-serif` : `"Segoe UI", system-ui, sans-serif`;
+        }
         document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
         applyBackground({
           bgType: s.newTabBackgroundType !== undefined ? s.newTabBackgroundType : currentConfig.bgType,

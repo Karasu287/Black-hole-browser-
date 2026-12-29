@@ -363,7 +363,7 @@ class InstallEngine {
     if (fs.existsSync(distClean)) return distClean;
 
     // 4. Fallback to dist directory
-    const dist = path.resolve(__dirname, '../../dist/Eclipse-win32-x64');
+    const dist = path.resolve(__dirname, '../../dist/Black hole Browser-win32-x64');
     if (fs.existsSync(dist)) return dist;
 
     return null;

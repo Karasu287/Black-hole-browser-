@@ -58,6 +58,7 @@ try {
       openExternal: (url) => ipcRenderer.invoke('open-external', url),
       openSettings: (section) => ipcRenderer.invoke('open-settings-modal', section),
       setVerticalTabs: (opts) => ipcRenderer.invoke('vertical-tabs-set', opts),
+      getSttStatus: () => ipcRenderer.invoke('stt-get-status'),
       checkIsDefaultBrowser: () => ipcRenderer.invoke('check-is-default-browser'),
       setAsDefaultBrowser: () => ipcRenderer.invoke('set-as-default-browser'),
       getDpiStatus: () => ipcRenderer.invoke('dpi-get-status'),
@@ -820,7 +821,7 @@ function initYouTubeTheaterMode() {
             window.dispatchEvent(new CustomEvent('eclipse-yt-theater-changed', {
               detail: { isTheater: Boolean(isTheater) }
             }));
-          } catch (e) {}
+      } catch (e) {}
         }
 
         // Listen for user clicks on size button or 't' key
@@ -1020,7 +1021,7 @@ function initPictureInPictureEngine() {
               } else {
                 this.__bh_tt_url = null;
               }
-            } catch (e) {}
+        } catch (e) {}
             return origXhrOpen.apply(this, arguments);
           };
           XMLHttpRequest.prototype.send = function() {
@@ -1037,7 +1038,7 @@ function initPictureInPictureEngine() {
                     txt = JSON.stringify(xhr.response);
                   }
                   if (txt) _bhRecordTimedText(xhr.__bh_tt_url, txt);
-                } catch (e) {}
+            } catch (e) {}
               });
             }
             return origXhrSend.apply(this, arguments);
@@ -1050,7 +1051,7 @@ function initPictureInPictureEngine() {
               var reqUrl = '';
               try {
                 reqUrl = typeof input === 'string' ? input : (input && input.url) || '';
-              } catch (e) {}
+          } catch (e) {}
               var p = origFetch.apply(this, arguments);
               if (reqUrl && reqUrl.indexOf('/api/timedtext') !== -1) {
                 p.then(function(resp) {
@@ -1060,7 +1061,7 @@ function initPictureInPictureEngine() {
                         _bhRecordTimedText(reqUrl, txt);
                       }).catch(function() {});
                     }
-                  } catch (e) {}
+              } catch (e) {}
                 }).catch(function() {});
               }
               return p;
@@ -1475,7 +1476,6 @@ function initPictureInPictureEngine() {
                 entry: matches[matches.length - 1],
                 videoId: vid
               }, '*');
-              return;
             }
             const ccBtn = document.querySelector('.ytp-subtitles-button');
             const p = getYouTubePlayer();
@@ -1489,12 +1489,12 @@ function initPictureInPictureEngine() {
               try { p.setOption('captions', 'track', { languageCode: ev.data.languageCode }); } catch (e) {}
             }
             setTimeout(() => {
-              const nowMatch = _bhTimedTextStore.some((it) => (!vid || it.videoId === vid) && it.body && it.body.trim());
-              if (!nowMatch && ccBtn && ccBtn.getAttribute('aria-pressed') !== 'true') {
+              const hasRenderedSegs = Boolean(document.querySelector('#movie_player .ytp-caption-segment'));
+              if (!hasRenderedSegs && ccBtn && ccBtn.getAttribute('aria-pressed') !== 'true') {
                 try { ccBtn.click(); } catch (e) {}
               }
             }, 260);
-          } catch (e) {}
+      } catch (e) {}
           return;
         }
         if (ev.data.action === 'restore-yt-captions') {
@@ -1510,7 +1510,7 @@ function initPictureInPictureEngine() {
               }
             }
             _bhCaptionWasOnBeforeTranslate = null;
-          } catch (e) {}
+      } catch (e) {}
           return;
         }
         const trBtn = document.getElementById('yt-floating-translate-button');
@@ -2085,7 +2085,7 @@ function initPictureInPictureEngine() {
               }, 400);
             });
             pObs.observe(root, { childList: true, subtree: true });
-          } catch (e) {}
+      } catch (e) {}
         } else {
           document.addEventListener('DOMContentLoaded', startObserving, { once: true });
         }
@@ -2793,9 +2793,37 @@ function initPictureInPictureEngine() {
       });
     }
 
+    let origDuckRatio = 0.20;
+    let translatedVolume = 1.0;
+    let autoEnableTranslate = false;
+    let showSubtitlesOverlay = true;
+    let lastAutoTriedVideoId = null;
+
+    function getTargetDuckedVolume(baseVol) {
+      if (origDuckRatio <= 0) return 0;
+      if (baseVol <= 0.05) return baseVol;
+      return Math.max(0.02, Math.min(1, baseVol * origDuckRatio));
+    }
+
     function applyTranslatorSettings(s) {
       if (!s) return;
       if (s.translateTargetLang) targetLang = s.translateTargetLang;
+      if (s.videoTranslateOriginalVolume !== null && s.videoTranslateOriginalVolume !== undefined && s.videoTranslateOriginalVolume !== '' && Number.isFinite(Number(s.videoTranslateOriginalVolume))) {
+        origDuckRatio = Math.max(0, Math.min(1, Number(s.videoTranslateOriginalVolume) / 100));
+      }
+      if (s.videoTranslateVolume !== null && s.videoTranslateVolume !== undefined && s.videoTranslateVolume !== '' && Number.isFinite(Number(s.videoTranslateVolume))) {
+        translatedVolume = Math.max(0, Math.min(1, Number(s.videoTranslateVolume) / 100));
+      }
+      if (s.videoTranslateAutoEnable !== undefined) {
+        autoEnableTranslate = Boolean(s.videoTranslateAutoEnable);
+      }
+      if (s.videoTranslateSubtitles !== undefined) {
+        showSubtitlesOverlay = Boolean(s.videoTranslateSubtitles);
+        if (!showSubtitlesOverlay && subOverlayEl) subOverlayEl.style.display = 'none';
+      }
+      if (isDucked && activeVideo) {
+        activeVideo.volume = getTargetDuckedVolume(savedVolume);
+      }
       const incomingVoice = s.videoTranslateVoice === 'male_baritone' ? 'male' : s.videoTranslateVoice;
       if (incomingVoice && incomingVoice !== voiceProfile) {
         voiceProfile = incomingVoice;
@@ -2898,7 +2926,7 @@ function initPictureInPictureEngine() {
     }
 
     function updateSubtitleOverlay(text, video) {
-      if (!text) {
+      if (!text || !showSubtitlesOverlay) {
         if (subOverlayEl) subOverlayEl.style.display = 'none';
         return;
       }
@@ -2943,7 +2971,7 @@ function initPictureInPictureEngine() {
         }
         if (!isDucked) {
           savedVolume = activeVideo.volume;
-          activeVideo.volume = savedVolume <= 0.05 ? savedVolume : Math.max(0.03, savedVolume * 0.20);
+          activeVideo.volume = getTargetDuckedVolume(savedVolume);
           isDucked = true;
         }
       } else if (isDucked) {
@@ -3085,6 +3113,9 @@ function initPictureInPictureEngine() {
     function stopVideoTranslation() {
       isActive = false;
       activePlayToken++;
+      voiceCloneCaptureDoneFor = null;
+      ipcRenderer.invoke('voice-clone-clear-reference').catch(() => {});
+      stopLiveStt();
       detachVideoListeners();
       if (syncInterval) {
         clearInterval(syncInterval);
@@ -3311,7 +3342,10 @@ function initPictureInPictureEngine() {
           if (!AudioCtx) return entry;
           audioCtx = new AudioCtx();
         }
-        const decoded = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+        const decoded = await Promise.race([
+          audioCtx.decodeAudioData(bytes.buffer.slice(0)),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('decodeAudioData timeout')), 3000))
+        ]);
         const ch = decoded.getChannelData(0);
         const sr = decoded.sampleRate || 24000;
         const step = Math.max(1, Math.floor(sr * 0.005)); // 5ms scan step
@@ -3382,7 +3416,10 @@ function initPictureInPictureEngine() {
       try {
         let entry = ttsCache.get(cacheKey);
         if (!entry && ttsInflight.has(cacheKey)) {
-          await ttsInflight.get(cacheKey);
+          await Promise.race([
+            ttsInflight.get(cacheKey),
+            new Promise(r => setTimeout(r, 4000))
+          ]);
           entry = ttsCache.get(cacheKey);
         }
         if (!entry) {
@@ -3413,7 +3450,7 @@ function initPictureInPictureEngine() {
               audio.preservesPitch = true;
               audio.mozPreservesPitch = true;
               audio.webkitPreservesPitch = true;
-              audio.volume = 1.0;
+              audio.volume = translatedVolume;
               activeAudioEl = audio;
 
               let started = false;
@@ -3504,8 +3541,16 @@ function initPictureInPictureEngine() {
               const AudioCtx = window.AudioContext || window.webkitAudioContext;
               audioCtx = new AudioCtx();
             }
-            if (audioCtx.state === 'suspended') await audioCtx.resume();
-            const decoded = await audioCtx.decodeAudioData(bytes.buffer.slice(0));
+            if (audioCtx.state === 'suspended') {
+              await Promise.race([
+                audioCtx.resume(),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('audioCtx resume timeout')), 1500))
+              ]);
+            }
+            const decoded = await Promise.race([
+          audioCtx.decodeAudioData(bytes.buffer.slice(0)),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('decodeAudioData timeout')), 3000))
+        ]);
             if (!isActive || playToken !== activePlayToken) return;
 
             const speechStart = entry.activeStartSec || 0;
@@ -3515,7 +3560,10 @@ function initPictureInPictureEngine() {
               const src = audioCtx.createBufferSource();
               src.buffer = decoded;
               src.playbackRate.value = 1.0;
-              src.connect(audioCtx.destination);
+              const gainNode = audioCtx.createGain();
+              gainNode.gain.value = translatedVolume;
+              src.connect(gainNode);
+              gainNode.connect(audioCtx.destination);
               activeAudioSource = src;
               src.onended = () => {
                 if (activeAudioSource === src) activeAudioSource = null;
@@ -3568,8 +3616,8 @@ function initPictureInPictureEngine() {
           const waitUntilNext = nextCue.startSec - curT;
           const subtitleGap = nextCue.startSec - cues[idx].endSec;
 
-          // Seamless continuation across natural continuous speech (audio-anchored + low gap) without choppy pauses
-          if (waitUntilNext <= 0.65 || subtitleGap <= 1.05 || isVideoAudioActive()) {
+          // Seamless continuation across natural continuous speech without racing ahead of playback
+          if (waitUntilNext <= 0.65 && subtitleGap <= 1.15) {
             idx++;
             continue;
           }
@@ -3628,6 +3676,14 @@ function initPictureInPictureEngine() {
         }
         if (activeVideo.paused) return;
 
+        // Re-enforce ducking if YouTube's internal player resets volume during translation
+        if (isDucked) {
+          const targetVol = getTargetDuckedVolume(savedVolume);
+          if (Math.abs(activeVideo.volume - targetVol) > 0.03) {
+            activeVideo.volume = targetVol;
+          }
+        }
+
         sampleVideoAudioRms();
         const curT = activeVideo.currentTime;
 
@@ -3640,6 +3696,11 @@ function initPictureInPictureEngine() {
           return;
         }
 
+        // Recover if video jumped/looped backwards without firing seeked
+        if (lastSpokenIdx >= 0 && cues[lastSpokenIdx] && curT < cues[lastSpokenIdx].startSec - 1.5) {
+          lastSpokenIdx = -1;
+        }
+
         // Find next cue to play anchored to current playback time
         let idx = -1;
         const searchFrom = lastSpokenIdx >= 0 ? lastSpokenIdx + 1 : 0;
@@ -3647,6 +3708,14 @@ function initPictureInPictureEngine() {
           if (curT >= cues[i].startSec - 0.25 && curT <= cues[i].endSec + 1.2) {
             idx = i;
             break;
+          }
+        }
+        if (idx === -1 && searchFrom > 0) {
+          for (let i = 0; i < searchFrom; i++) {
+            if (curT >= cues[i].startSec - 0.25 && curT <= cues[i].endSec + 1.2) {
+              idx = i;
+              break;
+            }
           }
         }
 
@@ -3662,7 +3731,10 @@ function initPictureInPictureEngine() {
           return;
         }
 
-        runCueChain(idx);
+        runCueChain(idx).catch((e) => {
+          console.warn('[BH VideoTranslate] runCueChain error:', e);
+          isSpeakingCue = false;
+        });
       }, 80);
     }
 
@@ -3686,8 +3758,17 @@ function initPictureInPictureEngine() {
       return JSON.parse(html.slice(startArr, endArr));
     }
 
+    function pickActiveYouTubeVideo() {
+      const candidates = Array.from(document.querySelectorAll('#movie_player video, video'));
+      const playing = candidates.find(v => !v.paused && v.readyState >= 1 && v.isConnected);
+      if (playing) return playing;
+      const ready = candidates.find(v => v.readyState >= 1 && v.videoWidth > 0 && v.isConnected);
+      if (ready) return ready;
+      return document.querySelector('#movie_player video') || document.querySelector('video');
+    }
+
     async function startYouTubeVideoTranslate(initialTracks, pageUrl, ytMeta = {}) {
-      const video = document.querySelector('#movie_player video') || document.querySelector('video');
+      const video = pickActiveYouTubeVideo();
       if (!video) {
         showVideoToast('Видеоплеер не найден');
         notifyMainBtn('idle');
@@ -3720,7 +3801,7 @@ function initPictureInPictureEngine() {
               parsedCues = groupCaptionCues(parseAnyCaptionPayload(ytRes.payload));
               if (ytRes.languageCode) sourceLang = ytRes.languageCode;
             }
-          } catch (e) {}
+      } catch (e) {}
         }
 
         // Fall back to player caption tracks when InnerTube didn't return cues
@@ -3778,7 +3859,7 @@ function initPictureInPictureEngine() {
                 parsedCues = groupCaptionCues(parseAnyCaptionPayload(origEntry.body));
               }
             }
-          } catch (e) {}
+      } catch (e) {}
 
           // Tier 2b: Direct track.baseUrl fetch fallback (works when pot= is not enforced)
           if (parsedCues.length === 0) {
@@ -3787,7 +3868,7 @@ function initPictureInPictureEngine() {
                 const oRaw = await fetchCaptionText(candidateUrl);
                 parsedCues = groupCaptionCues(parseAnyCaptionPayload(oRaw));
                 if (parsedCues.length > 0) break;
-              } catch (e) {}
+          } catch (e) {}
             }
           }
         }
@@ -3804,11 +3885,13 @@ function initPictureInPictureEngine() {
           parsedCues = parsedCues.map((c, i) => ({ ...c, text: trs[i] || c.text }));
         }
 
-        // Tier 3: Live DOM caption fallback if static timedtext returned empty
+        // Tier 3: Live STT audio capture fallback (Groq Whisper / local whisper.cpp)
         if (parsedCues.length === 0) {
+          const startedStt = await startLiveSttTranslate(video);
+          if (startedStt) return;
           const startedLive = startYouTubeLiveDomTranslate(video, sourceLang);
           if (startedLive) return;
-          showVideoToast('Не удалось получить субтитры этого видео');
+          showVideoToast('Не удалось получить субтитры — настройте Whisper или Groq API в настройках');
           notifyMainBtn('idle');
           return;
         }
@@ -3818,6 +3901,7 @@ function initPictureInPictureEngine() {
         lastSpokenIdx = -1;
         notifyMainBtn('active', 'Остановить перевод видео');
         showVideoToast(`Перевод видео запущен (${cues.length} фраз)`);
+        if (videoId) captureSpeakerReferenceSample(video, videoId);
         if (cues[0]) prefetchTts(cues[0]);
         if (cues[1]) prefetchTts(cues[1]);
         startSyncLoop(video);
@@ -3825,6 +3909,156 @@ function initPictureInPictureEngine() {
         showVideoToast('Ошибка перевода видео: ' + err.message);
         notifyMainBtn('idle');
       }
+    }
+
+    let sttChunkTimer = null;
+    let sttRecorder = null;
+    let sttStream = null;
+    let voiceCloneCaptureDoneFor = null;
+
+    function captureSpeakerReferenceSample(video, videoId) {
+      if (!video || !videoId || voiceCloneCaptureDoneFor === videoId) return;
+      if (typeof MediaRecorder === 'undefined') return;
+      const capFn = video.captureStream || video.mozCaptureStream;
+      if (typeof capFn !== 'function') return;
+
+      ipcRenderer.invoke('settings-get').then((s) => {
+        const eng = s && s.videoTranslateEngine;
+        if (eng !== 'xtts' && eng !== 'fish_speech') return;
+        if (!isActive || voiceCloneCaptureDoneFor === videoId) return;
+        voiceCloneCaptureDoneFor = videoId;
+
+        let stream = null;
+        try { stream = capFn.call(video); } catch (e) { return; }
+        const audioTracks = stream ? stream.getAudioTracks() : [];
+        if (!audioTracks || audioTracks.length === 0) return;
+
+        const audioOnlyStream = new MediaStream(audioTracks);
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+        let rec;
+        try {
+          rec = mimeType ? new MediaRecorder(audioOnlyStream, { mimeType }) : new MediaRecorder(audioOnlyStream);
+        } catch (e) {
+          audioOnlyStream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        const chunks = [];
+        rec.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        rec.onstop = async () => {
+          audioOnlyStream.getTracks().forEach(t => t.stop());
+          if (!isActive || chunks.length === 0) return;
+          try {
+            const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
+            const arrBuf = await blob.arrayBuffer();
+            const res = await ipcRenderer.invoke('voice-clone-set-reference', {
+              videoId,
+              audioBytes: new Uint8Array(arrBuf),
+              mimeType: blob.type || 'audio/webm'
+            });
+            if (res && res.success) {
+              ttsCache.clear();
+              showVideoToast('Образец голоса захвачен для клонирования');
+            }
+          } catch (e) {}
+        };
+        try { rec.start(); } catch (e) {
+          audioOnlyStream.getTracks().forEach(t => t.stop());
+          return;
+        }
+        setTimeout(() => {
+          try { if (rec.state !== 'inactive') rec.stop(); } catch (e) {}
+        }, 5500);
+      }).catch(() => {});
+    }
+
+    function stopLiveStt() {
+      if (sttChunkTimer) { clearInterval(sttChunkTimer); sttChunkTimer = null; }
+      if (sttRecorder && sttRecorder.state !== 'inactive') {
+        try { sttRecorder.stop(); } catch (e) {}
+      }
+      sttRecorder = null;
+      if (sttStream) {
+        try { sttStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        sttStream = null;
+      }
+    }
+
+    async function startLiveSttTranslate(video) {
+      stopLiveStt();
+      let status = null;
+      try { status = await ipcRenderer.invoke('stt-get-status'); } catch (e) {}
+      if (!status || !status.ready) return false;
+
+      const capFn = video.captureStream || video.mozCaptureStream;
+      if (typeof capFn !== 'function' || typeof MediaRecorder === 'undefined') return false;
+
+      let stream;
+      try {
+        stream = capFn.call(video);
+      } catch (e) {
+        return false;
+      }
+      const audioTracks = stream ? stream.getAudioTracks() : [];
+      if (!audioTracks || audioTracks.length === 0) return false;
+
+      const audioOnlyStream = new MediaStream(audioTracks);
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+
+      sttStream = audioOnlyStream;
+      isActive = true;
+      activeVideo = video;
+      notifyMainBtn('active', 'Остановить генерацию субтитров (STT)');
+      showVideoToast(`Генерация субтитров: ${status.hasGroqKey && status.engine !== 'whisper_local' ? 'Groq Whisper' : 'whisper.cpp'}`);
+
+      const captureAndTranscribe = () => {
+        if (!isActive || !activeVideo || activeVideo.paused || !sttStream) return;
+        let rec;
+        try {
+          rec = mimeType ? new MediaRecorder(sttStream, { mimeType }) : new MediaRecorder(sttStream);
+        } catch (e) {
+          return;
+        }
+        sttRecorder = rec;
+        const chunks = [];
+        rec.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+        };
+        rec.onstop = async () => {
+          if (!isActive || chunks.length === 0) return;
+          try {
+            const blob = new Blob(chunks, { type: mimeType || 'audio/webm' });
+            const arrBuf = await blob.arrayBuffer();
+            const res = await ipcRenderer.invoke('stt-transcribe-chunk', {
+              audioBytes: new Uint8Array(arrBuf),
+              mimeType: blob.type || 'audio/webm',
+              language: 'auto'
+            });
+            if (!isActive || !res || !res.success || !res.text) return;
+            const trResp = await ipcRenderer.invoke('translate-text', {
+              text: res.text,
+              targetLang,
+              sourceLang: res.language || 'auto'
+            });
+            const trText = (trResp && trResp.translatedText) || res.text;
+            if (!isActive) return;
+            await speakCue({ text: trText, startSec: video.currentTime, endSec: video.currentTime + 8 }, video.currentTime + 9);
+      } catch (e) {}
+        };
+        try { rec.start(); } catch (e) { return; }
+        setTimeout(() => {
+          try { if (rec.state !== 'inactive') rec.stop(); } catch (e) {}
+        }, 7000);
+      };
+
+      captureAndTranscribe();
+      sttChunkTimer = setInterval(captureAndTranscribe, 8000);
+      return true;
     }
 
     function startYouTubeLiveDomTranslate(video, sourceLang) {
@@ -3839,7 +4073,7 @@ function initPictureInPictureEngine() {
       setNativeYtCaptionsHidden(true);
       isActive = true;
       activeVideo = video;
-      notifyMainBtn('active', 'Остановить перевод видео');
+      notifyMainBtn('active', 'Потоковый перевод (ожидание субтитров...)');
       showVideoToast('Включён потоковый перевод субтитров');
 
       const handleLiveSegmentText = () => {
@@ -3860,7 +4094,7 @@ function initPictureInPictureEngine() {
             const trText = (resp && resp.translatedText) || rawText;
             if (!isActive) return;
             await speakCue({ text: trText, startSec: video.currentTime, endSec: video.currentTime + 3 }, video.currentTime + 3.5);
-          } catch (e) {}
+      } catch (e) {}
         }, 320);
       };
 
@@ -3879,7 +4113,9 @@ function initPictureInPictureEngine() {
         const textTracks = Array.from(v.textTracks || []);
         let usableTrack = textTracks.find((t) => (t.kind === 'subtitles' || t.kind === 'captions'));
         if (!usableTrack) {
-          showVideoToast('У этого видео нет дорожки субтитров');
+          const startedStt = await startLiveSttTranslate(v);
+          if (startedStt) return;
+          showVideoToast('У этого видео нет субтитров — настройте Whisper или Groq API в настройках');
           notifyMainBtn('idle');
           return;
         }
@@ -3951,8 +4187,22 @@ function initPictureInPictureEngine() {
       }
     });
 
+    function maybeAutoStartYouTubeTranslate() {
+      if (!autoEnableTranslate || isActive) return;
+      if (!/youtube\.com\/watch/i.test(window.location.href)) return;
+      const vid = extractVideoIdFromUrl(window.location.href);
+      if (!vid || vid === lastAutoTriedVideoId) return;
+      const v = document.querySelector('#movie_player video') || document.querySelector('video');
+      if (!v || v.readyState < 1) return;
+      lastAutoTriedVideoId = vid;
+      startYouTubeVideoTranslate([], window.location.href, {});
+    }
+
+    setTimeout(maybeAutoStartYouTubeTranslate, 2800);
     window.addEventListener('yt-navigate-finish', () => {
       if (isActive) stopVideoTranslation();
+      lastAutoTriedVideoId = null;
+      setTimeout(maybeAutoStartYouTubeTranslate, 2200);
     });
   }
 
@@ -4418,12 +4668,12 @@ function initAdBlockerEngine() {
                   if (typeof url === 'string' && beaconBlockRe.test(url)) {
                     return true;
                   }
-                } catch (e) {}
+            } catch (e) {}
                 return origSendBeacon(url, data);
               }
             });
             navigator.__bh_beacon_patched__ = true;
-          } catch (e) {}
+      } catch (e) {}
         }
 
         const hideAdElement = (id) => {

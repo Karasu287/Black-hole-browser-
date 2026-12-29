@@ -2,6 +2,7 @@ const { WebContentsView, BrowserWindow, session, shell, Menu, MenuItem, dialog, 
 const path = require('path');
 const storage = require('./storage');
 const adBlocker = require('./adBlocker');
+const faviconCache = require('./faviconCache');
 const { DEFAULT_CHROME_UA, GOOGLE_AUTH_UA, isGoogleAuthUrl, isOAuthOrAuthPopupUrl } = require('./googleAuthHelper');
 
 const GROUP_COLORS = {
@@ -827,7 +828,7 @@ class ViewManager {
           sandbox: false,
           webSecurity: true,
           spellcheck: true,
-          autoplayPolicy: 'user-gesture-required'
+          autoplayPolicy: 'no-user-gesture-required'
         };
         if (this.isIncognito) {
           webPreferences.partition = 'incognito';
@@ -917,7 +918,7 @@ class ViewManager {
       sandbox: false,
       webSecurity: true,
       spellcheck: true,
-      autoplayPolicy: 'user-gesture-required'
+      autoplayPolicy: 'no-user-gesture-required'
     };
 
     if (this.isIncognito) {
@@ -1284,8 +1285,30 @@ class ViewManager {
     wc.on('page-favicon-updated', (event, favicons) => {
       const tab = this.tabs.get(tabId);
       if (tab && favicons && favicons.length > 0) {
-        tab.favicon = favicons[0];
-        this.notifyTabState(tabId);
+        const cachedSync = faviconCache.getCachedSync(tab.url);
+        if (cachedSync && !tab.favicon) {
+          tab.favicon = cachedSync;
+          this.notifyTabState(tabId);
+        }
+        faviconCache.resolveAndCache(tab.url, favicons).then((dataUrl) => {
+          const curTab = this.tabs.get(tabId);
+          if (!curTab) return;
+          if (dataUrl) {
+            if (curTab.favicon !== dataUrl) {
+              curTab.favicon = dataUrl;
+              this.notifyTabState(tabId);
+            }
+          } else if (!curTab.favicon) {
+            curTab.favicon = favicons[0];
+            this.notifyTabState(tabId);
+          }
+        }).catch(() => {
+          const curTab = this.tabs.get(tabId);
+          if (curTab && !curTab.favicon) {
+            curTab.favicon = favicons[0];
+            this.notifyTabState(tabId);
+          }
+        });
       }
     });
 
@@ -1299,6 +1322,18 @@ class ViewManager {
         } else {
           tab._failedLoadState = null;
           tab.url = this.normalizeDisplayUrl(url);
+        }
+        const cachedIcon = faviconCache.getCachedSync(tab.url);
+        if (cachedIcon) {
+          tab.favicon = cachedIcon;
+        } else if (/^https?:\/\//i.test(tab.url)) {
+          faviconCache.resolveAndCache(tab.url, []).then((dataUrl) => {
+            const curTab = this.tabs.get(tabId);
+            if (curTab && dataUrl && curTab.favicon !== dataUrl && faviconCache.getHost(curTab.url) === faviconCache.getHost(url)) {
+              curTab.favicon = dataUrl;
+              this.notifyTabState(tabId);
+            }
+          }).catch(() => {});
         }
         tab.canGoBack = getCanGoBack();
         tab.canGoForward = getCanGoForward();
@@ -2283,11 +2318,12 @@ class ViewManager {
       defaultTitle = 'Настройки';
     }
 
+    const initialFavicon = faviconCache.getCachedSync(url) || options.favicon || '';
     const tab = {
       id,
       title: options.title || (url.startsWith('eclipse://') || url.startsWith('blackhole://') || url.startsWith('chrome://') || url.startsWith('about:') ? defaultTitle : 'Вкладка'),
       url,
-      favicon: options.favicon || '',
+      favicon: initialFavicon,
       isLoading: false,
       canGoBack: false,
       canGoForward: false,
@@ -2302,6 +2338,17 @@ class ViewManager {
     };
 
     this.tabs.set(id, tab);
+
+    // Auto-hydrate missing favicons in background for restored/sleeping tabs
+    if (/^https?:\/\//i.test(url) && (!tab.favicon || !String(tab.favicon).startsWith('data:image/'))) {
+      faviconCache.resolveAndCache(url, tab.favicon ? [tab.favicon] : []).then((dataUrl) => {
+        const curTab = this.tabs.get(id);
+        if (curTab && dataUrl && curTab.favicon !== dataUrl) {
+          curTab.favicon = dataUrl;
+          this.notifyTabState(id);
+        }
+      }).catch(() => {});
+    }
 
     if (view) {
       this.setupViewEvents(id, view);
@@ -2619,7 +2666,11 @@ class ViewManager {
     if (insertIdx > currentEntries.length) insertIdx = currentEntries.length;
 
     currentEntries.splice(insertIdx, 0, [newTabId, detachedTab]);
-    this.tabs = new Map(currentEntries);
+    const sortedEntries = [
+      ...currentEntries.filter(([, t]) => t.isPinned),
+      ...currentEntries.filter(([, t]) => !t.isPinned)
+    ];
+    this.tabs = new Map(sortedEntries);
 
     if (detachedTab.view) {
       const eventsToRemove = [
@@ -2836,6 +2887,14 @@ class ViewManager {
     const tab = this.tabs.get(id);
     if (tab) {
       tab.isPinned = !tab.isPinned;
+      const sortedTabsMap = new Map();
+      for (const [k, t] of this.tabs.entries()) {
+        if (t.isPinned) sortedTabsMap.set(k, t);
+      }
+      for (const [k, t] of this.tabs.entries()) {
+        if (!t.isPinned) sortedTabsMap.set(k, t);
+      }
+      this.tabs = sortedTabsMap;
       this.notifyTabsUpdate();
     }
   }
@@ -3105,7 +3164,16 @@ class ViewManager {
       }
     }
 
-    this.tabs = newTabsMap;
+    // Always keep pinned tabs strictly at the beginning of the tab bar
+    const sortedTabsMap = new Map();
+    for (const [id, tab] of newTabsMap.entries()) {
+      if (tab.isPinned) sortedTabsMap.set(id, tab);
+    }
+    for (const [id, tab] of newTabsMap.entries()) {
+      if (!tab.isPinned) sortedTabsMap.set(id, tab);
+    }
+
+    this.tabs = sortedTabsMap;
     this.notifyTabsUpdate();
   }
 

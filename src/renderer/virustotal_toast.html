@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>VirusTotal Toast</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    :root {
+      --bg: rgba(11, 13, 20, 0.97);
+      --border: rgba(168, 85, 247, 0.45);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #a855f7;
+      --accent-glow: rgba(168, 85, 247, 0.35);
+      --blue: #3b82f6;
+    }
+    body.theme-light {
+      --bg: rgba(255, 255, 255, 0.98);
+      --border: rgba(147, 51, 234, 0.35);
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #9333ea;
+      --accent-glow: rgba(147, 51, 234, 0.2);
+    }
+    body {
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      padding: 4px;
+    }
+    .vt-toast-container {
+      background: var(--bg);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85), 0 0 20px var(--accent-glow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: vtToastSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform, opacity;
+      transform: translateZ(0);
+    }
+    @keyframes vtToastSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .vt-toast-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      background: rgba(168, 85, 247, 0.08);
+    }
+    body.theme-light .vt-toast-header {
+      border-bottom-color: rgba(0, 0, 0, 0.06);
+      background: rgba(147, 51, 234, 0.06);
+    }
+    .vt-toast-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #c084fc;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    body.theme-light .vt-toast-title {
+      color: #7c3aed;
+    }
+    .vt-toast-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      font-size: 11px;
+      transition: all 0.15s ease;
+    }
+    .vt-toast-close-btn:hover {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+    }
+    .vt-toast-body {
+      padding: 7px 12px 5px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .vt-toast-filename {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .vt-toast-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .vt-toast-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 4px 12px 8px 12px;
+    }
+    .vt-toast-btn {
+      padding: 4px 11px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .vt-toast-scan-btn {
+      background: linear-gradient(135deg, #a855f7, #6366f1);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(168, 85, 247, 0.35);
+    }
+    .vt-toast-scan-btn:hover {
+      background: linear-gradient(135deg, #c084fc, #818cf8);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(168, 85, 247, 0.5);
+    }
+    .vt-toast-dismiss-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+    }
+    body.theme-light .vt-toast-dismiss-btn {
+      background: rgba(0, 0, 0, 0.05);
+      border-color: rgba(0, 0, 0, 0.1);
+      color: #64748b;
+    }
+    .vt-toast-dismiss-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: var(--text);
+    }
+    .vt-toast-progress-bar {
+      width: 100%;
+      height: 2.5px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      position: relative;
+    }
+    .vt-toast-progress-fill {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, #a855f7, #3b82f6);
+      transform-origin: left center;
+      transform: scaleX(1);
+      animation: vtCountdown 12s linear forwards;
+      will-change: transform;
+    }
+    .vt-toast-container:hover .vt-toast-progress-fill {
+      animation-play-state: paused;
+    }
+    @keyframes vtCountdown {
+      from {
+        transform: scaleX(1);
+      }
+      to {
+        transform: scaleX(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="vt-toast-container">
+    <div class="vt-toast-header">
+      <div class="vt-toast-title">
+        <span>🛡️</span>
+        <span>VirusTotal Scan</span>
+      </div>
+      <button id="vt-toast-close" class="vt-toast-close-btn" title="Закрыть">✕</button>
+    </div>
+    <div class="vt-toast-body">
+      <div class="vt-toast-filename" id="vt-toast-filename">Файл загружен</div>
+      <div class="vt-toast-subtitle">Проверить файл на вирусы?</div>
+    </div>
+    <div class="vt-toast-actions">
+      <button id="vt-toast-scan-btn" class="vt-toast-btn vt-toast-scan-btn">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        <span>Проверить</span>
+      </button>
+      <button id="vt-toast-dismiss-btn" class="vt-toast-btn vt-toast-dismiss-btn">Закрыть</button>
+    </div>
+    <div class="vt-toast-progress-bar">
+      <div id="vt-toast-progress-fill" class="vt-toast-progress-fill"></div>
+    </div>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const filename = urlParams.get('filename') || 'Файл загружен';
+    const savePath = urlParams.get('savePath') || '';
+
+    document.getElementById('vt-toast-filename').textContent = filename;
+    document.getElementById('vt-toast-filename').title = savePath || filename;
+
+    function applyTheme(theme) {
+      const isLight = theme === 'light' || (theme === 'system' && window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.body.classList.toggle('theme-light', isLight);
+    }
+
+    if (window.electronAPI && window.electronAPI.getSettings) {
+      window.electronAPI.getSettings().then(s => {
+        if (s && s.theme) applyTheme(s.theme);
+      }).catch(() => {});
+    }
+
+    const closeToast = () => {
+      if (window.electronAPI && window.electronAPI.closeVirusTotalToast) {
+        window.electronAPI.closeVirusTotalToast();
+      } else {
+        window.close();
+      }
+    };
+
+    document.getElementById('vt-toast-close').addEventListener('click', closeToast);
+    document.getElementById('vt-toast-dismiss-btn').addEventListener('click', closeToast);
+
+    document.getElementById('vt-toast-scan-btn').addEventListener('click', async () => {
+      if (savePath && window.electronAPI && window.electronAPI.checkVirusTotal) {
+        await window.electronAPI.checkVirusTotal(savePath);
+      }
+      closeToast();
+    });
+
+    // Hardware-accelerated GPU animation event & pause on hover
+    const toastContainer = document.querySelector('.vt-toast-container');
+    const progressFill = document.getElementById('vt-toast-progress-fill');
+    
+    let totalDuration = 12000;
+    let timerStart = Date.now();
+    let remainingTime = totalDuration;
+    let autoCloseTimer = setTimeout(closeToast, remainingTime);
+
+    if (toastContainer) {
+      toastContainer.addEventListener('mouseenter', () => {
+        clearTimeout(autoCloseTimer);
+        remainingTime -= (Date.now() - timerStart);
+      });
+
+      toastContainer.addEventListener('mouseleave', () => {
+        if (remainingTime > 0) {
+          timerStart = Date.now();
+          autoCloseTimer = setTimeout(closeToast, remainingTime);
+        } else {
+          closeToast();
+        }
+      });
+    }
+
+    if (progressFill) {
+      progressFill.addEventListener('animationend', closeToast);
+    }
+  </script>
+</body>
+</html>

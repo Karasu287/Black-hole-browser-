@@ -135,8 +135,36 @@ async function init() {
     currentTabs = data.tabs;
     currentTabGroups = data.groups || [];
     activeTabId = data.activeTabId;
-    renderTabs();
-    updateOmniboxForActiveTab();
+    if (!isDraggingTab) {
+      renderTabs();
+      updateOmniboxForActiveTab();
+    }
+  });
+
+  window.electronAPI.onCrossWindowDragHover?.((data) => {
+    if (!data || !data.active) {
+      clearDragIndicators();
+      return;
+    }
+    if (!tabsListEl) return;
+    clearDragIndicators();
+    const sameZoneEls = Array.from(tabsListEl.querySelectorAll('.browser-tab')).filter(el => {
+      const elTab = currentTabs.find(t => String(t.id) === String(el.dataset.tabId));
+      return elTab && Boolean(elTab.isPinned) === Boolean(data.isPinned);
+    });
+    if (sameZoneEls.length === 0) return;
+    let markerSet = false;
+    for (const el of sameZoneEls) {
+      const r = el.getBoundingClientRect();
+      if (data.clientX < (r.left + r.width / 2)) {
+        el.classList.add('drag-over-left');
+        markerSet = true;
+        break;
+      }
+    }
+    if (!markerSet) {
+      sameZoneEls[sameZoneEls.length - 1].classList.add('drag-over-right');
+    }
   });
 
   window.electronAPI.onTabStateChanged((state) => {
@@ -460,6 +488,13 @@ function renderTabFavicon(containerEl, tab, cachedImg = null) {
         containerEl.innerHTML = DEFAULT_TAB_GLOBE_SVG;
       }
     }, { once: true });
+    img.addEventListener('load', () => {
+      if (img.naturalWidth === 0 && containerEl.dataset.iconKey === `url:${favUrl}`) {
+        failedTabFavicons.add(favUrl);
+        containerEl.dataset.iconKey = 'globe';
+        containerEl.innerHTML = DEFAULT_TAB_GLOBE_SVG;
+      }
+    }, { once: true });
     img.src = favUrl;
     containerEl.innerHTML = '';
     containerEl.appendChild(img);
@@ -719,9 +754,11 @@ function renderTabs() {
     // Badges (Audio / Sleeping)
     if (tab.isPlayingAudio) {
       const audioBadge = document.createElement('span');
-      audioBadge.className = 'tab-badge';
+      audioBadge.className = `tab-badge tab-badge-audio ${tab.isMuted ? 'muted' : ''}`;
       audioBadge.title = tab.isMuted ? 'Звук выключен' : 'Воспроизводится звук';
-      audioBadge.textContent = tab.isMuted ? '🔇' : '🔊';
+      audioBadge.innerHTML = tab.isMuted
+        ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
       audioBadge.addEventListener('click', (e) => {
         e.stopPropagation();
         window.electronAPI.toggleMute(tab.id);
@@ -731,9 +768,9 @@ function renderTabs() {
 
     if (tab.isSleeping) {
       const sleepBadge = document.createElement('span');
-      sleepBadge.className = 'tab-badge';
+      sleepBadge.className = 'tab-badge tab-badge-sleep';
       sleepBadge.title = 'Вкладка в спящем режиме (RAM выгружена)';
-      sleepBadge.textContent = '💤';
+      sleepBadge.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
       tabEl.appendChild(sleepBadge);
     }
 
@@ -764,7 +801,7 @@ function renderTabs() {
 
     // Tab Switch Click
     tabEl.addEventListener('click', () => {
-      if (tabEl.classList.contains('dragging')) return;
+      if (tabEl.classList.contains('dragging') || tabEl.dataset.justDragged === '1') return;
       window.electronAPI.switchTab(tab.id);
     });
 
@@ -974,47 +1011,168 @@ function renderTabs() {
       const barRect = tabsListEl ? tabsListEl.getBoundingClientRect() : null;
       if (!barRect) return;
       let moved = false;
+      let isCurrentlyOutside = false;
+
+      const isOutsideWindow = (ev) => (
+        ev.clientX < 0 ||
+        ev.clientX > window.innerWidth ||
+        ev.clientY < 0 ||
+        ev.clientY > window.innerHeight ||
+        ev.screenX < window.screenX - 12 ||
+        ev.screenX > window.screenX + window.outerWidth + 12 ||
+        ev.screenY < window.screenY - 12 ||
+        ev.screenY > window.screenY + window.outerHeight + 12
+      );
+
+      // Capture baseline rects of all tabs in the same pinned/unpinned zone BEFORE moving
+      const getSameZoneEls = () => Array.from(tabsListEl.querySelectorAll('.browser-tab')).filter(el => {
+        const elTab = currentTabs.find(t => String(t.id) === String(el.dataset.tabId));
+        return elTab && Boolean(elTab.isPinned) === Boolean(tab.isPinned);
+      });
+
+      const updateDropMarker = (dragCenterX) => {
+        clearDragIndicators();
+        const siblings = getSameZoneEls().filter(el => el !== tabEl);
+        if (siblings.length === 0) return;
+        let markerSet = false;
+        for (const el of siblings) {
+          const r = el.getBoundingClientRect();
+          if (dragCenterX < (r.left + r.width / 2)) {
+            el.classList.add('drag-over-left');
+            markerSet = true;
+            break;
+          }
+        }
+        if (!markerSet) {
+          siblings[siblings.length - 1].classList.add('drag-over-right');
+        }
+      };
 
       const onMove = (ev) => {
         const dx = ev.clientX - startX;
-        if (!moved && Math.abs(dx) < 5) return;
+        const outsideNow = isOutsideWindow(ev);
+        if (!moved && Math.abs(dx) < 5 && !outsideNow) return;
         if (!moved) {
           moved = true;
           isDraggingTab = true;
+          document.body.classList.add('is-tab-dragging');
           tabEl.classList.add('dragging');
           tabEl.style.transition = 'none';
           tabEl.style.zIndex = '25';
-          tabEl.setPointerCapture?.(e.pointerId);
+          try { tabEl.setPointerCapture?.(e.pointerId); } catch (_) {}
         }
-        const minDx = barRect.left - startRect.left;
-        const maxDx = barRect.right - startRect.right;
+
+        if (outsideNow) {
+          if (!isCurrentlyOutside) {
+            isCurrentlyOutside = true;
+            clearDragIndicators();
+            tabEl.style.transform = '';
+            tabEl.style.opacity = '0.35';
+          }
+          window.electronAPI?.updateCrossWindowDragPreview?.({
+            title: tab.title,
+            favicon: tab.favicon,
+            isPinned: Boolean(tab.isPinned)
+          });
+          return;
+        }
+
+        if (isCurrentlyOutside) {
+          isCurrentlyOutside = false;
+          window.electronAPI?.endCrossWindowDragPreview?.();
+          tabEl.style.opacity = '';
+          tabEl.classList.add('dragging');
+        }
+
+        const sameZoneEls = getSameZoneEls();
+        let zoneLeft = barRect.left;
+        let zoneRight = barRect.right;
+        if (sameZoneEls.length > 0) {
+          zoneLeft = Math.min(...sameZoneEls.map(el => el === tabEl ? startRect.left : el.getBoundingClientRect().left));
+          zoneRight = Math.max(...sameZoneEls.map(el => el === tabEl ? startRect.right : el.getBoundingClientRect().right));
+        }
+        const minDx = zoneLeft - startRect.left;
+        const maxDx = zoneRight - startRect.right;
         const clampedDx = Math.max(minDx, Math.min(maxDx, dx));
         tabEl.style.transform = `translate3d(${clampedDx}px, 0, 0)`;
+
+        const curRect = tabEl.getBoundingClientRect();
+        const pointerX = Math.max(zoneLeft, Math.min(zoneRight, ev.clientX));
+        updateDropMarker(dx < 0 && pointerX <= zoneLeft + 8 ? zoneLeft : curRect.left + curRect.width / 2);
       };
 
-      const onUp = (ev) => {
+      const cleanupDrag = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
-        if (!moved) return;
+        window.removeEventListener('pointercancel', onCancel);
+        window.electronAPI?.endCrossWindowDragPreview?.();
+        clearDragIndicators();
+        document.body.classList.remove('is-tab-dragging');
         tabEl.style.transform = '';
+        tabEl.style.opacity = '';
         tabEl.style.transition = '';
         tabEl.style.zIndex = '';
         tabEl.classList.remove('dragging');
+        isCurrentlyOutside = false;
         isDraggingTab = false;
+      };
 
-        // If released completely outside this browser window, detach into a new window
-        const outsideWindow = (
-          ev.screenX < window.screenX - 24 ||
-          ev.screenX > window.screenX + window.outerWidth + 24 ||
-          ev.screenY < window.screenY - 24 ||
-          ev.screenY > window.screenY + window.outerHeight + 24
-        );
+      const onCancel = () => {
+        if (!moved) {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancel);
+          return;
+        }
+        cleanupDrag();
+        renderTabs();
+      };
+
+      const onUp = (ev) => {
+        if (!moved) {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancel);
+          return;
+        }
+        const outsideWindow = isOutsideWindow(ev);
+        let insertTarget = null;
+
+        if (!outsideWindow) {
+          const dragRect = tabEl.getBoundingClientRect();
+          const siblings = getSameZoneEls().filter(el => el !== tabEl);
+
+          // Compute target slot strictly within the same pinned/unpinned zone BEFORE clearing transform
+          if (siblings.length > 0) {
+            const firstRect = siblings[0].getBoundingClientRect();
+            const zoneLeft = Math.min(dragRect.left, firstRect.left);
+            const dragCenterX = (ev.clientX <= firstRect.left + firstRect.width / 2 || ev.clientX <= zoneLeft + 8)
+              ? firstRect.left
+              : dragRect.left + dragRect.width / 2;
+            let insertBeforeEl = null;
+            for (const el of siblings) {
+              const r = el.getBoundingClientRect();
+              const centerX = r.left + r.width / 2;
+              if (dragCenterX < centerX) {
+                insertBeforeEl = el;
+                break;
+              }
+            }
+            insertTarget = insertBeforeEl
+              ? { id: String(insertBeforeEl.dataset.tabId), before: true }
+              : { id: String(siblings[siblings.length - 1].dataset.tabId), before: false };
+          }
+        }
+
+        cleanupDrag();
+        tabEl.dataset.justDragged = '1';
+        setTimeout(() => { delete tabEl.dataset.justDragged; }, 80);
+
+        // If released completely outside this browser window, detach into a new window (or drop into another open window)
         if (outsideWindow && window.electronAPI) {
           if (window.electronAPI.releaseTabOutside) {
             window.electronAPI.releaseTabOutside({
-              tabId: tab.id,
-              screenX: ev.screenX,
-              screenY: ev.screenY
+              tabId: tab.id
             });
             return;
           }
@@ -1028,32 +1186,25 @@ function renderTabs() {
           }
         }
 
-        // Reorder to the slot under cursor X inside #tabs-list
-        const siblings = Array.from(tabsListEl.querySelectorAll('.tab'));
-        const dropTabEl = siblings.find(el => {
-          if (el === tabEl) return false;
-          const r = el.getBoundingClientRect();
-          return ev.clientX >= r.left && ev.clientX <= r.right;
-        });
-        if (dropTabEl && dropTabEl.dataset.tabId && dropTabEl.dataset.tabId !== tab.id) {
-          const targetId = dropTabEl.dataset.tabId;
-          const targetRect = dropTabEl.getBoundingClientRect();
-          const isLeft = ev.clientX < (targetRect.left + targetRect.width / 2);
-          const remaining = currentTabs.filter(t => t.id !== tab.id);
-          const idx = remaining.findIndex(t => t.id === targetId);
+        if (insertTarget) {
+          const remaining = currentTabs.filter(t => String(t.id) !== String(tab.id));
+          const idx = remaining.findIndex(t => String(t.id) === insertTarget.id);
           if (idx !== -1) {
-            const targetTab = remaining[idx];
-            if (!tab.isPinned && !targetTab.isPinned) {
-              tab.groupId = targetTab.groupId || null;
+            if (!tab.isPinned && !remaining[idx].isPinned) {
+              tab.groupId = remaining[idx].groupId || null;
             }
-            remaining.splice(isLeft ? idx : idx + 1, 0, tab);
+            const insertIdx = insertTarget.before ? idx : idx + 1;
+            remaining.splice(insertIdx, 0, tab);
             applyTabReorder(remaining);
+            return;
           }
         }
+        renderTabs();
       };
 
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
     });
 
     tabsListEl.appendChild(tabEl);
@@ -1083,9 +1234,11 @@ function renderTabs() {
 
       if (tab.isPlayingAudio) {
         const audioBadge = document.createElement('span');
-        audioBadge.className = 'tab-badge';
+        audioBadge.className = `tab-badge tab-badge-audio ${tab.isMuted ? 'muted' : ''}`;
         audioBadge.title = tab.isMuted ? 'Звук выключен' : 'Воспроизводится звук';
-        audioBadge.textContent = tab.isMuted ? '🔇' : '🔊';
+        audioBadge.innerHTML = tab.isMuted
+          ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>'
+          : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
         audioBadge.addEventListener('click', (e) => {
           e.stopPropagation();
           window.electronAPI.toggleMute(tab.id);
@@ -1095,9 +1248,9 @@ function renderTabs() {
 
       if (tab.isSleeping) {
         const sleepBadge = document.createElement('span');
-        sleepBadge.className = 'tab-badge';
+        sleepBadge.className = 'tab-badge tab-badge-sleep';
         sleepBadge.title = 'Вкладка в спящем режиме (RAM выгружена)';
-        sleepBadge.textContent = '💤';
+        sleepBadge.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
         vBadgesEl.appendChild(sleepBadge);
       }
 
@@ -3374,6 +3527,17 @@ function applySettings(settings) {
     tabSquareToggle.checked = isTabSquare;
   }
   applyTabCorners(isTabSquare);
+
+  document.body.classList.toggle('no-tab-stars', settings.tabBarStarsEnabled === false);
+  document.documentElement.style.setProperty('--tab-stars-color', settings.tabBarStarsColor || '#ffffff');
+  document.body.classList.remove('stars-style-static', 'stars-style-fast');
+  if (settings.tabBarStarsStyle === 'static') document.body.classList.add('stars-style-static');
+  else if (settings.tabBarStarsStyle === 'fast') document.body.classList.add('stars-style-fast');
+  const starsOpVal = Number.isFinite(Number(settings.tabBarStarsOpacity)) ? Math.max(0.1, Math.min(1, Number(settings.tabBarStarsOpacity) / 100)) : 0.6;
+  document.documentElement.style.setProperty('--tab-stars-opacity', String(starsOpVal));
+  if (settings.uiFontFamily) {
+    document.body.style.fontFamily = `"${settings.uiFontFamily}", "Segoe UI", system-ui, sans-serif`;
+  }
 
   const isButtonSquare = Boolean(settings.buttonSquareCorners);
   const buttonSquareToggle = document.getElementById('setting-button-square-toggle');
