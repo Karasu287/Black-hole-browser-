@@ -113,7 +113,7 @@ function extractRussianSectionFromChangelog(tagName) {
     if (!cleanVer) return '';
 
     const escapedVer = cleanVer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const sectionRe = new RegExp(`^##\\s*\\[v?${escapedVer}\\][^\\n]*\\n([\\s\\S]*?)(?=^##\\s*\\[|\\Z)`, 'm');
+    const sectionRe = new RegExp(`^##\\s*\\[v?${escapedVer}\\][^\\n]*\\n([\\s\\S]*?)(?=^##\\s*\\[|(?![\\s\\S]))`, 'm');
     const match = content.match(sectionRe);
     if (!match) return '';
 

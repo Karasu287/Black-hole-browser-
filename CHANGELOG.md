@@ -4,12 +4,6 @@ All notable changes, optimizations, and features across Black hole Browser relea
 
 ## [v1.16.7.1] — 2026-12-31
 
-### 🇬🇧 English: Small Fix — Status Pill Toggle & Per-Tab Wheel Volume Control
-- **Status Pill Toggle (`settings.html`, `newtab.html`, `storage.js`)**: added a toggle in Settings → Appearance → New Tab to show/hide the `Chromium 64-bit Core · Менеджер паролей активен · Zero-Copy GPU` status bar.
-- **Per-Tab Wheel Volume Control (`app.js`, `styles.css`, `viewManager.js`, `ipcHandlers.js`, `preload.js`)**: scroll the mouse wheel directly over any audio tab (`±5%`) with a translucent neon bottom volume indicator bar, relative volume scaling (no sudden spikes on YouTube), and persistent audio icon for tabs with intermittent SFX.
-
----
-
 ### 🇷🇺 Русский: Мелкий фикс — тумблер плашки статуса и управление громкостью вкладок
 - **Тумблер плашки статуса**: в **Настройки → Внешний вид → Главная страница (New Tab)** добавлена возможность скрыть строку «Chromium 64-bit Core · Менеджер паролей активен · Zero-Copy GPU» на новой вкладке.
 - **Управление громкостью вкладок колёсиком мыши**: прокрутка колёсиком прямо по вкладке со звуком плавно регулирует её громкость (`±5%`, `0%–100%` с авто-mute на `0%`) и отображает полупрозрачную неоновую полоску-индикатор снизу вкладки.
