@@ -2043,7 +2043,7 @@
       </div>
     </div>
 
-    <div class="perf-widget">
+    <div class="perf-widget" id="perf-widget">
       <div class="perf-badge">
         <div class="pulse-dot"></div>
         <span>Chromium 64-bit Core</span>
@@ -2062,7 +2062,7 @@
           <span>История обновлений (Changelog)</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px;">
-          <span class="changelog-badge-latest">v1.16.7 • Новейшая</span>
+          <span class="changelog-badge-latest">v1.16.7.1 • Новейшая</span>
           <button type="button" class="btn-hide-changelog" id="btn-hide-changelog-header" title="Скрыть блок истории обновлений">
             <span>Скрыть</span>
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -4243,7 +4243,7 @@
       document.body.classList.toggle('changelog-collapsed', Boolean(hidden));
       if (hidden) {
         changelogWrapper.classList.add('changelog-hidden');
-        if (bottomLeftText) bottomLeftText.textContent = 'Ченджлог v1.16.7';
+        if (bottomLeftText) bottomLeftText.textContent = 'Ченджлог v1.16.7.1';
         if (btnBottomLeft) {
           btnBottomLeft.title = 'Показать историю обновлений (Changelog)';
         }
@@ -4839,6 +4839,12 @@
             if (newtabTabSquareToggle) newtabTabSquareToggle.checked = Boolean(s.tabSquareCorners);
             if (newtabBtnSquareToggle) newtabBtnSquareToggle.checked = Boolean(s.buttonSquareCorners);
             document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+        if (s.showNewTabStatusPill !== undefined) {
+          const perfWidgetEl = document.getElementById('perf-widget');
+          if (perfWidgetEl) perfWidgetEl.style.display = s.showNewTabStatusPill === false ? 'none' : '';
+        }
+            const perfWidgetEl = document.getElementById('perf-widget');
+            if (perfWidgetEl) perfWidgetEl.style.display = s.showNewTabStatusPill === false ? 'none' : '';
             if (s.uiFontFamily) {
               document.body.style.fontFamily = `"${s.uiFontFamily}", "Segoe UI", system-ui, sans-serif`;
             } else {
@@ -4893,6 +4899,10 @@
           document.body.style.fontFamily = s.uiFontFamily ? `"${s.uiFontFamily}", "Segoe UI", system-ui, sans-serif` : `"Segoe UI", system-ui, sans-serif`;
         }
         document.body.classList.toggle('square-buttons', Boolean(s.buttonSquareCorners));
+        if (s.showNewTabStatusPill !== undefined) {
+          const perfWidgetEl = document.getElementById('perf-widget');
+          if (perfWidgetEl) perfWidgetEl.style.display = s.showNewTabStatusPill === false ? 'none' : '';
+        }
         applyBackground({
           bgType: s.newTabBackgroundType !== undefined ? s.newTabBackgroundType : currentConfig.bgType,
           bgImage: s.newTabBackgroundImage !== undefined ? s.newTabBackgroundImage : currentConfig.bgImage,

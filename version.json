@@ -1,15 +1,13 @@
 {
-  "version": "1.16.7",
-  "releaseDate": "2026-12-29",
-  "title": "Black Hole Browser v1.16.7",
+  "version": "1.16.7.1",
+  "releaseDate": "2026-12-31",
+  "title": "Black Hole Browser v1.16.7.1",
   "changelog": [
-    "Выбор шрифта интерфейса (Segoe UI, Trebuchet MS, Consolas, Verdana) в Настройках → Внешний вид с живым применением во всех внутренних страницах и панелях",
-    "Настройка стиля и яркости звёздного неба на панели вкладок (twinkle / static / fast, 10–100%)",
-    "Новые стилизованные SVG-иконки вкладок: неоновый полумесяц для спящих вкладок и микро-бейдж для звука/мута",
-    "Исправлено выравнивание текста и иконок на вкладках, затемнение и центровка значка сна на закреплённых вкладках, а также позиция полумесяца на обычных спящих вкладках",
-    "Исправлено перетягивание обычной вкладки в самое начало сразу после закреплённых"
+    "Добавлен тумблер скрытия плашки статуса («Chromium 64-bit Core · Менеджер паролей активен · Zero-Copy GPU») на новой вкладке в Настройках → Внешний вид",
+    "Добавлено управление громкостью вкладок колёсиком мыши прямо на вкладке (±5%) с полупрозрачной неоновой полоской-индикатором уровня",
+    "Плавное относительное масштабирование звука для вкладок (без резкого скачка громкости на YouTube) и сохранение иконки звука на вкладках с редкими звуковыми эффектами"
   ],
-  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.7/Black_Hole_Browser_Setup_v1.16.7.exe",
-  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.7",
+  "downloadUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/download/v1.16.7.1/Black_Hole_Browser_Setup_v1.16.7.1.exe",
+  "pageUrl": "https://github.com/Karasu287/Black-hole-browser-/releases/tag/v1.16.7.1",
   "mandatory": false
 }

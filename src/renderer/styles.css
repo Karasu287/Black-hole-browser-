@@ -4692,8 +4692,30 @@ body.vertical-tabs-collapsed .vtab-footer-btn {
 }
 
 /* ==========================================================================
-   UI CUSTOMIZATION: SQUARE TABS & SQUARE BUTTONS
+   PER-TAB TRANSLUCENT NEON VOLUME INDICATOR BAR
    ========================================================================== */
+.tab-volume-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--accent-primary, #a855f7);
+  opacity: 0.65;
+  box-shadow: 0 0 8px var(--accent-primary, rgba(168, 85, 247, 0.7));
+  pointer-events: none;
+  border-radius: 0 2px 0 0;
+  transition: width 0.08s ease, opacity 0.15s ease;
+  z-index: 3;
+}
+
+.tab-volume-bar.muted {
+  opacity: 0;
+}
+
+.browser-tab,
+.vtab-item {
+  overflow: hidden;
+}
 body.square-tabs .browser-tab,
 body.square-tabs .tab-close-btn,
 body.square-tabs .tab-favicon,

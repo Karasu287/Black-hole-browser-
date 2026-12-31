@@ -34,6 +34,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   closeTab: (id) => ipcRenderer.invoke('tabs-close', id),
   restoreLastClosedTab: () => ipcRenderer.invoke('tabs-restore-last-closed'),
   toggleMute: (id) => ipcRenderer.invoke('tabs-toggle-mute', id),
+  setTabVolume: (id, volume) => ipcRenderer.invoke('tabs-set-volume', id, volume),
+  getTabVolume: (id) => ipcRenderer.invoke('tabs-get-volume', id),
   togglePictureInPicture: (id) => ipcRenderer.invoke('tabs-toggle-pip', id),
   togglePin: (id) => ipcRenderer.invoke('tabs-toggle-pin', id),
   duplicateTab: (id) => ipcRenderer.invoke('tabs-duplicate', id),

@@ -40,6 +40,7 @@ class StorageManager {
       clockStyle: 'default',
       clockScale: 100,
       clockPosition: 'default',
+      showNewTabStatusPill: true,
       clockPosX: 50,
       clockPosY: 18,
       neonGlowEnabled: true,
@@ -406,10 +407,13 @@ class StorageManager {
       visitTime: Date.now()
     });
 
-    // Cap history at user-configured limit for performance
-    const maxHist = Math.max(100, Math.min(20000, Number((this.data.settings && this.data.settings.maxHistoryItems) || 1500)));
-    if (this.data.history.length > maxHist) {
-      this.data.history = this.data.history.slice(0, maxHist);
+    // Cap history at user-configured limit for performance (0 = unlimited)
+    const rawMaxHist = this.data.settings ? this.data.settings.maxHistoryItems : undefined;
+    if (rawMaxHist !== 0) {
+      const maxHist = Math.max(100, Math.min(20000, Number(rawMaxHist || 1500)));
+      if (this.data.history.length > maxHist) {
+        this.data.history = this.data.history.slice(0, maxHist);
+      }
     }
     this.save();
   }

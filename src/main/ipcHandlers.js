@@ -319,6 +319,14 @@ function setupIpcHandlers(mainWindow) {
     getViewManager(event, defaultViewManager).toggleMute(tabId);
   });
 
+  ipcMain.handle('tabs-set-volume', (event, tabId, volume) => {
+    return getViewManager(event, defaultViewManager).setTabVolume(tabId, volume);
+  });
+
+  ipcMain.handle('tabs-get-volume', (event, tabId) => {
+    return getViewManager(event, defaultViewManager).getTabVolume(tabId);
+  });
+
   ipcMain.handle('tabs-toggle-pip', (event, tabId) => {
     getViewManager(event, defaultViewManager).togglePictureInPicture(tabId);
   });

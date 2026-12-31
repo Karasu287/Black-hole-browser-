@@ -1023,6 +1023,7 @@
                 <option value="3000">3000</option>
                 <option value="5000">5000</option>
                 <option value="10000">10000</option>
+                <option value="0">Без лимита</option>
               </select>
             </div>
           </div>
@@ -1255,6 +1256,13 @@
 
           <div class="group-label">Главная страница (New Tab)</div>
           <div class="card">
+            <div class="row" data-search="плашка chromium статус gpu менеджер паролей новая вкладка скрыть">
+              <div class="row-info">
+                <div class="row-title">Плашка статуса (Chromium / GPU)</div>
+                <div class="row-desc">Показывать строку «Chromium 64-bit Core · Менеджер паролей активен · Zero-Copy GPU» на новой вкладке</div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="s-newtab-status-pill"><span class="slider"></span></label>
+            </div>
             <div class="row" data-search="фон главной страницы обои изображение">
               <div class="row-info">
                 <div class="row-title">Фон главной страницы</div>
@@ -1978,7 +1986,7 @@
       $('s-search-engine').value = s.searchEngine || 'google';
       $('s-restore-session').checked = s.restoreSessionOnStartup !== false;
       $('s-open-newtab').checked = s.openNewTabOnStartup !== false;
-      $('s-max-history').value = String(s.maxHistoryItems || 1500);
+      $('s-max-history').value = String(s.maxHistoryItems === 0 ? 0 : (s.maxHistoryItems || 1500));
       $('s-bubble-dimming').checked = s.bubbleDimmingEnabled !== false;
       const rawDim = Number(s.bubbleDimmingOpacity);
       const dimVal = Number.isFinite(rawDim) ? (rawDim <= 1 ? Math.round(rawDim * 100) : Math.round(rawDim)) : 35;
@@ -2022,6 +2030,7 @@
       $('s-clock-scale').value = cScale;
       $('badge-clock-scale').textContent = `${cScale}%`;
       $('s-clock-pos').value = s.clockPosition || 'default';
+      if ($('s-newtab-status-pill')) $('s-newtab-status-pill').checked = s.showNewTabStatusPill !== false;
       syncClockRows();
 
       $('s-dpi-enabled').checked = s.youtubeDpiBypassEnabled !== false;
@@ -2081,7 +2090,10 @@
     bindSelect('s-search-engine', 'searchEngine');
     bindCheck('s-restore-session', 'restoreSessionOnStartup');
     bindCheck('s-open-newtab', 'openNewTabOnStartup');
-    bindSelect('s-max-history', 'maxHistoryItems', (v) => Number(v) || 1500);
+    bindSelect('s-max-history', 'maxHistoryItems', (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : 1500;
+    });
     bindCheck('s-bubble-dimming', 'bubbleDimmingEnabled', (v) => $('row-dimming-opacity').classList.toggle('hidden', !v));
     $('s-dimming-opacity').addEventListener('input', (e) => $('badge-dimming-opacity').textContent = `${e.target.value}%`);
     $('s-dimming-opacity').addEventListener('change', (e) => save({ bubbleDimmingOpacity: Number(e.target.value) / 100 }));
@@ -2150,6 +2162,7 @@
     $('s-clock-scale').addEventListener('input', (e) => $('badge-clock-scale').textContent = `${e.target.value}%`);
     $('s-clock-scale').addEventListener('change', (e) => save({ clockScale: Number(e.target.value) }));
     bindSelect('s-clock-pos', 'clockPosition');
+    if ($('s-newtab-status-pill')) bindCheck('s-newtab-status-pill', 'showNewTabStatusPill');
 
     $('btn-select-bg').addEventListener('click', async () => {
       if (!api.selectBackgroundImage) return;

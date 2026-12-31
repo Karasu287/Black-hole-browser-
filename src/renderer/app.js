@@ -752,10 +752,12 @@ function renderTabs() {
     tabEl.appendChild(titleEl);
 
     // Badges (Audio / Sleeping)
-    if (tab.isPlayingAudio) {
+    if (tab.isPlayingAudio) _tabsHeardAudio.add(tab.id);
+    const hasAudio = tab.isPlayingAudio || tab.isMuted || _tabsHeardAudio.has(tab.id);
+    if (hasAudio) {
       const audioBadge = document.createElement('span');
       audioBadge.className = `tab-badge tab-badge-audio ${tab.isMuted ? 'muted' : ''}`;
-      audioBadge.title = tab.isMuted ? 'Звук выключен' : 'Воспроизводится звук';
+      audioBadge.title = tab.isMuted ? 'Звук выключен (колёсико — громкость)' : 'Воспроизводится звук (колёсико — громкость)';
       audioBadge.innerHTML = tab.isMuted
         ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>'
         : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
@@ -763,7 +765,13 @@ function renderTabs() {
         e.stopPropagation();
         window.electronAPI.toggleMute(tab.id);
       });
+      attachTabWheelVolume(tabEl, tab);
       tabEl.appendChild(audioBadge);
+      const volBar = document.createElement('div');
+      volBar.className = `tab-volume-bar ${tab.isMuted ? 'muted' : ''}`;
+      const curVol = tab.isMuted ? 0 : getCachedTabVolume(tab);
+      volBar.style.width = `${curVol}%`;
+      tabEl.appendChild(volBar);
     }
 
     if (tab.isSleeping) {
@@ -1232,10 +1240,12 @@ function renderTabs() {
       const vBadgesEl = document.createElement('div');
       vBadgesEl.className = 'vtab-badges';
 
-      if (tab.isPlayingAudio) {
+      if (tab.isPlayingAudio) _tabsHeardAudio.add(tab.id);
+      const hasAudio = tab.isPlayingAudio || tab.isMuted || _tabsHeardAudio.has(tab.id);
+      if (hasAudio) {
         const audioBadge = document.createElement('span');
         audioBadge.className = `tab-badge tab-badge-audio ${tab.isMuted ? 'muted' : ''}`;
-        audioBadge.title = tab.isMuted ? 'Звук выключен' : 'Воспроизводится звук';
+        audioBadge.title = tab.isMuted ? 'Звук выключен (колёсико — громкость)' : 'Воспроизводится звук (колёсико — громкость)';
         audioBadge.innerHTML = tab.isMuted
           ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>'
           : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
@@ -1243,7 +1253,13 @@ function renderTabs() {
           e.stopPropagation();
           window.electronAPI.toggleMute(tab.id);
         });
+        attachTabWheelVolume(vtabEl, tab);
         vBadgesEl.appendChild(audioBadge);
+        const volBar = document.createElement('div');
+        volBar.className = `tab-volume-bar ${tab.isMuted ? 'muted' : ''}`;
+        const curVol = tab.isMuted ? 0 : getCachedTabVolume(tab);
+        volBar.style.width = `${curVol}%`;
+        vtabEl.appendChild(volBar);
       }
 
       if (tab.isSleeping) {
@@ -5593,6 +5609,38 @@ function setupSplitScreenUI() {
       if (state) updateSplitUI(state);
     }).catch(() => {});
   }
+}
+
+// --- Per-tab Mouse Wheel Volume Control + Translucent Neon Bar ---
+const _tabsHeardAudio = new Set();
+const _tabVolumes = new Map();
+
+function getCachedTabVolume(tab) {
+  if (_tabVolumes.has(tab.id)) return _tabVolumes.get(tab.id);
+  const v = typeof tab.volume === 'number' ? tab.volume : 100;
+  _tabVolumes.set(tab.id, v);
+  return v;
+}
+
+function attachTabWheelVolume(tabEl, tab) {
+  tabEl.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const cur = tab.isMuted ? 0 : getCachedTabVolume(tab);
+    const step = e.deltaY < 0 ? 5 : -5;
+    const next = Math.max(0, Math.min(100, cur + step));
+    _tabVolumes.set(tab.id, next);
+    tab.volume = next;
+    tab.isMuted = next === 0;
+    const bar = tabEl.querySelector('.tab-volume-bar');
+    if (bar) {
+      bar.style.width = `${next}%`;
+      bar.classList.toggle('muted', next === 0);
+    }
+    if (window.electronAPI && window.electronAPI.setTabVolume) {
+      window.electronAPI.setTabVolume(tab.id, next);
+    }
+  }, { passive: false });
 }
 
 // --- Vertical Tabs UI Controller ---

@@ -2443,13 +2443,6 @@ class ViewManager {
     this.activeTabId = tabId;
     nextTab.lastActive = Date.now();
 
-    // PiP Pro: Return video from auto-PiP when returning to tab
-    try {
-      if (nextTab.view && nextTab.view.webContents && !nextTab.view.webContents.isDestroyed()) {
-        nextTab.view.webContents.send('pip-auto-exit');
-      }
-    } catch (e) {}
-
     if (nextTab.isSleeping) {
       this.wakeTab(tabId);
     }
@@ -2460,7 +2453,7 @@ class ViewManager {
           nextTab.view.setVisible(true);
         }
       }
-      if (!this.isModalOpen && nextTab.view && this.mainWindow && !this.mainWindow.isDestroyed() && this.mainWindow.contentView) {
+      if (!this.isModalOpen && nextTab.view && this.mainWindow && !this.mainWindow.isDestroyed() && this.mainWindow.contentView && !this.mainWindow.contentView.children.includes(nextTab.view)) {
         this.mainWindow.contentView.addChildView(nextTab.view);
       }
     } catch (e) {
@@ -2468,6 +2461,14 @@ class ViewManager {
     }
 
     this.updateActiveViewBounds();
+
+    // PiP Pro: Return video from auto-PiP AFTER view is re-attached and visible
+    try {
+      if (nextTab.view && nextTab.view.webContents && !nextTab.view.webContents.isDestroyed()) {
+        nextTab.view.webContents.send('pip-auto-exit');
+      }
+    } catch (e) {}
+
     this.notifyTabsUpdate();
     this.notifyTabState(tabId);
   }
@@ -2539,6 +2540,9 @@ class ViewManager {
       }
       try {
         if (tab.view.webContents && !tab.view.webContents.isDestroyed()) {
+          try {
+            tab.view.webContents.executeJavaScript('if (document.pictureInPictureElement) document.exitPictureInPicture().catch(()=>{});').catch(() => {});
+          } catch (e) {}
           tab.view.webContents.removeAllListeners();
           tab.view.webContents.close();
         }
@@ -2880,6 +2884,65 @@ class ViewManager {
       tab.view.webContents.setAudioMuted(tab.isMuted);
       this.notifyTabState(id);
     }
+  }
+
+  getTabVolume(tabId) {
+    const id = tabId || this.activeTabId;
+    const tab = this.tabs.get(id);
+    return (tab && typeof tab.volume === 'number') ? tab.volume : 100;
+  }
+
+  setTabVolume(tabId, volume) {
+    const id = tabId || this.activeTabId;
+    const tab = this.tabs.get(id);
+    if (!tab || !tab.view) return 100;
+    const vol = Math.max(0, Math.min(100, Math.round(Number(volume))));
+    tab.volume = vol;
+    if (vol === 0 && !tab.isMuted) {
+      tab.isMuted = true;
+      tab.view.webContents.setAudioMuted(true);
+    } else if (vol > 0 && tab.isMuted) {
+      tab.isMuted = false;
+      tab.view.webContents.setAudioMuted(false);
+    }
+    const factor = (vol / 100).toFixed(3);
+    tab.view.webContents.executeJavaScript(`
+      (() => {
+        const f = ${factor};
+        window.__bhTabVolume = f;
+        const applyEl = (el) => {
+          try {
+            if (typeof el.__bhOrigVol !== 'number') {
+              el.__bhOrigVol = el.volume;
+            }
+            const target = Math.max(0, Math.min(1, el.__bhOrigVol * f));
+            el.__bhSettingVol = true;
+            el.volume = target;
+            setTimeout(() => { el.__bhSettingVol = false; }, 0);
+          } catch (e) {}
+        };
+        document.querySelectorAll('video, audio').forEach(applyEl);
+        if (!window.__bhTabVolumeHooked) {
+          window.__bhTabVolumeHooked = true;
+          document.addEventListener('play', (ev) => {
+            if (ev.target && (ev.target.tagName === 'VIDEO' || ev.target.tagName === 'AUDIO')) {
+              applyEl(ev.target);
+            }
+          }, true);
+          document.addEventListener('volumechange', (ev) => {
+            const el = ev.target;
+            if (!el || (el.tagName !== 'VIDEO' && el.tagName !== 'AUDIO')) return;
+            if (el.__bhSettingVol) return;
+            const curF = typeof window.__bhTabVolume === 'number' ? window.__bhTabVolume : 1;
+            if (curF > 0.01) {
+              el.__bhOrigVol = Math.max(0, Math.min(1, el.volume / curF));
+            }
+          }, true);
+        }
+      })();
+    `).catch(() => {});
+    this.notifyTabState(id);
+    return vol;
   }
 
   togglePin(tabId) {
